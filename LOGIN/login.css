@@ -1,0 +1,183 @@
+/* General body styling */
+body {
+    margin: 0;
+    font-family: 'Inter', sans-serif;
+    background: url('images/bg.png') no-repeat center center fixed;
+    background-size: cover;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+/* Main container to hold both sections */
+.main-container {
+    width: 100%;
+    max-width: 1100px;
+    display: flex; /* Kept flex for alignment */
+    flex-direction: row;
+    align-items: center; /* Vertically center content */
+    gap: 40px; /* Space between branding and form */
+    background: none;
+}
+
+/* Branding container on the left */
+.branding-container {
+    flex: 1.2; /* Give slightly more space to branding */
+    padding: 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background-color: transparent;
+}
+
+.branding-container .logo {
+    max-width: 200px;
+    margin-bottom: 20px;
+}
+
+.branding-container h1 {
+    font-size: 64px; /* Increased font size to match design */
+    font-weight: 900; /* Bolder font */
+    margin: 0;
+    line-height: 1.1;
+    color: #000000; /* Dark brown text for this section only */
+}
+
+.branding-container p {
+    font-size: 18px; /* Increased font size */
+    margin: 20px 0 30px;
+    color: #4a2c2a; /* Dark brown text for this section only */
+    max-width: 400px; /* Prevent text from being too wide */
+}
+
+.branding-container .product-image {
+    max-width: 300px; /* Increased size */
+    align-self: flex-start; /* Align to the left */
+    margin-left: 20px;
+}
+
+/* Form container on the right */
+.form-container {
+    flex: 1;
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+
+    border-radius: 25px; /* Add border-radius here */
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2); /* Add shadow here */
+    
+}
+
+.form-container h2 {
+    font-size: 48px;
+    font-weight: 700;
+    margin-bottom: 30px;
+    color: white;
+    text-align: center; /* This line centers the text */
+}
+
+.form-container label {
+    font-weight: 500;
+    margin-bottom: 8px;
+    font-size: 16px; /* Increased font size */
+    color: #4a2c2a;
+}
+
+.form-container input[type="text"],
+.form-container input[type="password"] {
+    width: 100%;
+    padding: 16px; /* Increased padding */
+    margin-bottom: 25px;
+    border: none; /* Removed border */
+    border-radius: 12px; /* More rounded corners */
+    font-size: 16px;
+    background: #fff;
+    color: #4a2c2a;
+    box-sizing: border-box;
+}
+
+.form-container button {
+    width: 100%;
+    padding: 16px;
+    background: #e19a52;
+    border: 1px solid #4a2c2a; /* White border */
+    border-radius: 12px; /* More rounded corners */
+    font-size: 18px; /* Increased font size */
+    font-weight: 700;
+    color: rgb(255, 255, 255);
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.form-container button:hover {
+    background-color: #4a2c2a;
+}
+
+/* Signup Section */
+.signup-section {
+    margin-top: 25px;
+    text-align: center;
+    font-size: 16px;
+}
+
+.signup-section p {
+    color: rgb(0, 0, 0);
+}
+
+.signup-section a {
+    color: #4a2c2a;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* Role Dropdown (Initially Hidden) */
+.role-dropdown {
+    display: none;
+    margin-top: 15px;
+    text-align: left;
+}
+
+.role-dropdown label {
+    display: block;
+    margin-bottom: 5px;
+    color: white;
+}
+
+.role-dropdown select {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #4a2c2a;
+    border-radius: 12px;
+    background-color: #e19a52;
+    color: white;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+/* Success message from registration */
+.success-message {
+    text-align: center;
+    color: #e6ffed; /* Lighter green for better contrast */
+    font-weight: 700;
+    margin-top: 15px;
+}
+
+/* Responsive design */
+@media (max-width: 900px) {
+    .main-container {
+        flex-direction: column;
+    }
+    .branding-container {
+        display: none;
+    }
+    .form-container {
+        background: rgba(0,0,0,0.1); /* Add a slight background on mobile for readability */
+        border-radius: 25px;
+        padding: 40px;
+    }
+}

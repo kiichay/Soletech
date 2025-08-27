@@ -1,0 +1,235 @@
+/* General body styling */
+body {
+    margin: 0;
+    font-family: 'Inter', sans-serif;
+    
+    background: url('images/bg.png') no-repeat center center fixed;
+    background-size: cover;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+/* Main container to hold both sections */
+.main-container {
+    width: 100%;
+    max-width: 1100px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 40px;
+}
+
+/* Branding container on the left */
+.branding-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #4a2c2a;
+}
+
+.branding-container .logo {
+    max-width: 300px;
+    margin-bottom: 20px;
+}
+
+.branding-container p {
+    font-size: 16px;
+    line-height: 1.6;
+    margin-bottom: 30px;
+    max-width: 300px;
+}
+
+.branding-container .product-image {
+    max-width: 250px;
+    margin-top: auto;
+}
+
+/* Form container on the right */
+.form-container {
+    flex: 1.5;
+    padding: 40px;
+    color: #fff; 
+    background: rgba(255, 255, 255, 0.15); /* Semi-transparent white background */
+    backdrop-filter: blur(10px); /* Frosted glass effect */
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 10px; /* Rounded corners */
+    border: 1px solid rgba(255, 255, 255, 0.3); /* Subtle border */
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1); /* Subtle shadow */
+}
+
+.form-container h2 {
+    font-size: 32px;
+    font-weight: 700;
+    margin-bottom: 30px;
+    text-align: center;
+    color: #fff;
+}
+
+.form-columns {
+    display: flex;
+    gap: 30px;
+}
+
+.form-column {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Form elements styling */
+.form-container label {
+    font-weight: 700;
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: #000; /* Set label color to black */
+}
+
+.form-container input[type="text"],
+.form-container input[type="password"] {
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 20px;
+    border: 1px solid #d1b3a0;
+    border-radius: 8px;
+    font-size: 14px;
+    background: #fff;
+    color: #333;
+    box-sizing: border-box;
+}
+
+.form-container input::placeholder {
+    color: #999;
+}
+
+/* Photo upload box */
+.photo-upload-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    margin-bottom: 20px;
+}
+
+.photo-upload-box {
+    width: 120px;
+    height: 120px;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #d1b3a0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: #9e9e9e;
+    font-size: 14px;
+    font-weight: 500;
+    transition: background-color 0.3s;
+}
+
+.photo-upload-box:hover {
+    background-color: #f9f9f9;
+}
+
+.photo-upload-box span {
+    margin-top: 8px;
+}
+
+/* Hide the actual file inputs */
+input#photo-upload[type="file"],
+input#document[type="file"] {
+    display: none;
+}
+
+/* Custom file upload wrapper */
+.file-upload-wrapper {
+    position: relative;
+    width: 100%;
+    height: 48px; /* Match text input height */
+    margin-bottom: 5px;
+}
+
+.file-upload-button {
+    background: #fff;
+    border: 1px solid #d1b3a0;
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 14px;
+    color: #999;
+    text-align: left;
+    cursor: pointer;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3; /* Vertically center text */
+}
+
+/* Note below the upload field */
+.upload-note {
+    font-size: 12px;
+    color: #000000;
+    margin-bottom: 20px;
+    font-style: italic;
+    text-align: left;
+}
+
+/* Signup button */
+.form-container button {
+    width: 100%;
+    padding: 15px;
+    background: #079f3c;
+    border: none;
+    border-radius: 50px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+    margin-top: 20px; /* More space above the button */
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.form-container button:hover {
+    background: #1ed760;
+}
+
+/* Login link */
+.login-link {
+    margin-top: 15px;
+    font-size: 14px;
+    text-align: center;
+    font-weight: 700;
+    color: #000000;
+}
+
+.login-link a {
+    color: #4a2c2a;
+    text-decoration: underline;
+}
+
+/* Responsive design for smaller screens */
+@media (max-width: 900px) {
+    .main-container {
+        flex-direction: column;
+        max-width: 500px;
+    }
+
+    .branding-container {
+        display: none;
+    }
+    
+    .form-columns {
+        flex-direction: column;
+        gap: 0;
+    }
+}

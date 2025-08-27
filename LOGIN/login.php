@@ -1,0 +1,84 @@
+<?php
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - SOLETECH</title>
+    <link rel="stylesheet" href="login.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="main-container">
+        <div class="branding-container">
+            <img src="images/logo.png" alt="Soletech Carcar Logo" class="logo">
+            <h1>Comfort is everything</h1>
+            <p>Find the best shoes for comfort in your daily activities</p>
+            <img src="images/loginsandal.png" alt="Sandals" class="product-image">
+        </div>
+
+        <div class="form-container">
+            <h2>Login</h2>
+            
+            <form action="login_process.php" method="post">
+                <label for="username">Username :</label>
+                <input type="text" id="username" name="username" placeholder="Username" required>
+
+                <label for="password">Password :</label>
+                <input type="password" id="password" name="password" placeholder="••••••" required>
+
+                <button type="submit">Login</button>
+            </form>
+
+            <div class="signup-section">
+                <p>Don't have an account? <a href="#" id="signup-link">Signup</a></p>
+                
+                <div class="role-dropdown" id="role-dropdown">
+                    <label for="role">Role:</label>
+                    <select id="role-select" name="role">
+                        <option value="" disabled selected>Select a role</option>
+                        <option value="buyer">Buyer</option>
+                        <option value="seller">Seller</option>
+                    </select>
+                </div>
+            </div>
+             <?php
+                // Display a success message if redirected from registration
+                if (isset($_GET['status']) && $_GET['status'] == 'success') {
+                    echo '<p class="success-message">Registration successful! Please log in.</p>';
+                }
+             ?>
+        </div>
+    </div>
+
+    <script>
+        // Get the elements
+        const signupLink = document.getElementById('signup-link');
+        const roleDropdown = document.getElementById('role-dropdown');
+        const roleSelect = document.getElementById('role-select');
+
+        // Event listener for the "Signup" link
+        signupLink.addEventListener('click', function(event) {
+            event.preventDefault(); // Prevent the link from navigating
+            roleDropdown.style.display = 'block'; // Show the dropdown
+        });
+
+        // Event listener for the role selection
+        roleSelect.addEventListener('change', function() {
+            const selectedRole = this.value;
+            if (selectedRole === 'seller') {
+                // Redirect to the seller registration page
+                window.location.href = 'seller_register.php';
+            } else if (selectedRole === 'buyer') {
+
+                
+                window.location.href = 'buyer_register.php';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,327 @@
+// Inventory Management JavaScript
+
+document.addEventListener('DOMContentLoaded', function() {
+    initializeInventory();
+});
+
+function initializeInventory() {
+    // Initialize search functionality
+    const searchInput = document.getElementById('searchInventory');
+    if (searchInput) {
+        searchInput.addEventListener('input', filterInventoryTable);
+    }
+
+    // Initialize status filter
+    const statusFilter = document.getElementById('statusFilter');
+    if (statusFilter) {
+        statusFilter.addEventListener('change', filterInventoryTable);
+    }
+
+    // Auto-hide alerts after 5 seconds
+    const alerts = document.querySelectorAll('.alert');
+    alerts.forEach(alert => {
+        setTimeout(() => {
+            alert.style.opacity = '0';
+            alert.style.transform = 'translateY(-10px)';
+            setTimeout(() => {
+                alert.remove();
+            }, 300);
+        }, 5000);
+    });
+
+    // Add click handlers for alert close buttons
+    alerts.forEach(alert => {
+        alert.addEventListener('click', () => {
+            alert.style.opacity = '0';
+            alert.style.transform = 'translateY(-10px)';
+            setTimeout(() => {
+                alert.remove();
+            }, 300);
+        });
+    });
+}
+
+// Filter inventory table based on search and status
+function filterInventoryTable() {
+    const searchTerm = document.getElementById('searchInventory').value.toLowerCase();
+    const statusFilter = document.getElementById('statusFilter').value;
+    const tableRows = document.querySelectorAll('#inventoryTableBody .inventory-row');
+
+    tableRows.forEach(row => {
+        const itemName = row.dataset.name;
+        const itemStatus = row.dataset.status;
+        
+        const matchesSearch = itemName.includes(searchTerm);
+        const matchesStatus = statusFilter === 'all' || itemStatus === statusFilter;
+
+        if (matchesSearch && matchesStatus) {
+            row.style.display = '';
+            // Add fade in animation
+            row.style.opacity = '0';
+            setTimeout(() => {
+                row.style.transition = 'opacity 0.3s ease';
+                row.style.opacity = '1';
+            }, 50);
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    // Update empty state
+    updateEmptyState();
+}
+
+// Update empty state when no items match filters
+function updateEmptyState() {
+    const tableBody = document.getElementById('inventoryTableBody');
+    const visibleRows = Array.from(tableBody.querySelectorAll('.inventory-row')).filter(row => 
+        row.style.display !== 'none'
+    );
+
+    const existingEmptyRow = tableBody.querySelector('.empty-inventory-row');
+    
+    if (visibleRows.length === 0) {
+        if (!existingEmptyRow) {
+            const emptyRow = document.createElement('tr');
+            emptyRow.className = 'empty-inventory-row';
+            emptyRow.innerHTML = `
+                <td colspan="9" style="text-align: center; padding: 40px; color: #6c757d;">
+                    <i class="fas fa-search" style="font-size: 2em; margin-bottom: 10px; display: block;"></i>
+                    <strong>No items found</strong>
+                    <br>Try adjusting your search or filter criteria
+                </td>
+            `;
+            tableBody.appendChild(emptyRow);
+        }
+    } else {
+        if (existingEmptyRow) {
+            existingEmptyRow.remove();
+        }
+    }
+}
+
+// Open restock modal
+function openRestockModal(itemId, itemName) {
+    const modal = document.getElementById('restockModal');
+    const itemIdInput = document.getElementById('restockItemId');
+    const itemNameSpan = document.getElementById('restockItemName');
+    const form = document.getElementById('restockForm');
+
+    if (modal && itemIdInput && itemNameSpan && form) {
+        itemIdInput.value = itemId;
+        itemNameSpan.textContent = itemName;
+        
+        // Reset form
+        form.reset();
+        itemIdInput.value = itemId; // Restore item ID after reset
+        
+        // Show modal with animation
+        modal.classList.remove('hidden');
+        modal.style.opacity = '0';
+        setTimeout(() => {
+            modal.style.transition = 'opacity 0.3s ease';
+            modal.style.opacity = '1';
+        }, 50);
+
+        // Focus on quantity input
+        const quantityInput = form.querySelector('input[name="restock_amount"]');
+        if (quantityInput) {
+            setTimeout(() => quantityInput.focus(), 100);
+        }
+    }
+}
+
+// Close restock modal
+function closeRestockModal() {
+    const modal = document.getElementById('restockModal');
+    if (modal) {
+        modal.style.opacity = '0';
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            modal.style.transition = '';
+        }, 300);
+    }
+}
+
+// Handle form submission with validation
+document.addEventListener('submit', function(e) {
+    if (e.target.id === 'restockForm') {
+        const quantityInput = e.target.querySelector('input[name="restock_amount"]');
+        const quantity = parseInt(quantityInput.value);
+
+        if (quantity <= 0) {
+            e.preventDefault();
+            showNotification('Please enter a valid quantity greater than 0', 'error');
+            quantityInput.focus();
+            return;
+        }
+
+        if (quantity > 1000) {
+            e.preventDefault();
+            showNotification('Quantity cannot exceed 1000 items', 'error');
+            quantityInput.focus();
+            return;
+        }
+
+        // Show loading state
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Adding Stock...';
+        }
+    }
+});
+
+// Close modal when clicking outside
+document.addEventListener('click', function(e) {
+    const modal = document.getElementById('restockModal');
+    if (modal && e.target === modal) {
+        closeRestockModal();
+    }
+});
+
+// Close modal with Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeRestockModal();
+    }
+});
+
+// Show notification
+function showNotification(message, type = 'success') {
+    // Remove existing notifications
+    const existingNotifications = document.querySelectorAll('.notification');
+    existingNotifications.forEach(notification => notification.remove());
+
+    // Create notification
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type} notification`;
+    notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 1001;
+        min-width: 300px;
+        opacity: 0;
+        transform: translateX(100%);
+        transition: all 0.3s ease;
+    `;
+
+    const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+    notification.innerHTML = `
+        <i class="fas ${icon}"></i>
+        ${message}
+        <button onclick="this.parentElement.remove()" style="background: none; border: none; color: inherit; font-size: 1.2em; margin-left: 10px; cursor: pointer;">&times;</button>
+    `;
+
+    document.body.appendChild(notification);
+
+    // Animate in
+    setTimeout(() => {
+        notification.style.opacity = '1';
+        notification.style.transform = 'translateX(0)';
+    }, 100);
+
+    // Auto remove after 5 seconds
+    setTimeout(() => {
+        notification.style.opacity = '0';
+        notification.style.transform = 'translateX(100%)';
+        setTimeout(() => {
+            if (notification.parentElement) {
+                notification.remove();
+            }
+        }, 300);
+    }, 5000);
+}
+
+// Add sorting functionality to table headers
+function initializeTableSorting() {
+    const headers = document.querySelectorAll('.inventory-table th');
+    
+    headers.forEach((header, index) => {
+        if (index > 0 && index < headers.length - 1) { // Skip image and action columns
+            header.style.cursor = 'pointer';
+            header.style.userSelect = 'none';
+            
+            header.addEventListener('click', () => {
+                sortTable(index);
+                
+                // Update visual indicators
+                headers.forEach(h => {
+                    h.classList.remove('sort-asc', 'sort-desc');
+                });
+                
+                const currentSort = header.dataset.sort || 'asc';
+                const newSort = currentSort === 'asc' ? 'desc' : 'asc';
+                header.dataset.sort = newSort;
+                header.classList.add(`sort-${newSort}`);
+            });
+        }
+    });
+}
+
+// Sort table by column
+function sortTable(columnIndex) {
+    const table = document.querySelector('.inventory-table');
+    const tbody = table.querySelector('tbody');
+    const rows = Array.from(tbody.querySelectorAll('.inventory-row'));
+    const header = table.querySelectorAll('th')[columnIndex];
+    const currentSort = header.dataset.sort || 'asc';
+    const newSort = currentSort === 'asc' ? 'desc' : 'asc';
+    
+    rows.sort((a, b) => {
+        const aValue = a.cells[columnIndex].textContent.trim();
+        const bValue = b.cells[columnIndex].textContent.trim();
+        
+        // Handle numeric columns
+        if (columnIndex === 4 || columnIndex === 5) { // Price and Stock columns
+            const aNum = parseFloat(aValue.replace(/[₱,]/g, ''));
+            const bNum = parseFloat(bValue.replace(/[₱,]/g, ''));
+            return newSort === 'asc' ? aNum - bNum : bNum - aNum;
+        }
+        
+        // Handle text columns
+        if (newSort === 'asc') {
+            return aValue.localeCompare(bValue);
+        } else {
+            return bValue.localeCompare(aValue);
+        }
+    });
+    
+    // Reorder rows in DOM
+    rows.forEach(row => tbody.appendChild(row));
+}
+
+// Initialize additional features when DOM is loaded
+document.addEventListener('DOMContentLoaded', function() {
+    initializeTableSorting();
+    
+    // Add hover effects to overview cards
+    const overviewCards = document.querySelectorAll('.overview-card');
+    overviewCards.forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-5px) scale(1.02)';
+        });
+        
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0) scale(1)';
+        });
+    });
+    
+    // Add loading states to action buttons
+    const actionButtons = document.querySelectorAll('.btn-restock');
+    actionButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const originalText = this.innerHTML;
+            this.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            
+            setTimeout(() => {
+                this.innerHTML = originalText;
+            }, 500);
+        });
+    });
+});
+
+// Export functions for global access
+window.openRestockModal = openRestockModal;
+window.closeRestockModal = closeRestockModal;
