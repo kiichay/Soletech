@@ -42,11 +42,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 
                 // Store user data in the session
                 $_SESSION['user_id'] = $user['seller_id'];
-                $_SESSION['username'] = $user['seller_username'];
                 $_SESSION['role'] = 'seller'; // Set the role
 
                 // Redirect to the seller's dashboard or homepage
-                header("Location: SellerCodes/inventory.php"); // Create this page next
+                header("Location: SellerCodes/home.php"); // Create this page next
                 exit();
             } else {
                 // Incorrect password

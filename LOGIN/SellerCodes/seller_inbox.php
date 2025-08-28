@@ -1,19 +1,20 @@
-<!--<p?hp
+<?php
 session_start();
 
-// Check if seller is logged in
-if (!isset($_SESSION['seller_id'])) {
-    header("Location: login.php"); // redirect if not logged in
+ if (!isset($_SESSION['user_id'])) {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
 
-$seller_id = $_SESSION['seller_id'];
-?> -->
+$seller_Id = $_SESSION["user_id"];
+
+?>
 
 <!DOCTYPE html>
 <html>
 <head>
-<link rel="stylesheet" href="/SELLER/CSS/seller_inbox.css">
+<link rel="stylesheet" href="/LOGIN/SellerCodes/css/seller_inbox.css">
+<link rel="stylesheet" href="/LOGIN/SellerCodes/css/sidebar.css">
 <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,11 +25,24 @@ $seller_id = $_SESSION['seller_id'];
         <i class="fa fa-user-circle-o" style="font-size:70px"></i>
     </div> -->
 
-    <div class="nav-bar">
-        <img src="/CAPSTONE PROJECT/images/logo.png" alt="Logo" style="width: 15vw; height: fit-content;">
-        <a href="seller_inbox.php" class="active">Inbox</a>
-        <a href="admin_logout.php" style="position: absolute; bottom: 5%; padding-right: 40%;">Logout</a>
-    </div>
+    <aside class="sidebar">
+            <div class="logo">
+                <img src="images/logo.png" alt="SoleTech Logo">
+            </div>
+            <nav class="menu">
+                <ul>
+                    <li><a href="home.php">Home</a></li>
+                    <li><a href="myitems.php">My Items</a></li>
+                    <li><a href="inventory.php">Inventory</a></li>
+                    <li><a href="orders.php">Orders</a></li>
+                    <li><a href="seller_inbox.php"  class="active" >Inbox</a></li>
+                    <li><a href="notification.php">Notification</a></li>
+                    <li><a href="delivery.php">Delivery</a></li>
+                    <li><a href="designs.php">Designs</a></li>
+                    <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
+                </ul>
+            </nav>
+        </aside>
 
     <div class="inbox_messages">            
       <div class="search-box">
@@ -38,8 +52,7 @@ $seller_id = $_SESSION['seller_id'];
         <div class="received_messages">
             <div class="chat-list" id="chatList">
   <?php
-//session_start();
-$userId = 1;
+
 
 $servername = "localhost";
 $username = "root";
@@ -51,17 +64,6 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-// Determine logged-in user
-/*if (isset($_SESSION['seller_id'])) {
-    $userType = 'seller';
-    $userId   = intval($_SESSION['seller_id']);
-    $whereClause = "c.seller_id = $userId";
-} else {
-    // No user logged in
-    echo "<p style='color: white; margin-left: 20px; font-size: 20px;'>No available chats.</p>";
-    exit;
-} */
-$whereClause = "c.seller_id = $userId";
 
 $sql = "
    SELECT 
@@ -90,7 +92,7 @@ FROM chats c
 JOIN messages m ON c.chat_id = m.chat_id
 LEFT JOIN buyer b ON (c.buyer_id = b.buyer_id)
 LEFT JOIN seller s ON (c.seller_id = s.seller_id)
-WHERE $whereClause
+WHERE c.seller_id = $seller_Id
 GROUP BY c.chat_id
 ORDER BY last_sent DESC;
 ";

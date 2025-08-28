@@ -1,3 +1,14 @@
+<?php
+session_start();
+
+ if (!isset($_SESSION['user_id'])) {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    exit;
+}
+
+$seller_Id = $_SESSION["user_id"];
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -23,11 +34,11 @@
                 <li><a href="myitems.php">My Items</a></li>
                 <li><a href="inventory.php">Inventory</a></li>
                 <li><a href="orders.php" class="active">Orders</a></li>
-                <li><a href="inbox.php">Inbox</a></li>
+                <li><a href="seller_inbox.php">Inbox</a></li>
                 <li><a href="notification.php">Notification</a></li>
                 <li><a href="delivery.php">Delivery</a></li>
                 <li><a href="designs.php">Designs</a></li>
-                <li class="logout-item"><a href="#">Logout</a></li>
+                <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
             </ul>
         </nav>
     </aside>

@@ -1,4 +1,5 @@
 <?php
+
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     // Sanitize input data
     $name = $_POST['item_name'];  
@@ -19,8 +20,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     move_uploaded_file($_FILES["image"]["tmp_name"], $targetFile);
 
     // Database Insert Query
-    $sql = "INSERT INTO items (item_name, item_description, item_category, item_price, item_stock, item_color, item_size, shipping_fee, wholesale_price, image) 
-            VALUES ('$name', '$description', '$category', '$price', '0', '$color', '$size', '$shipping_fee', '$wholesale', '$fileName')";
+    $sql = "INSERT INTO items (item_name, item_description, item_category, item_price, item_stock, item_color, item_size, shipping_fee, wholesale_price, seller_id, image) 
+            VALUES ('$name', '$description', '$category', '$price', '0', '$color', '$size', '$shipping_fee', '$wholesale', '$seller_id', '$fileName')";
 
     if ($conn->query($sql) === TRUE) {
         echo "New item added successfully!";
@@ -28,5 +29,5 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     } else {
         echo "Error: " . $sql . "<br>" . $conn->error;
     }
-}
+} 
 ?>

@@ -1,4 +1,13 @@
 <?php
+session_start();
+
+ if (!isset($_SESSION['user_id'])) {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    exit;
+}
+
+$seller_Id = $_SESSION["user_id"];
+
 // Database connection
 $servername = "localhost";
 $username = "root";
@@ -47,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $images = json_encode($uploadedImages);
         
         // Insert into database
-        $stmt = $pdo->prepare("INSERT INTO items (item_name, item_description, item_category, item_price, item_stock, item_color, item_size, item_sale, item_image, shipping_fee, wholesale_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt = $pdo->prepare("INSERT INTO items (item_name, item_description, item_category, item_price, item_stock, item_color, item_size, item_sale, item_image, shipping_fee, wholesale_price, seller_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         
         $stmt->execute([
             $_POST['name'],
@@ -60,7 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $_POST['sale'] ?? 0,
             $images,
             $_POST['shipping_fee'] ?? 0,
-            $_POST['wholesale_price'] ?? 0
+            $_POST['wholesale_price'] ?? 0,
+            $seller_Id
         ]);
         
         $success = "Item added successfully!";
@@ -96,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 // Fetch items
-$stmt = $pdo->prepare("SELECT * FROM items ORDER BY created_at DESC");
+$stmt = $pdo->prepare("SELECT * FROM items WHERE seller_id = $seller_Id ORDER BY created_at DESC");
 $stmt->execute();
 $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
@@ -126,11 +136,11 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <li><a href="myitems.php" class="active">My Items</a></li>
                     <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
-                    <li><a href="inbox.php">Inbox</a></li>
+                    <li><a href="seller_inbox.php">Inbox</a></li>
                     <li><a href="notification.php">Notification</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
                     <li><a href="designs.php">Designs</a></li>
-                    <li class="logout-item"><a href="#">Logout</a></li>
+                    <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
             </nav>
         </aside>
@@ -277,7 +287,7 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             <form method="POST" enctype="multipart/form-data" id="addItemForm" class="item-form">
                 <input type="hidden" name="action" value="add_item">
-                
+
                 <div class="form-group">
                     <label class="form-label">Item Name</label>
                     <input type="text" name="name" required class="form-input" placeholder="Enter item name">
