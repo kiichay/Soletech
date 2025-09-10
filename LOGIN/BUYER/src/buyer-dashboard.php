@@ -34,13 +34,17 @@ include './Backend/dashboard.php'; // Backend logic for fetching data
                                 // Calculate discount price and display sale banner
                                 $discountedPrice = $row['shoe_price'] - ($row['shoe_price'] * $row['shoe_sale']);
                                 $discountPercentage = $row['shoe_sale'] * 100;
+
+                                // Fetch only the first image if there are multiple images
+                                $images = explode(',', $row['shoe_image']);
+                                $firstImage = trim($images[0]);
                             ?>
 
                             <?php if ($row['shoe_sale'] > 0): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">Sale <?php echo number_format($discountPercentage, 0); ?>% OFF</div>
                             <?php endif; ?>
 
-                            <img src="<?php echo htmlspecialchars($row['shoe_image']); ?>" alt="<?php echo htmlspecialchars($row['shoe_name']); ?>" class="w-full h-48 object-cover" />
+                            <img src="<?php echo htmlspecialchars($firstImage); ?>" alt="<?php echo htmlspecialchars($row['shoe_name']); ?>" class="w-full h-48 object-cover" />
 
                             <div class="product-info p-4">
                                 <h3 class="text-lg font-semibold text-[#3E2723]"><?php echo htmlspecialchars($row['shoe_name']); ?></h3>
@@ -52,8 +56,6 @@ include './Backend/dashboard.php'; // Backend logic for fetching data
                                     <p class="text-base font-bold text-[#3E2723]">Php <?php echo number_format($row['shoe_price'], 2); ?></p>
                                 <?php endif; ?>
 
-                                <!-- <p class="text-sm text-gray-500">Checkouts: <?php echo htmlspecialchars($row['total_sales_quantity']); ?></p>
-                                <p class="text-sm text-gray-500">Rating: <?php echo htmlspecialchars(number_format($row['average_rating'], 2)); ?> / 5</p> -->
                             </div>
                         </div>
                     <?php endwhile; ?>
@@ -74,17 +76,21 @@ include './Backend/dashboard.php'; // Backend logic for fetching data
                                 // Calculate discount price and display sale banner
                                 $discountedPrice = $row['shoe_price'] - ($row['shoe_price'] * $row['shoe_sale']);
                                 $discountPercentage = $row['shoe_sale'] * 100;
+
+                                // Fetch only the first image if there are multiple images
+                                $images = explode(',', $row['shoe_image']);
+                                $firstImage = trim($images[0]);
                             ?>
 
                             <?php if ($row['shoe_sale'] > 0): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">Sale <?php echo number_format($discountPercentage, 0); ?>% OFF</div>
                             <?php endif; ?>
 
-                            <img src="<?php echo htmlspecialchars($row['shoe_image']); ?>" alt="<?php echo htmlspecialchars($row['shoe_name']); ?>" class="w-full h-48 object-cover" />
+                            <img src="<?php echo htmlspecialchars($firstImage); ?>" alt="<?php echo htmlspecialchars($row['shoe_name']); ?>" class="w-full h-48 object-cover" />
 
                             <div class="product-info p-4">
                                 <h3 class="text-lg font-semibold text-[#3E2723]"><?php echo htmlspecialchars($row['shoe_name']); ?></h3>
-                                
+
                                 <?php if ($row['shoe_sale'] > 0): ?>
                                     <p class="text-xl font-bold text-[#b08968]">Php <?php echo number_format($discountedPrice, 2); ?></p>
                                     <p class="text-base font-semibold line-through text-gray-500">Php <?php echo number_format($row['shoe_price'], 2); ?></p>
@@ -92,8 +98,6 @@ include './Backend/dashboard.php'; // Backend logic for fetching data
                                     <p class="text-base font-bold text-[#3E2723]">Php <?php echo number_format($row['shoe_price'], 2); ?></p>
                                 <?php endif; ?>
 
-                                <!-- <p class="text-sm text-gray-500">Sales: <?php echo htmlspecialchars($row['total_sales_quantity']); ?></p>
-                                <p class="text-sm text-gray-500">Rating: <?php echo htmlspecialchars(number_format($row['average_rating'], 2)); ?> / 5</p> -->
                             </div>
                         </div>
                     <?php endwhile; ?>
