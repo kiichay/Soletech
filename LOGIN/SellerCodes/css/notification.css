@@ -1,0 +1,42 @@
+/* notification.css */
+.notifications {
+    background: #f3e0c7;
+    padding: 30px;
+    border-radius: 9px;
+    width: 103%;
+    margin-left: -16px;
+}
+
+.notif-header {
+    display: flex;
+    justify-content: space-between;
+    margin: 15px 0 10px;
+    font-weight: bold;
+    color: #333;
+}
+
+.filter-btns button {
+    border: none;
+    padding: 6px 14px;
+    border-radius: 10px;
+    background: #d9b382;
+    cursor: pointer;
+    margin-left: 5px;
+    color: white;
+}
+
+.filter-btns .active {
+    background: #9c6b3f;
+}
+
+.notif-card {
+    background: #fff;
+    padding: 19px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+.notif-card.unread {
+    font-weight: bold;
+}

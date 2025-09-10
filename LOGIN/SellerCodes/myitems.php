@@ -18,7 +18,7 @@ try {
     $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch(PDOException $e) {
-    die("Connection failed: " . $e->getMessage());
+    die("DB Connection failed: " . $e->getMessage());
 }
 
 // Handle form submission
@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             for ($i = 0; $i < count($_FILES['images']['name']) && $i < 9; $i++) {
                 if ($_FILES['images']['error'][$i] === UPLOAD_ERR_OK) {
                     // Validate file type
-                    $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+                    $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
                     $fileType = $_FILES['images']['type'][$i];
                     
                     if (in_array($fileType, $allowedTypes)) {
@@ -56,18 +56,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $images = json_encode($uploadedImages);
         
         // Insert into database
-        $stmt = $pdo->prepare("INSERT INTO items (item_name, item_description, item_category, item_price, item_stock, item_color, item_size, item_sale, item_image, shipping_fee, wholesale_price, seller_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt = $pdo->prepare("INSERT INTO items (shoe_name, shoe_description, shoe_material, shoe_category, shoe_type, shoe_price, shoe_stock, shoe_color, shoe_size, shoe_sale, shoe_image, shoe_status, shipping_fee, wholesale_price, seller_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         
         $stmt->execute([
             $_POST['name'],
             $_POST['description'],
+            $_POST['material'],
             $_POST['category'],
+            $_POST['type'],
             $_POST['price'],
             $_POST['stock'],
             $colors,
             $sizes,
             $_POST['sale'] ?? 0,
             $images,
+            'Active',
             $_POST['shipping_fee'] ?? 0,
             $_POST['wholesale_price'] ?? 0,
             $seller_Id
@@ -79,29 +82,135 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// Handle delete
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_item') {
+// Handle update with image removal capability
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_item') {
     try {
-        // Get item images before deleting to remove files
-        $stmt = $pdo->prepare("SELECT item_image FROM items WHERE id = ?");
-        $stmt->execute([$_POST['item_id']]);
+        $colors = isset($_POST['colors']) ? json_encode($_POST['colors']) : json_encode([]);
+        $sizes = isset($_POST['sizes']) ? json_encode($_POST['sizes']) : json_encode([]);
+
+        // Get existing images
+        $stmt = $pdo->prepare("SELECT shoe_image FROM items WHERE shoe_id = ?");
+        $stmt->execute([$_POST['shoe_id']]);
         $item = $stmt->fetch(PDO::FETCH_ASSOC);
+        $existingImages = json_decode($item['shoe_image'], true) ?: [];
+
+        // Handle image operations
+        $finalImages = [];
         
-        if ($item) {
-            $images = json_decode($item['item_image'], true) ?: [];
-            // Delete image files
-            foreach ($images as $image) {
-                if (file_exists($image)) {
-                    unlink($image);
+        // Check if we should keep existing images (from form data)
+        $keepExistingImages = isset($_POST['keep_existing_images']) ? json_decode($_POST['keep_existing_images'], true) : [];
+        
+        // Add kept existing images
+        if (!empty($keepExistingImages)) {
+            foreach ($keepExistingImages as $imagePath) {
+                if (in_array($imagePath, $existingImages)) {
+                    $finalImages[] = $imagePath;
                 }
             }
         }
         
-        $stmt = $pdo->prepare("DELETE FROM items WHERE id = ?");
-        $stmt->execute([$_POST['item_id']]);
-        $success = "Item deleted successfully!";
+        // Remove old images that are not being kept
+        $imagesToDelete = array_diff($existingImages, $keepExistingImages);
+        foreach ($imagesToDelete as $imageToDelete) {
+            if (file_exists($imageToDelete)) {
+                unlink($imageToDelete);
+            }
+        }
+
+        // Handle new image uploads
+        $uploadedImages = [];
+        if (isset($_FILES['images']) && !empty($_FILES['images']['name'][0])) {
+            $uploadDir = 'uploads/items/';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0777, true);
+            }
+            
+            for ($i = 0; $i < count($_FILES['images']['name']) && $i < 9; $i++) {
+                if ($_FILES['images']['error'][$i] === UPLOAD_ERR_OK) {
+                    $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+                    $fileType = $_FILES['images']['type'][$i];
+                    
+                    if (in_array($fileType, $allowedTypes)) {
+                        $fileName = time() . '_' . $i . '_' . basename($_FILES['images']['name'][$i]);
+                        $targetPath = $uploadDir . $fileName;
+                        
+                        if (move_uploaded_file($_FILES['images']['tmp_name'][$i], $targetPath)) {
+                            $uploadedImages[] = $targetPath;
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Combine kept existing images with new ones
+        $finalImages = array_merge($finalImages, $uploadedImages);
+        
+        // Limit to 9 images total
+        $finalImages = array_slice($finalImages, 0, 9);
+
+        $stmt = $pdo->prepare("UPDATE items SET 
+            shoe_name = ?, 
+            shoe_description = ?, 
+            shoe_material = ?, 
+            shoe_category = ?, 
+            shoe_type = ?, 
+            shoe_price = ?, 
+            shoe_stock = ?, 
+            shoe_color = ?, 
+            shoe_size = ?, 
+            shoe_sale = ?, 
+            shoe_image = ?, 
+            shipping_fee = ?, 
+            wholesale_price = ?
+            WHERE shoe_id = ? AND seller_id = ?
+        ");
+
+        $stmt->execute([
+            $_POST['name'],
+            $_POST['description'],
+            $_POST['material'],
+            $_POST['category'],
+            $_POST['type'],
+            $_POST['price'],
+            $_POST['stock'],
+            $colors,
+            $sizes,
+            $_POST['sale'] ?? 0,
+            json_encode($finalImages),
+            $_POST['shipping_fee'] ?? 0,
+            $_POST['wholesale_price'] ?? 0,
+            $_POST['shoe_id'],
+            $seller_Id
+        ]);
+
+        $success = "Item updated successfully!";
     } catch (Exception $e) {
-        $error = "Error deleting item: " . $e->getMessage();
+        $error = "Error updating item: " . $e->getMessage();
+    }
+}
+
+
+// Handle toggle status
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'toggle_status') {
+    try {
+        // Get current status
+        $stmt = $pdo->prepare("SELECT shoe_status FROM items WHERE shoe_id = ? AND seller_id = ?");
+        $stmt->execute([$_POST['shoe_id'], $seller_Id]);
+        $item = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if ($item) {
+            // Toggle status: Active <-> Inactive
+            $newStatus = ($item['shoe_status'] === 'Active') ? 'Inactive' : 'Active';
+            
+            $stmt = $pdo->prepare("UPDATE items SET shoe_status = ? WHERE shoe_id = ? AND seller_id = ?");
+            $stmt->execute([$newStatus, $_POST['shoe_id'], $seller_Id]);
+            
+            $success = "Item status changed to " . $newStatus;
+        } else {
+            $error = "Item not found";
+        }
+    } catch (Exception $e) {
+        $error = "Error updating item status: " . $e->getMessage();
     }
 }
 
@@ -109,6 +218,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 $stmt = $pdo->prepare("SELECT * FROM items WHERE seller_id = $seller_Id ORDER BY created_at DESC");
 $stmt->execute();
 $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Function to truncate text
+function truncateText($text, $limit = 50) {
+    if (strlen($text) > $limit) {
+        return substr($text, 0, $limit) . '...';
+    }
+    return $text;
+}
 ?>
 
 <!DOCTYPE html>
@@ -150,7 +267,7 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <div class="content-container">
                 <!-- Header -->
                 <header class="page-header">
-                    <h1> </h1>
+                    <h1>Items</h1>
                     <div class="header-actions">
                         <button class="add-item-btn" onclick="openAddItemModal()">
                             <i class="fas fa-plus"></i>
@@ -166,16 +283,26 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                 <!-- Alert Messages -->
                 <?php if (isset($success)): ?>
-                    <div class="alert alert-success">
-                        <i class="fas fa-check-circle"></i>
-                        <?php echo $success; ?>
+                    <div class="alert alert-success" id="successAlert">
+                        <div class="alert-content">
+                            <i class="fas fa-check-circle"></i>
+                            <span><?php echo $success; ?></span>
+                        </div>
+                        <button class="alert-close" onclick="closeAlert('successAlert')">
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
                 <?php endif; ?>
 
                 <?php if (isset($error)): ?>
-                    <div class="alert alert-error">
-                        <i class="fas fa-exclamation-circle"></i>
-                        <?php echo $error; ?>
+                    <div class="alert alert-error" id="errorAlert">
+                        <div class="alert-content">
+                            <i class="fas fa-exclamation-circle"></i>
+                            <span><?php echo $error; ?></span>
+                        </div>
+                        <button class="alert-close" onclick="closeAlert('errorAlert')">
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
                 <?php endif; ?>
 
@@ -194,29 +321,31 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <div id="itemsList" class="items-list">
                         <?php foreach ($items as $item): ?>
                             <?php 
-                            $images = json_decode($item['item_image'], true) ?: [];
-                            $colors = json_decode($item['item_color'], true) ?: [];
-                            $sizes = json_decode($item['item_size'], true) ?: [];
+                            $images = json_decode($item['shoe_image'], true) ?: [];
+                            $colors = json_decode($item['shoe_color'], true) ?: [];
+                            $sizes = json_decode($item['shoe_size'], true) ?: [];
                             $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
                             ?>
-                            <article class="item-card" data-name="<?php echo strtolower($item['item_name']); ?>" data-id="<?php echo $item['id']; ?>">
+                            <article class="item-card" data-name="<?php echo strtolower($item['shoe_name']); ?>" data-id="<?php echo $item['shoe_id']; ?>" onclick="openItemDetailsModal(<?php echo $item['shoe_id']; ?>)">
                                 <div class="item-image-container">
-                                    <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['item_name']); ?>" class="item-image">
+                                    <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['shoe_name']); ?>" class="item-image">
                                 </div>
                                 <div class="item-details">
                                     <div class="item-info">
-                                        <h3><?php echo htmlspecialchars($item['item_name']); ?></h3>
-                                        <p class="item-description"><?php echo htmlspecialchars($item['item_description']); ?></p>
+                                        <h3><?php echo htmlspecialchars($item['shoe_name']); ?></h3>
+                                        <p class="item-description"><?php echo htmlspecialchars(truncateText($item['shoe_description'], 100)); ?></p>
                                         <div class="item-meta">
                                             <div class="meta-row">
                                                 <div class="meta-item">
                                                     <span class="label">Category</span>
-                                                    <span class="value"><?php echo ucfirst($item['item_category']); ?></span>
+                                                    <span class="value"><?php echo ucfirst($item['shoe_category']); ?></span>
                                                 </div>
-                                                <div class="meta-item">
-                                                    <span class="label">Description</span>
-                                                    <span class="value">Leather</span>
-                                                </div>
+                                                
+                                                <!-- <div class="meta-item">
+                                                    <span class="label">Materials</span>
+                                                    <span class="value"><?php echo htmlspecialchars(truncateText($item['shoe_material'] ?? 'Not specified', 30)); ?></span>
+                                                </div> -->
+
                                             </div>
                                             <div class="meta-row">
                                                 <div class="meta-item">
@@ -234,23 +363,28 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                                     <span class="label">Sizes</span>
                                                     <span class="value"><?php echo implode(', ', array_slice($sizes, 0, 3)); ?><?php echo count($sizes) > 3 ? '...' : ''; ?></span>
                                                 </div>
+
+                                                <!-- <div class="meta-item">
+                                                    <span class="label">Type</span>
+                                                    <span class="value"><?php echo htmlspecialchars($item['shoe_type']); ?></span>
+                                                </div> -->
                                             </div>
                                         </div>
                                     </div>
                                     <div class="item-actions">
                                         <div class="item-stats">
-                                            <div class="sold-count"><?php echo $item['item_stock']; ?> Stock</div>
-                                            <?php if ($item['item_sale'] > 0): ?>
-                                                <div class="sale-badge">SALE <?php echo number_format($item['item_sale'], 0); ?>%</div>
+                                            <div class="sold-count"><?php echo $item['shoe_stock']; ?> Stock</div>
+                                            <?php if ($item['shoe_sale'] > 0): ?>
+                                                <div class="sale-badge">SALE <?php echo number_format($item['shoe_sale'], 0); ?>%</div>
                                             <?php endif; ?>
-                                            <div class="item-price">₱<?php echo number_format($item['item_price'], 0); ?></div>
+                                            <div class="item-price">₱<?php echo number_format($item['shoe_price'], 0); ?></div>
                                         </div>
                                         <div class="action-buttons">
-                                            <button class="btn btn-edit" onclick="editItem(<?php echo $item['id']; ?>)" title="Edit">
+                                            <button class="btn btn-edit" onclick="event.stopPropagation(); editItem(<?php echo $item['shoe_id']; ?>)" title="Edit">
                                                 <i class="fas fa-edit"></i>
                                             </button>
-                                            <button class="btn btn-delete" onclick="deleteItem(<?php echo $item['id']; ?>)" title="Delete">
-                                                <i class="fas fa-trash"></i>
+                                            <button class="btn btn-status" onclick="event.stopPropagation(); toggleItemStatus(<?php echo $item['shoe_id']; ?>, '<?php echo $item['shoe_status']; ?>')" title="Toggle Status">
+                                                <i class="fas fa-toggle-<?php echo strtolower($item['shoe_status']) === 'active' ? 'on' : 'off'; ?>"></i>
                                             </button>
                                         </div>
                                     </div>
@@ -264,15 +398,115 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <i class="fas fa-box-open"></i>
                             <h3>No items yet</h3>
                             <p>Start by adding your first item to showcase your products</p>
-                            <button class="add-item-btn" onclick="openAddItemModal()">
-                                <i class="fas fa-plus"></i>
-                                Add First Item
-                            </button>
                         </div>
                     <?php endif; ?>
                 </section>
             </div>
         </main>
+    </div>
+
+    <!-- Item Details Modal -->
+    <div id="itemDetailsModal" class="modal-overlay hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2 id="modalItemTitle">Item Details</h2>
+                <button class="modal-close" onclick="closeItemDetailsModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="item-details-container">
+                    <!-- Left side - Images -->
+                    <div class="item-images-section">
+                        <div class="main-image-container">
+                            <img id="modalMainImage" src="" alt="Item Image" class="main-image">
+                            <div class="image-navigation">
+                                <button class="nav-btn prev-btn" onclick="previousImage()">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <button class="nav-btn next-btn" onclick="nextImage()">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="image-thumbnails" id="modalImageThumbnails">
+                            <!-- Thumbnails will be populated by JavaScript -->
+                        </div>
+                    </div>
+                    
+                    <!-- Right side - Details -->
+                    <div class="item-info-section">
+                        <div class="item-header">
+                            <h3 id="modalItemName"></h3>
+                            <div class="item-status-badge" id="modalItemStatus"></div>
+                        </div>
+                        
+                        <div class="price-section">
+                            <div class="current-price" id="modalItemPrice"></div>
+                            <div class="sale-info" id="modalSaleInfo" style="display: none;">
+                                <span class="original-price" id="modalOriginalPrice"></span>
+                                <span class="sale-percentage" id="modalSalePercentage"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="details-grid">
+                            <div class="detail-item">
+                                <span class="detail-label">Category:</span>
+                                <span class="detail-value" id="modalCategory"></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Type:</span>
+                                <span class="detail-value" id="modalType"></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Stock:</span>
+                                <span class="detail-value" id="modalStock"></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Shipping Fee:</span>
+                                <span class="detail-value" id="modalShipping"></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Wholesale Price:</span>
+                                <span class="detail-value" id="modalWholesale"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="section">
+                            <h4>Description</h4>
+                            <p id="modalDescription"></p>
+                        </div>
+                        
+                        <div class="section">
+                            <h4>Materials</h4>
+                            <p id="modalMaterials"></p>
+                        </div>
+                        
+                        <div class="section">
+                            <h4>Colors</h4>
+                            <div class="colors-display" id="modalColors">
+                                <!-- Colors will be populated by JavaScript -->
+                            </div>
+                        </div>
+                        
+                        <div class="section">
+                            <h4>Sizes</h4>
+                            <div class="sizes-display" id="modalSizes">
+                                <!-- Sizes will be populated by JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeItemDetailsModal()">Close</button>
+                <button class="btn btn-edit" onclick="editItemFromModal()">
+                    <i class="fas fa-edit"></i> Edit Item
+                </button>
+            </div> -->
+        </div>
     </div>
 
     <!-- Add Item Modal -->
@@ -298,6 +532,11 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <textarea name="description" rows="3" class="form-input" placeholder="Description of the item..."></textarea>
                 </div>
 
+                <div class="form-group">
+                    <label class="form-label">Materials</label>
+                    <textarea name="material" rows="3" class="form-input" placeholder="Materials used in the item (e.g., Leather, Canvas, Rubber sole...)"></textarea>
+                </div>
+
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Category</label>
@@ -306,6 +545,25 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <option value="men">Men</option>
                             <option value="women">Women</option>
                             <option value="kids">Kids</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Type</label>
+                        <select name="type" required class="form-select">
+                            <option value="">Select type...</option>
+                            <option value="Sandals">Sandals</option>
+                            <option value="Sneakers">Sneakers</option>
+                            <option value="Loafers">Loafers</option>
+                            <option value="Slip-ons">Slip-ons</option>
+                            <option value="Espadrilles">Espadrilles</option>
+                            <option value="Flats">Flats</option>
+                            <option value="Slides">Slides</option>
+                            <option value="Clogs">Clogs</option>
+                            <option value="Heeled shoes">Heeled shoes</option>
+                            <option value="Moccasins">Moccasins</option>
+                            <option value="Boots">Boots</option>
+                            <option value="Peep toes">Peep toes</option>
+                            <option value="Formal shoes">Formal shoes</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -328,21 +586,29 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <div class="form-group">
                     <label class="form-label">Colors</label>
                     <div class="color-grid" id="colorOptions">
-                        <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" title="Blue"></div>
-                        <div class="color-option" style="background-color: #EF4444" data-color="#EF4444" title="Red"></div>
+                        <div class="color-option" style="background-color: #000000" data-color="#000000" title="Black"></div>
+                        <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" title="Grey"></div>
                         <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" title="White"></div>
                         <div class="color-option" style="background-color: #10B981" data-color="#10B981" title="Green"></div>
-                        <div class="color-option" style="background-color: #F59E0B" data-color="#F59E0B" title="Yellow"></div>
+                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" title="Yellow"></div>
+                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" title="Orange"></div>
+                        <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" title="Khaki"></div>
+                        <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" title="Beige"></div>
+                        <div class="color-option" style="background-color: #654320" data-color="#654320" title="Brown"></div>
+                        <div class="color-option" style="background-color: #592309" data-color="#592309" title="Mahogany"></div>
                         <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" title="Purple"></div>
-                        <div class="color-option" style="background-color: #000000" data-color="#000000" title="Black"></div>
                         <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" title="Pink"></div>
+                        <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" title="Blue"></div>
+                        <div class="color-option" style="background-color: #123458" data-color="#123458" title="Navy"></div>
+                        <div class="color-option" style="background-color: #E62727" data-color="#E62727" title="Red"></div>
+                        <div class="color-option" style="background-color: #660B05" data-color="#660B05" title="Maroon"></div>
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label">Sizes</label>
                     <div class="size-grid" id="sizeOptions">
-                        <?php for ($size = 37; $size <= 42; $size++): ?>
+                        <?php for ($size = 16; $size <= 50; $size++): ?>
                             <div class="size-option" data-size="<?php echo $size; ?>"><?php echo $size; ?></div>
                         <?php endfor; ?>
                     </div>
@@ -378,25 +644,195 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
         </div>
     </div>
 
-    <!-- Delete Confirmation Modal -->
-    <div id="deleteModal" class="modal-overlay hidden">
-        <div class="modal-content modal-small">
+    <!-- Edit Item Modal -->
+    <div id="editItemModal" class="modal-overlay hidden">
+        <div class="modal-content">
             <div class="modal-header">
-                <h3>Confirm Delete</h3>
+                <h2>Edit Item</h2>
+                <button class="modal-close" onclick="closeEditItemModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <form method="POST" enctype="multipart/form-data" id="editItemForm" class="item-form">
+                <input type="hidden" name="action" value="update_item">
+                <input type="hidden" name="shoe_id" id="editShoeId">
+                <input type="hidden" name="keep_existing_images" id="keepExistingImages">
+
+
+                <div class="form-group">
+                    <label class="form-label">Item Name</label>
+                    <input type="text" name="name" id="editName" required class="form-input">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Description</label>
+                    <textarea name="description" id="editDescription" rows="3" class="form-input"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Materials</label>
+                    <textarea name="material" id="editMaterial" rows="3" class="form-input"></textarea>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Category</label>
+                        <select name="category" required class="form-select">
+                            <option value="">Select category...</option>
+                            <option value="men">Men</option>
+                            <option value="women">Women</option>
+                            <option value="kids">Kids</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Type</label>
+                        <select name="type" required class="form-select">
+                            <option value="">Select type...</option>
+                            <option value="Sandals">Sandals</option>
+                            <option value="Sneakers">Sneakers</option>
+                            <option value="Loafers">Loafers</option>
+                            <option value="Slip-ons">Slip-ons</option>
+                            <option value="Espadrilles">Espadrilles</option>
+                            <option value="Flats">Flats</option>
+                            <option value="Slides">Slides</option>
+                            <option value="Clogs">Clogs</option>
+                            <option value="Heeled shoes">Heeled shoes</option>
+                            <option value="Moccasins">Moccasins</option>
+                            <option value="Boots">Boots</option>
+                            <option value="Peep toes">Peep toes</option>
+                            <option value="Formal shoes">Formal shoes</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Price (₱)</label>
+                        <input type="number" name="price" required min="0" step="0.01" class="form-input" placeholder="0.00">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Stock</label>
+                        <input type="number" name="stock" required min="0" class="form-input" placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Sale (%)</label>
+                        <input type="number" name="sale" min="0" max="100" step="0.01" class="form-input" placeholder="0">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Colors</label>
+                    <div class="color-grid" id="colorOptions">
+                        <div class="color-option" style="background-color: #000000" data-color="#000000" title="Black"></div>
+                        <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" title="Grey"></div>
+                        <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" title="White"></div>
+                        <div class="color-option" style="background-color: #10B981" data-color="#10B981" title="Green"></div>
+                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" title="Yellow"></div>
+                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" title="Orange"></div>
+                        <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" title="Khaki"></div>
+                        <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" title="Beige"></div>
+                        <div class="color-option" style="background-color: #654320" data-color="#654320" title="Brown"></div>
+                        <div class="color-option" style="background-color: #592309" data-color="#592309" title="Mahogany"></div>
+                        <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" title="Purple"></div>
+                        <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" title="Pink"></div>
+                        <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" title="Blue"></div>
+                        <div class="color-option" style="background-color: #123458" data-color="#123458" title="Navy"></div>
+                        <div class="color-option" style="background-color: #E62727" data-color="#E62727" title="Red"></div>
+                        <div class="color-option" style="background-color: #660B05" data-color="#660B05" title="Maroon"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Sizes</label>
+                    <div class="size-grid" id="sizeOptions">
+                        <?php for ($size = 16; $size <= 50; $size++): ?>
+                            <div class="size-option" data-size="<?php echo $size; ?>"><?php echo $size; ?></div>
+                        <?php endfor; ?>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Shipping Fee (₱)</label>
+                        <input type="number" name="shipping_fee" min="0" step="0.01" class="form-input" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Wholesale Price (₱)</label>
+                        <input type="number" name="wholesale_price" min="0" step="0.01" class="form-input" placeholder="0.00">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                <label class="form-label">
+                    <span class="image-count" id="editImageCount">0/9</span>
+                </label>
+                
+                <!-- Existing Images Section -->
+                <div id="editExistingImages" class="existing-images-container">
+                    <!-- Existing images will be populated here -->
+                </div>
+                
+                <!-- Upload New Images Section -->
+                <div class="upload-area" onclick="document.getElementById('editImageInput').click()">
+                    <input type="file" name="images[]" multiple accept="image/*" id="editImageInput" style="display: none;">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <p>Click to upload new images</p>
+                    <small>Up to 9 images total (existing + new)</small>
+                </div>
+                
+                <!-- New Images Preview -->
+                <div id="editImagePreview" class="image-preview">
+                    <!-- New image previews will be shown here -->
+                </div>
+            </div>
+
+                <!-- <div class="form-group">
+                    <label class="form-label">Upload Images</label>
+                    <div class="upload-area" onclick="document.getElementById('editImageInput').click()">
+                        <input type="file" name="images[]" multiple accept="image/*" id="editImageInput" style="display: none;">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <p>Click to upload images</p>
+                        <small>Up to 9 images allowed</small>
+                    </div>
+                    <div id="editImagePreview" class="image-preview"></div>
+                </div> -->
+            
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeEditItemModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Status Toggle Modal -->
+    <div id="statusModal" class="modal-overlay hidden">
+        <div class="modal-content modal-small">
+           <div class="modal-header">
+                <h3>Change Item Status</h3>
+                <!-- <button class="modal-close" onclick="closeStatusModal()">
+                    <i class="fas fa-times"></i>
+                </button> -->
             </div>
             <div class="modal-body">
-                <p>Are you sure you want to delete this item? This action cannot be undone.</p>
+                <p id="statusModalMessage"></p>
+                <div class="status-toggle-container">
+                    <span class="status-label"></span>
+                    <span id="currentStatusBadge" class="status-badge"></span>
+                </div>
             </div>
             <div class="modal-actions">
-                <button type="button" class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
-                <form method="POST" style="display: inline;">
-                    <input type="hidden" name="action" value="delete_item">
-                    <input type="hidden" name="item_id" id="deleteItemId">
-                    <button type="submit" class="btn btn-danger">Delete</button>
+                <button type="button" class="btn btn-secondary" onclick="closeStatusModal()">Cancel</button>
+                    <form method="POST" style="display: inline;">
+                    <input type="hidden" name="action" value="toggle_status">
+                    <input type="hidden" name="shoe_id" id="statusItemId">
+                    <button type="submit" class="btn btn-primary" id="confirmStatusButton">Confirm</button>
                 </form>
             </div>
         </div>
     </div>
+
 
     <script src="js/myitems.js"></script>
 </body>

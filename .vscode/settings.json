@@ -10,10 +10,9 @@
             "port": 3306,
             "driver": "MySQL",
             "name": "soletech",
-            "username": "root",
             "database": "capstone",
-            "password": "1234",
-            "connectionTimeout": 30
+            "username": "root",
+            "password": "ai_22"
         }
     ]
 }

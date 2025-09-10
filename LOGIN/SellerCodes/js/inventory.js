@@ -85,7 +85,7 @@ function updateEmptyState() {
             const emptyRow = document.createElement('tr');
             emptyRow.className = 'empty-inventory-row';
             emptyRow.innerHTML = `
-                <td colspan="9" style="text-align: center; padding: 40px; color: #6c757d;">
+                <td colspan="10" style="text-align: center; padding: 40px; color: #6c757d;">
                     <i class="fas fa-search" style="font-size: 2em; margin-bottom: 10px; display: block;"></i>
                     <strong>No items found</strong>
                     <br>Try adjusting your search or filter criteria
@@ -231,7 +231,7 @@ function showNotification(message, type = 'success') {
                 notification.remove();
             }
         }, 300);
-    }, 5000);
+    }, 2000);
 }
 
 // Add sorting functionality to table headers
@@ -273,8 +273,8 @@ function sortTable(columnIndex) {
         const aValue = a.cells[columnIndex].textContent.trim();
         const bValue = b.cells[columnIndex].textContent.trim();
         
-        // Handle numeric columns
-        if (columnIndex === 4 || columnIndex === 5) { // Price and Stock columns
+        // Handle numeric columns (Price, Stock, Units Sold)
+        if (columnIndex === 4 || columnIndex === 5 || columnIndex === 6) {
             const aNum = parseFloat(aValue.replace(/[₱,]/g, ''));
             const bNum = parseFloat(bValue.replace(/[₱,]/g, ''));
             return newSort === 'asc' ? aNum - bNum : bNum - aNum;

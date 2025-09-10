@@ -118,7 +118,6 @@
     background: transparent;
 }
 
-
 .table-header {
     display: flex;
     justify-content: space-between;
@@ -201,6 +200,7 @@
     border-bottom: 1px solid #e9ecef;
     font-size: 14px;
     color: #495057;
+    width: 10px;
 }
 
 .inventory-table tr:hover {
@@ -253,13 +253,13 @@
 }
 
 .btn-restock {
-    padding: 8px 16px;
+    padding: 5px 10px;
     background: linear-gradient(135deg, #007bff, #0056b3);
     color: white;
     border: none;
     border-radius: 6px;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 5px;
+    font-weight: 400;
     cursor: pointer;
     transition: all 0.2s ease;
 }
@@ -311,6 +311,45 @@
     align-items: center;
     gap: 10px;
 }
+
+.month-filter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-family: 'Poppins', sans-serif;
+}
+
+.month-filter label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #495057;
+    white-space: nowrap;
+}
+
+.month-filter input[type="month"] {
+    padding: 6px 10px;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    font-size: 14px;
+    transition: all 0.2s ease-in-out;
+    cursor: pointer;
+    background: white;
+    color: #495057;
+}
+
+.month-filter input[type="month"]:hover {
+    border-color: #0d6efd;
+}
+
+.month-filter input[type="month"]:focus {
+    outline: none;
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 3px rgba(13,110,253,0.2);
+}
+
 
 .month-badge {
     padding: 4px 12px;

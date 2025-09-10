@@ -6,7 +6,7 @@
 }
 
 body {
-    font-family: Arial, sans-serif;
+    font-family: 'Poppins', sans-serif;
     line-height: 1.5;
     background-color: #c4a079;
     overflow: hidden; /* CRITICAL: Prevent body scroll to stop duplication */

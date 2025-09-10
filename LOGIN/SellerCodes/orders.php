@@ -86,7 +86,7 @@ $seller_Id = $_SESSION["user_id"];
                             <tbody>
                                 <tr>
                         <td class="border px-4 py-2">#001</td>
-                        <td class="border px-4 py-2">SANDAL - 36, BLACK</td>
+                        <td class="border px-4 py-2">SANDALIAS</td>
                         <td class="border px-4 py-2">36 / Black</td>
                         <td class="border px-4 py-2">5</td>
                         <td class="border px-4 py-2">04-14-25</td>

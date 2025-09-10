@@ -1,0 +1,76 @@
+/* delivery.css */
+.delivery-tabs {
+    display: flex;
+    margin-bottom: 0px;
+    margin-left: -11px;
+}
+
+.delivery-tab {
+    padding: 10px 20px;
+    border-radius: 8px 8px 0 0;
+    margin-right: 5px;
+    text-decoration: none;
+    background: #ddd;
+    color: #333;
+    transition: background 0.3s;
+}
+
+.delivery-tab:hover {
+    background: #b88c58;
+    color: white;
+}
+
+.delivery-tab.active {
+    background: #b88c58;
+    color: white;
+}
+
+/* Card Style */
+.delivery-card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 15px;
+    box-shadow: 0px 2px 6px rgba(0,0,0,0.1);
+    overflow-x: auto;
+    width: 103%;
+    margin-left: -16px;
+}
+
+/* Table */
+.delivery-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+.delivery-table th, 
+.delivery-table td {
+    padding: 12px;
+    text-align: center;
+    border-bottom: 1px solid #ddd;
+    font-size: 14px;
+}
+
+.delivery-table th {
+    background: #916343;
+    font-weight: semi-bold;
+    color: white;
+}
+
+.delivery-table tr:hover {
+    background: #f9f9f9;
+}
+
+/* Action Button */
+.delivery-action-btn {
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 16px;
+    color: #555;
+    transition: color 0.2s;
+}
+
+.delivery-action-btn:hover {
+    color: #b88c58;
+}

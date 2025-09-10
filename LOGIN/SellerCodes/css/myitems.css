@@ -129,7 +129,8 @@
 
 /* Alert Messages */
 .alert {
-    padding: 15px 20px;
+    position: relative;
+    padding: 15px 40px 50px 50px;
     border-radius: 10px;
     margin-bottom: 20px;
     display: flex;
@@ -150,6 +151,27 @@
     color: #721c24;
 }
 
+.alert-close {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    transition: background-color 0.2s;
+    opacity: 0.7;
+}
+
+.alert-close:hover {
+    background-color: rgba(0, 0, 0, 0.1);
+    opacity: 1;
+}
+
+.alert-close i {
+    font-size: 14px;
+}
+
+
 /* Items Section */
 .items-section {
     background: rgb(255, 255, 255);
@@ -158,9 +180,9 @@
     box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     overflow-y: auto;
     max-height: 590px;
-    width: 104%;
+    width: 102%;
     margin-top: -1%;
-    margin-left: -20px;
+    margin-left: -10px;
 }
 
 /* Hide the scrollbar */
@@ -224,17 +246,19 @@
 }
 
 .item-info h3 {
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 600;
     color: #292828;
     margin-bottom: 8px;
 }
 
 .item-description {
-    font-size: 14px;
+    font-size: 15px;
     color: #2e2d2d;
     margin-bottom: 15px;
     line-height: 1.4;
+    max-width: 600px;
+    text-align: justify;
 }
 
 .item-meta {
@@ -256,7 +280,7 @@
 }
 
 .meta-item .label {
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
     color: #353333;
     text-transform: uppercase;
@@ -265,7 +289,9 @@
 .meta-item .value {
     color: #8B4513;
     font-weight: 500;
-    font-size: 14px;
+    font-size: 13px;
+    max-width: 500px;
+    text-align: justify;
 }
 
 .color-dots {
@@ -320,7 +346,7 @@
 .item-price {
     font-size: 24px;
     font-weight: bold;
-    color: #020202;
+    color: #d64b4b;
 }
 
 .action-buttons {
@@ -477,7 +503,7 @@
     justify-content: space-between;
     align-items: center;
     border-bottom: 1px solid #f0f0f0;
-    margin-bottom: 25px;
+    margin-bottom: 5px;
     padding-bottom: 20px;
 }
 
@@ -495,7 +521,7 @@
     font-size: 20px;
     cursor: pointer;
     color: #999;
-    padding: 5px;
+    padding: 2px;
     border-radius: 50%;
     transition: all 0.3s ease;
 }
@@ -640,7 +666,7 @@ textarea.form-input {
 .upload-area {
     border: 2px dashed #ccc;
     border-radius: 12px;
-    padding: 40px;
+    padding: 10px;
     text-align: center;
     cursor: pointer;
     margin-top: 8px;
@@ -672,6 +698,38 @@ textarea.form-input {
 }
 
 /* Image Preview */
+
+.upload-limit-indicator {
+    margin-top: 10px;
+}
+
+.upload-slots {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    margin-bottom: 5px;
+}
+
+.slot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid #ccc;
+    display: inline-block;
+    background: #f0f0f0;
+}
+
+.slot.filled {
+    background: #8B4513;
+    border-color: #8B4513;
+}
+
+.image-count {
+    font-size: 14px;
+    font-weight: normal;
+    color: #666;
+}
+
 .image-preview {
     margin-top: 15px;
     display: grid;
@@ -706,6 +764,89 @@ textarea.form-input {
     cursor: pointer;
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
+/* new added  */
+.image-preview-item {
+    position: relative;
+    width: 100px;
+    height: 100px;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+}
+
+.image-preview-item:hover {
+    transform: scale(1.05);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+.image-preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.image-preview-item button {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    background: rgba(0,0,0,0.6);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.7;
+    transition: opacity 0.2s ease;
+}
+.image-preview-item button:hover {
+    opacity: 1;
+}
+
+.image-preview-item .image-index {
+    position: absolute;
+    bottom: 5px;
+    left: 5px;
+    background: rgba(0,0,0,0.6);
+    color: white;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.image-preview-item .image-label {
+    position: absolute;
+    bottom: 5px;
+    right: 5px;
+    background: rgba(139, 69, 19, 0.8);
+    color: white;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 10px;
+}
+
+.image-preview-empty {
+    text-align: center;
+    padding: 20px;
+    background: #f9f9f9;
+    border-radius: 8px;
+    border: 1px dashed #ddd;
+    color: #888;
+}
+.existing-image {
+    border: 2px solid #4caf50;
+}
+
+.new-image {
+    border: 2px solid #2196f3;
+}
+
+
 
 /* Form Actions */
 .form-actions {
@@ -720,6 +861,62 @@ textarea.form-input {
 .hidden {
     display: none !important;
 }
+
+
+/* Status Badge Styles */
+.status-badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+}
+
+.status-active {
+    background-color: #4caf50;
+    color: white;
+}
+
+.status-inactive {
+    background-color: #9e9e9e;
+    color: white;
+}
+
+.item-image-container {
+    position: relative;
+}
+
+/* Status Toggle Button */
+.btn-status {
+    color: #555;
+    font-size: 18px;
+}
+
+.btn-status:hover {
+    color: #000;
+}
+
+/* Status Toggle in Modal */
+.status-toggle-container {
+    display: flex;
+    align-items: center;
+    margin-top: 15px;
+    gap: 10px;
+}
+
+.status-label {
+    font-weight: 500;
+}
+
+#currentStatusBadge {
+    position: static;
+}
+
+
 
 /* Responsive Design */
 @media (max-width: 768px) {
@@ -808,7 +1005,624 @@ textarea.form-input {
 }
 
 
+/* Item Details Modal Styles */
 
+/* Modal Large for Item Details */
+.modal-large {
+    max-width: 900px !important;
+    width: 85vw !important;
+    height: 80vh !important;
+    max-height: 80vh !important;
+    overflow: hidden;
+}
+
+.modal-large .modal-body {
+    padding: 0;
+    height: calc(100% - 120px);
+    overflow-y: auto;
+}
+
+.item-details-container {
+    display: flex;
+    height: 100%;
+    gap: 20px;
+    padding: 20px;
+}
+
+/* Left side - Images */
+.item-images-section {
+    flex: 1;
+    max-width: 50%;
+}
+
+.main-image-container {
+    position: relative;
+    background: #f8f9fa;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 15px;
+    height: 285px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.main-image {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.image-navigation {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 10px;
+    pointer-events: none;
+}
+
+.nav-btn {
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    border: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    pointer-events: all;
+    transition: all 0.3s ease;
+    font-size: 16px;
+}
+
+.nav-btn:hover {
+    background: rgba(0, 0, 0, 0.9);
+    transform: scale(1.1);
+}
+
+.nav-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.image-thumbnails {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    max-height: 90px;
+    overflow-y: auto;
+}
+
+.thumbnail {
+    width: 60px;
+    height: 60px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.thumbnail.active {
+    border-color: #8B4513;
+    box-shadow: 0 0 10px rgba(139, 69, 19, 0.3);
+}
+
+.thumbnail img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.thumbnail:hover {
+    transform: scale(1.05);
+    border-color: #8B4513;
+}
+
+/* Right side - Details */
+.item-info-section {
+    flex: 1;
+    max-width: 50%;
+    overflow-y: auto;
+    padding-right: 10px;
+}
+
+.item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 20px;
+    gap: 15px;
+}
+
+.item-header h3 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    color: #333;
+    line-height: 1.3;
+}
+
+.item-status-badge {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.price-section {
+    margin-bottom: 25px;
+}
+
+.current-price {
+    font-size: 32px;
+    font-weight: 700;
+    color: #8B4513;
+    line-height: 1;
+}
+
+.sale-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 5px;
+}
+
+.original-price {
+    font-size: 18px;
+    color: #999;
+    text-decoration: line-through;
+}
+
+.sale-percentage {
+    background: #ff4757;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.details-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-bottom: 25px;
+    padding: 20px;
+    background: #f8f9fa;
+    border-radius: 12px;
+}
+
+.detail-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.detail-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #1d1c1c;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.detail-value {
+    font-size: 14px;
+    font-weight: 500;
+    color: #333;
+}
+
+.section {
+    margin-bottom: 25px;
+}
+
+.section h4 {
+    margin: 0 0 10px 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #f0f0f0;
+}
+
+.section p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #555;
+    text-align: justify;
+}
+
+.colors-display {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.color-display-item {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid #ddd;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+}
+
+.color-display-item:hover {
+    transform: scale(1.1);
+}
+
+.sizes-display {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.size-display-item {
+    padding: 8px 12px;
+    background: rgb(228, 215, 171);
+    border: 1px solid #8B4513;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #8B4513;
+    min-width: 40px;
+    text-align: center;
+}
+
+/* Modal Footer */
+.modal-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 30px;
+    border-top: 1px solid #eee;
+    gap: 15px;
+    background: #f8f9fa;
+}
+
+/* Enhanced clickable item cards */
+.item-card {
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+}
+
+.item-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
+    background: rgb(235, 220, 175);
+}
+
+/* Prevent action buttons from triggering card click */
+.action-buttons {
+    position: relative;
+    z-index: 10;
+}
+
+.action-buttons button {
+    pointer-events: all;
+}
+
+/* Better modal close button */
+.modal-close {
+    background: rgba(139, 69, 19, 0.1);
+    border: none;
+    font-size: 18px;
+    color: #8B4513;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 50%;
+    transition: all 0.2s ease;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-close:hover {
+    background: rgba(139, 69, 19, 0.2);
+    transform: scale(1.1);
+}
+
+/* Scrollbar styles for modal sections */
+.item-info-section::-webkit-scrollbar {
+    width: 6px;
+}
+
+.item-info-section::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+.item-info-section::-webkit-scrollbar-thumb {
+    background: #d3c6bd;
+    border-radius: 3px;
+}
+
+.item-info-section::-webkit-scrollbar-thumb:hover {
+    background: #e4bdab;
+}
+
+/* Responsive Design for Modal */
+@media (max-width: 968px) {
+    .modal-large {
+        width: 95vw !important;
+        height: 95vh !important;
+        max-height: 95vh !important;
+    }
+    
+    .item-details-container {
+        flex-direction: column;
+        gap: 20px;
+    }
+    
+    .item-images-section,
+    .item-info-section {
+        max-width: 100%;
+    }
+    
+    .main-image-container {
+        height: 300px;
+    }
+    
+    .details-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .item-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .modal-footer {
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .modal-footer .btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 576px) {
+    .modal-large {
+        width: 100vw !important;
+        height: 100vh !important;
+        max-height: 100vh !important;
+        border-radius: 0 !important;
+    }
+    
+    .item-details-container {
+        padding: 15px;
+    }
+    
+    .main-image-container {
+        height: 250px;
+    }
+    
+    .current-price {
+        font-size: 24px;
+    }
+    
+    .thumbnail {
+        width: 60px;
+        height: 60px;
+    }
+    
+    .section h4 {
+        font-size: 14px;
+    }
+    
+    .section p {
+        font-size: 13px;
+    }
+}
+
+/* Enhanced notification styles to match your theme */
+/* Notification Styles */
+.notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 10000;
+    min-width: 300px;
+    max-width: 500px;
+    padding: 16px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transform: translateX(100%);
+    opacity: 0;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+}
+
+.notification.show {
+    transform: translateX(0);
+    opacity: 1;
+}
+
+.notification.hiding {
+    transform: translateX(100%);
+    opacity: 0;
+}
+
+.notification-success {
+    background-color: #d4edda;
+    color: #155724;
+    border-left: 4px solid #28a745;
+}
+
+.notification-error {
+    background-color: #f8d7da;
+    color: #721c24;
+    border-left: 4px solid #dc3545;
+}
+
+.notification-warning {
+    background-color: #fff3cd;
+    color: #856404;
+    border-left: 4px solid #ffc107;
+}
+
+.notification-info {
+    background-color: #d1ecf1;
+    color: #0c5460;
+    border-left: 4px solid #17a2b8;
+}
+
+.notification-content {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+}
+
+.notification-close {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    transition: background-color 0.2s;
+    opacity: 0.7;
+    margin-left: 12px;
+}
+
+.notification-close:hover {
+    background-color: rgba(0, 0, 0, 0.1);
+    opacity: 1;
+}
+
+.notification-progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: currentColor;
+    opacity: 0.3;
+    animation: notificationProgress 3s linear forwards;
+}
+
+@keyframes notificationProgress {
+    from {
+        width: 100%;
+    }
+    to {
+        width: 0%;
+    }
+}
+
+/* Stack notifications */
+.notification:nth-child(n+2) {
+    margin-top: 10px;
+}
+
+/* Loading state for buttons */
+.btn.loading {
+    opacity: 0.7;
+    cursor: not-allowed;
+    position: relative;
+}
+
+.btn.loading::after {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    margin: auto;
+    border: 2px solid transparent;
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Add a subtle backdrop blur for better focus */
+.modal-overlay {
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+}
+
+/* Enhanced status badge colors to match your theme */
+.item-status-badge.status-active {
+    background: linear-gradient(135deg, #4caf50, #45a049);
+    color: white;
+}
+
+.item-status-badge.status-inactive {
+    background: linear-gradient(135deg, #9e9e9e, #757575);
+    color: white;
+}
+
+/* Better image preview for existing items */
+.image-preview-item.existing-image {
+    border: 2px solid #4caf50;
+    box-shadow: 0 0 8px rgba(76, 175, 80, 0.2);
+}
+
+.image-preview-item.new-image {
+    border: 2px solid #2196f3;
+    box-shadow: 0 0 8px rgba(33, 150, 243, 0.2);
+}
+
+/* Smooth transitions for all interactive elements */
+* {
+    transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+/* Focus states for better accessibility */
+button:focus,
+input:focus,
+select:focus,
+textarea:focus {
+    outline: 2px solid #8B4513;
+    outline-offset: 2px;
+}
+
+/* Custom styling for the item cards in truncated state */
+.item-description,
+.meta-item .value {
+    position: relative;
+}
+
+.item-description::after,
+.meta-item .value::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 20px;
+    height: 1.2em;
+    background: linear-gradient(to right, transparent, rgb(228, 215, 171));
+}
+
+/* Hide the gradient effect when text is not truncated */
+.item-description:not([title])::after,
+.meta-item .value:not([title])::after {
+    display: none;
+}
 
 
 

@@ -43,6 +43,21 @@ $seller_Id = $_SESSION["user_id"];
             </nav>
         </aside>
 
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="content-container">
+                <!-- Header -->
+                <header class="page-header">
+                    <h1>Design</h1>
+                    <div class="header-actions">
+                        <div class="profile-circle">
+                            <img src="images/profile.jpg" alt="Profile" class="profile-img">
+                        </div>
+                    </div>
+                </header>
+            </div>
+        </main>
+
     </div>
 </body>
 </html>
