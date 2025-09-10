@@ -1,57 +1,82 @@
 <?php
-/**
- * Builds $result (mysqli_result) containing active shoes,
- * filtered by optional category (?category=Women/Men/Kids/Unisex)
- * and optional search (?from=search_page&search=...).
- *
- * Requires $conn (mysqli) from db-connect.php
- */
+// ===== includes & setup =====
+include './db-connect.php'; // DB connection ($conn)
 
-// Inputs
-$activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
-$fromPage       = isset($_GET['from']) ? $_GET['from'] : '';
-$searchQuery    = (isset($_GET['search']) && $fromPage === 'search_page') ? trim($_GET['search']) : '';
 
-// Base WHERE
-$where  = ["shoe_status = 'Active'"];
-$types  = '';
-$params = [];
+    // For highlighting the active tab
+    $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
+    $searchQuery = isset($_GET['search']) ? trim($_GET['search']) : '';
+    $shoeType = isset($_GET['type']) ? $_GET['type'] : ''; // For shoe type filter
 
-// Category / gender filter (expects column: shoe_gender with values Women/Men/Kids/Unisex)
-if (in_array($activeCategory, ['Women','Men','Kids','Unisex'], true)) {
-    $where[]  = "shoe_gender = ?";
-    $types   .= 's';
-    $params[] = $activeCategory;
-}
+    // Base SQL query to get products with sales and ratings
+    $sql = "
+        SELECT 
+            s.shoe_id,
+            s.shoe_name,
+            s.shoe_price,
+            s.shoe_description,
+            s.shoe_sale,
+            s.shoe_image,
+            s.shoe_stock,
+            s.shoe_size,  -- for shoe sizes
+            s.shoe_category,
+            s.shoe_material,
+            s.shoe_color,  -- for shoe color
+            s.shoe_type,
+            COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,  -- Total sold quantity
+            COALESCE(AVG(f.rating), 0) AS average_rating           -- Average rating
+        FROM 
+            items s
+        LEFT JOIN 
+            order_items oi ON s.shoe_id = oi.shoe_id
+        LEFT JOIN 
+            feedbacks f ON s.shoe_id = f.shoe_id
+        WHERE 
+            s.shoe_stock > 0
+    ";
 
-// Search filter
-if ($searchQuery !== '') {
-    $where[] = "(shoe_name LIKE ? OR shoe_category LIKE ? OR shoe_color LIKE ?)";
-    $like = "%{$searchQuery}%";
-    $types   .= 'sss';
-    $params[] = $like;
-    $params[] = $like;
-    $params[] = $like;
-}
+    // Search Filter: If the user enters a search query
+    if ($searchQuery !== '') {
+        $sql .= " AND (s.shoe_name LIKE ? OR s.shoe_color LIKE ? OR s.shoe_type LIKE ? OR s.shoe_category LIKE ?)";
+        $like = "%{$searchQuery}%";
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;  // Search by shoe type dynamically
+        $params[] = $like;
+    }
 
-// Final SQL
-$sql = "SELECT *
-        FROM SHOES
-        WHERE " . implode(' AND ', $where) . "
-        ORDER BY shoe_name ASC";
+    // Category Filter: Filter by selected category (optional)
+    if (in_array($activeCategory, ['Women', 'Men', 'Kids', 'Unisex'], true)) {
+        $sql .= " AND s.shoe_category = ?";
+        $params[] = $activeCategory;
+    }
 
-// Prepare & execute
-$stmt = $conn->prepare($sql);
-if (!$stmt) {
-    // Fallback if prepare fails (rare)
-    $result = $conn->query("SELECT * FROM SHOES WHERE shoe_status = 'Active' ORDER BY shoe_name ASC");
-    return;
-}
+    // Shoe Type Filter (optional)
+    if (!empty($shoeType)) {
+        $sql .= " AND s.shoe_type = ?";
+        $params[] = $shoeType;
+    }
 
-if ($types !== '') {
-    $stmt->bind_param($types, ...$params);
-}
-$stmt->execute();
-$result = $stmt->get_result();
+    // Prepare SQL statement
+    $sql .= " GROUP BY s.shoe_id ORDER BY s.created_at DESC";
 
-// NOTE: Don't close $stmt here; we let PHP clean it up at the end of the request.
+    // Prepare & execute
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) {
+        echo "Error preparing statement.";
+        return;
+    }
+
+    // Bind parameters if any
+    if (!empty($params)) {
+        $stmt->bind_param(str_repeat('s', count($params)), ...$params);
+    }
+
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+
+    //for the shoe sizes will show only the availbale sizes
+
+    
+?>

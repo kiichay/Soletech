@@ -12,7 +12,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Event listener for opening the Profile Modal
     editButton.addEventListener('click', () => {
-        // Show the Profile Update Modal
         updateAccountModal.style.display = "block";
     });
 
@@ -28,13 +27,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Event listener for the Back button inside the Update Account Modal
     backButton.addEventListener('click', () => {
-        updateAccountModal.style.display = "none"; // Close the modal and go back to the profile modal
-        profileModal.style.display = "block"; // Show the profile modal again
+        updateAccountModal.style.display = "none";
+        profileModal.style.display = "block";
     });
 
     // Event listener for saving the updated details
     saveButton.addEventListener('click', () => {
-        // Gather the form data
         const firstName = document.getElementById("firstName").value;
         const lastName = document.getElementById("lastName").value;
         const address = document.getElementById("address").value;
@@ -42,7 +40,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const email = document.getElementById("email").value;
 
         // You can add more validation or send the data to the server here (using AJAX)
-        // For now, we're just logging the data to the console
         console.log({
             firstName,
             lastName,
@@ -51,9 +48,8 @@ document.addEventListener('DOMContentLoaded', () => {
             email
         });
 
-        // Close the update modal
+        // Close the update modal and return to the profile modal
         updateAccountModal.style.display = "none";
-        // Show the profile modal again
         profileModal.style.display = "block";
     });
 

@@ -1,69 +1,92 @@
 <?php
-// ==============================================
-// FOR FETCHING BEST SELLING, LATEST PRODUCT AND FOR FILTERING ON SEARCH
-// ==============================================
+// This file contains the backend logic to fetch data from the database.
+// It is included in the main buyer-dashboard.php file.
+
+include './db-connect.php';
 
 // Get the search query from GET (if any)
 $searchQuery = isset($_GET['search']) ? trim($_GET['search']) : '';
-$searchTerm  = $conn->real_escape_string($searchQuery); // escape to prevent SQL injection
+$searchTerm = $conn->real_escape_string($searchQuery);
 
 // ============================================================
-// BEST SELLING PRODUCTS (Top 10 by checkouts + rating)
+// BEST SELLING PRODUCTS (Top 10 by total sales quantity)
 // ============================================================
 $sql_best_selling = "
-    SELECT s.shoe_id, s.shoe_name, s.shoe_price, s.shoe_checkouts, 
-           s.shoe_rating, s.shoe_image, s.shoe_sale_price
-    FROM (
-        SELECT shoe_id
-        FROM shoes
-        WHERE shoe_status = 'Active'
-        ORDER BY shoe_checkouts DESC, shoe_rating DESC
-        LIMIT 10
-    ) AS top_sellers
-    INNER JOIN shoes s ON s.shoe_id = top_sellers.shoe_id
-    WHERE s.shoe_status = 'Active'
+    SELECT 
+        s.shoe_id,
+        s.shoe_name,
+        s.shoe_price,
+        s.shoe_sale,
+        s.shoe_image,
+        COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,  -- Sum of sold quantities
+        COALESCE(AVG(f.rating), 0) AS average_rating           -- Average rating of the product
+    FROM 
+        items s
+    LEFT JOIN 
+        order_items oi ON s.shoe_id = oi.shoe_id
+    LEFT JOIN 
+        feedbacks f ON s.shoe_id = f.shoe_id
+    WHERE 
+        s.shoe_stock > 0    -- Only consider products that are in stock
 ";
 
-// Apply search filter ONLY inside best sellers
+// Adding search functionality if query is provided
 if (!empty($searchTerm)) {
     $sql_best_selling .= " AND (s.shoe_name LIKE '%$searchTerm%' 
-                            OR s.shoe_category LIKE '%$searchTerm%' 
-                            OR s.shoe_color LIKE '%$searchTerm%')";
+                             OR s.shoe_category LIKE '%$searchTerm%' 
+                             OR s.shoe_color LIKE '%$searchTerm%')";
 }
 
-$sql_best_selling .= " ORDER BY s.shoe_checkouts DESC, s.shoe_rating DESC";
+$sql_best_selling .= "
+    GROUP BY 
+        s.shoe_id
+    HAVING 
+        total_sales_quantity > 0  -- Only include products with non-zero sales
+    ORDER BY 
+        total_sales_quantity DESC  -- Order by total sales quantity (most sold first)
+    LIMIT 10
+";
 
 $bestSellingResult = $conn->query($sql_best_selling);
 
 // ============================================================
-// LATEST PRODUCTS (Top 10 newest by created_at)
+// LATEST PRODUCTS (Top 10 newest products by created_at)
 // ============================================================
 $sql_latest_products = "
-    SELECT s.shoe_id, s.shoe_name, s.shoe_price, s.shoe_checkouts, 
-           s.shoe_rating, s.shoe_image, s.shoe_sale_price, s.created_at
-    FROM (
-        SELECT shoe_id
-        FROM shoes
-        WHERE shoe_status = 'Active'
-        ORDER BY created_at DESC, shoe_rating DESC, shoe_checkouts DESC
-        LIMIT 10
-    ) AS newest
-    INNER JOIN shoes s ON s.shoe_id = newest.shoe_id
-    WHERE s.shoe_status = 'Active'
+    SELECT 
+        s.shoe_id,
+        s.shoe_name,
+        s.shoe_price,
+        s.shoe_sale,
+        s.shoe_image,
+        s.created_at,
+        COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,  -- Sales quantity
+        COALESCE(AVG(f.rating), 0) AS average_rating           -- Average rating
+    FROM 
+        items s
+    LEFT JOIN 
+        order_items oi ON s.shoe_id = oi.shoe_id
+    LEFT JOIN 
+        feedbacks f ON s.shoe_id = f.shoe_id
+    WHERE 
+        s.shoe_stock > 0    -- Only consider products that are in stock
 ";
 
-// Apply search filter for latest too
+// Adding search functionality if query is provided
 if (!empty($searchTerm)) {
     $sql_latest_products .= " AND (s.shoe_name LIKE '%$searchTerm%' 
-                                OR s.shoe_category LIKE '%$searchTerm%' 
-                                OR s.shoe_color LIKE '%$searchTerm%')";
+                                 OR s.shoe_category LIKE '%$searchTerm%' 
+                                 OR s.shoe_color LIKE '%$searchTerm%')";
 }
 
-$sql_latest_products .= " ORDER BY s.created_at DESC, s.shoe_rating DESC, s.shoe_checkouts DESC";
+$sql_latest_products .= "
+    GROUP BY 
+        s.shoe_id
+    ORDER BY 
+        s.created_at DESC  -- Order by creation date (most recent first)
+    LIMIT 10
+";
 
 $latestProductsResult = $conn->query($sql_latest_products);
 
-// ============================================================
-// FOR PROFILE PART
-// ============================================================ 
 ?>
