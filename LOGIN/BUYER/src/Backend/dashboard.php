@@ -18,8 +18,17 @@ $sql_best_selling = "
         s.shoe_price,
         s.shoe_sale,
         s.shoe_image,
-        COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,  -- Sum of sold quantities
-        COALESCE(AVG(f.rating), 0) AS average_rating           -- Average rating of the product
+        s.shoe_category,
+        s.shoe_type,
+        s.shoe_description,
+        s.shoe_material,
+        s.shoe_size,
+        s.shoe_color,
+        s.shoe_stock,
+        s.shoe_status,
+        s.created_at,
+        COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,
+        COALESCE(AVG(f.rating), 0) AS average_rating
     FROM 
         items s
     LEFT JOIN 
@@ -27,30 +36,31 @@ $sql_best_selling = "
     LEFT JOIN 
         feedbacks f ON s.shoe_id = f.shoe_id
     WHERE 
-        s.shoe_stock > 0    -- Only consider products that are in stock
+        s.shoe_stock > 0
+        AND s.shoe_status = 'Active'
 ";
 
 // Adding search functionality if query is provided
 if (!empty($searchTerm)) {
     $sql_best_selling .= " AND (s.shoe_name LIKE '%$searchTerm%' 
                              OR s.shoe_category LIKE '%$searchTerm%' 
-                             OR s.shoe_color LIKE '%$searchTerm%')";
+                             OR s.shoe_type LIKE '%$searchTerm%')";
 }
 
 $sql_best_selling .= "
     GROUP BY 
         s.shoe_id
     HAVING 
-        total_sales_quantity > 0  -- Only include products with non-zero sales
+        total_sales_quantity > 0
     ORDER BY 
-        total_sales_quantity DESC  -- Order by total sales quantity (most sold first)
+        total_sales_quantity DESC
     LIMIT 10
 ";
 
 $bestSellingResult = $conn->query($sql_best_selling);
 
 // ============================================================
-// LATEST PRODUCTS (Top 10 newest products by created_at)
+// LATEST PRODUCTS (Top 10 newest products - WITHIN 1 MONTH)
 // ============================================================
 $sql_latest_products = "
     SELECT 
@@ -59,9 +69,18 @@ $sql_latest_products = "
         s.shoe_price,
         s.shoe_sale,
         s.shoe_image,
+        s.shoe_category,
+        s.shoe_type,
+        s.shoe_description,
+        s.shoe_material,
+        s.shoe_size,
+        s.shoe_color,
+        s.shoe_stock,
+        s.shoe_status,
         s.created_at,
-        COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,  -- Sales quantity
-        COALESCE(AVG(f.rating), 0) AS average_rating           -- Average rating
+        COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,
+        COALESCE(AVG(f.rating), 0) AS average_rating,
+        DATEDIFF(NOW(), s.created_at) as days_since_created
     FROM 
         items s
     LEFT JOIN 
@@ -69,21 +88,23 @@ $sql_latest_products = "
     LEFT JOIN 
         feedbacks f ON s.shoe_id = f.shoe_id
     WHERE 
-        s.shoe_stock > 0    -- Only consider products that are in stock
+        s.shoe_stock > 0
+        AND s.shoe_status = 'Active'
+        AND s.created_at >= DATE_SUB(NOW(), INTERVAL 1 MONTH)
 ";
 
 // Adding search functionality if query is provided
 if (!empty($searchTerm)) {
     $sql_latest_products .= " AND (s.shoe_name LIKE '%$searchTerm%' 
                                  OR s.shoe_category LIKE '%$searchTerm%' 
-                                 OR s.shoe_color LIKE '%$searchTerm%')";
+                                 OR s.shoe_type LIKE '%$searchTerm%')";
 }
 
 $sql_latest_products .= "
     GROUP BY 
         s.shoe_id
     ORDER BY 
-        s.created_at DESC  -- Order by creation date (most recent first)
+        s.created_at DESC
     LIMIT 10
 ";
 

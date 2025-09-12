@@ -68,11 +68,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $_POST['stock'],
             $colors,
             $sizes,
-            $_POST['sale'] ?? 0,
+            !empty($_POST['sale']) ? $_POST['sale'] : null, 
             $images,
             'Active',
-            $_POST['shipping_fee'] ?? 0,
-            $_POST['wholesale_price'] ?? 0,
+            !empty($_POST['shipping_fee']) ? $_POST['shipping_fee'] : null,
+            !empty($_POST['wholesale_price']) ? $_POST['wholesale_price'] : null,
             $seller_Id
         ]);
         
@@ -175,10 +175,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $_POST['stock'],
             $colors,
             $sizes,
-            $_POST['sale'] ?? 0,
+            !empty($_POST['sale']) ? $_POST['sale'] : null, 
             json_encode($finalImages),
-            $_POST['shipping_fee'] ?? 0,
-            $_POST['wholesale_price'] ?? 0,
+            !empty($_POST['shipping_fee']) ? $_POST['shipping_fee'] : null, 
+            !empty($_POST['wholesale_price']) ? $_POST['wholesale_price'] : null,  
             $_POST['shoe_id'],
             $seller_Id
         ]);
@@ -374,10 +374,26 @@ function truncateText($text, $limit = 50) {
                                     <div class="item-actions">
                                         <div class="item-stats">
                                             <div class="sold-count"><?php echo $item['shoe_stock']; ?> Stock</div>
-                                            <?php if ($item['shoe_sale'] > 0): ?>
+                                            <?php if (!empty($item['shoe_sale']) && $item['shoe_sale'] > 0): ?>
                                                 <div class="sale-badge">SALE <?php echo number_format($item['shoe_sale'], 0); ?>%</div>
                                             <?php endif; ?>
-                                            <div class="item-price">₱<?php echo number_format($item['shoe_price'], 0); ?></div>
+
+                                            <?php
+                                            $originalPrice = floatval($item['shoe_price']);
+                                            $salePercentage = floatval($item['shoe_sale'] ?? 0);
+
+                                            if ($salePercentage > 0) {
+                                                $discountAmount = $originalPrice * ($salePercentage / 100);
+                                                $finalPrice = $originalPrice - $discountAmount;
+                                                ?>
+                                                <div class="item-price-container">
+                                                    <div class="item-price sale-price">₱<?php echo number_format($finalPrice, 0); ?></div>
+                                                    <div class="original-price">₱<?php echo number_format($originalPrice, 0); ?></div>
+                                                </div>
+                                            <?php } else { ?>
+                                                <div class="item-price">₱<?php echo number_format($originalPrice, 0); ?></div>
+                                            <?php } ?>
+
                                         </div>
                                         <div class="action-buttons">
                                             <button class="btn btn-edit" onclick="event.stopPropagation(); editItem(<?php echo $item['shoe_id']; ?>)" title="Edit">
@@ -545,6 +561,7 @@ function truncateText($text, $limit = 50) {
                             <option value="men">Men</option>
                             <option value="women">Women</option>
                             <option value="kids">Kids</option>
+                            <option value="unisex">Unisex</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -565,10 +582,6 @@ function truncateText($text, $limit = 50) {
                             <option value="Peep toes">Peep toes</option>
                             <option value="Formal shoes">Formal shoes</option>
                         </select>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Price (₱)</label>
-                        <input type="number" name="price" required min="0" step="0.01" class="form-input" placeholder="0.00">
                     </div>
                 </div>
 
@@ -616,12 +629,16 @@ function truncateText($text, $limit = 50) {
 
                 <div class="form-row">
                     <div class="form-group">
+                        <label class="form-label">Price (₱)</label>
+                        <input type="number" name="price" required min="0" step="0.01" class="form-input" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
                         <label class="form-label">Shipping Fee (₱)</label>
                         <input type="number" name="shipping_fee" min="0" step="0.01" class="form-input" placeholder="0.00">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Wholesale Price (₱)</label>
-                        <input type="number" name="wholesale_price" min="0" step="0.01" class="form-input" placeholder="0.00">
+                        <input type="number" name="wholesale_price" min="0" step="0.01" class="form-input" placeholder="0.00    per dozen">
                     </div>
                 </div>
 
@@ -683,6 +700,7 @@ function truncateText($text, $limit = 50) {
                             <option value="men">Men</option>
                             <option value="women">Women</option>
                             <option value="kids">Kids</option>
+                            <option value="unisex">Unisex</option>
                         </select>
                     </div>
                     <div class="form-group">

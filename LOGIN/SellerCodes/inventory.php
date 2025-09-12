@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 }
 
-// Fetch inventory data with sold quantities
+// Fetch inventory data with sold quantities - ONLY ACTIVE ITEMS
 $stmt = $pdo->prepare("
     SELECT 
         i.shoe_id,
@@ -63,16 +63,9 @@ $stmt = $pdo->prepare("
         i.shoe_price,
         i.shoe_stock,
         i.shoe_image,
+        i.shoe_status,
         i.created_at,
-        COALESCE(sold.total_sold, 0) as shoe_sold,
-        CASE 
-            WHEN i.shoe_stock > 0 THEN 'active'
-            ELSE 'out-of-stock'
-        END as shoe_status,
-        CASE 
-            WHEN i.shoe_stock > 0 THEN 'Active'
-            ELSE 'Out of Stock'
-        END as shoe_status_display
+        COALESCE(sold.total_sold, 0) as shoe_sold
     FROM items i
     LEFT JOIN (
         SELECT 
@@ -84,6 +77,7 @@ $stmt = $pdo->prepare("
         GROUP BY shoe_id
     ) sold ON i.shoe_id = sold.shoe_id
     WHERE i.seller_id = ? 
+    AND LOWER(i.shoe_status) = 'active'
     ORDER BY 
         CASE WHEN i.shoe_stock > 0 THEN 0 ELSE 1 END,
         i.shoe_stock DESC,
@@ -92,7 +86,18 @@ $stmt = $pdo->prepare("
 $stmt->execute([$seller_Id, $seller_Id]);
 $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Separate items by stock status
+// Get total items count (including inactive) for overview
+$stmt = $pdo->prepare("SELECT COUNT(*) as total FROM items WHERE seller_id = ?");
+$stmt->execute([$seller_Id]);
+$totalItemsCount = $stmt->fetch(PDO::FETCH_ASSOC)['total'];
+
+// Get active items count
+$activeItemsCount = count($items);
+
+// Get inactive items count
+$inactiveItemsCount = $totalItemsCount - $activeItemsCount;
+
+// Separate items by stock status (only from active items)
 $inStockItems = array_filter($items, function($item) {
     return $item['shoe_stock'] > 0;
 });
@@ -104,13 +109,14 @@ $outOfStockItems = array_filter($items, function($item) {
 // Month filter (default current month)
 $selectedMonth = isset($_GET['month']) ? $_GET['month'] : date('Y-m');
 
-// Stock In logs
+// Stock In logs - only for active items
 $stmt = $pdo->prepare("
     SELECT i.shoe_name, i.shoe_image, SUM(sm.restock_quantity) AS total_in
     FROM stock_in_out sm
     JOIN items i ON sm.shoe_id = i.shoe_id
     WHERE sm.seller_id = ? 
       AND sm.movement_type = 'IN'
+      AND LOWER(i.shoe_status) = 'active'
       AND DATE_FORMAT(sm.created_at, '%Y-%m') = ?
     GROUP BY sm.shoe_id, i.shoe_name, i.shoe_image
     ORDER BY i.shoe_name
@@ -118,13 +124,14 @@ $stmt = $pdo->prepare("
 $stmt->execute([$seller_Id, $selectedMonth]);
 $stockInLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Stock Out logs
+// Stock Out logs - only for active items
 $stmt = $pdo->prepare("
     SELECT sm.*, i.shoe_name, i.shoe_image
     FROM stock_in_out sm
     JOIN items i ON sm.shoe_id = i.shoe_id
     WHERE sm.seller_id = ? 
       AND sm.movement_type = 'OUT'
+      AND LOWER(i.shoe_status) = 'active'
       AND DATE_FORMAT(sm.created_at, '%Y-%m') = ?
     ORDER BY sm.created_at DESC
 ");
@@ -204,8 +211,8 @@ $currentMonth = date('M, Y');
                     <div class="overview-card total-items">
                         <i class="fas fa-boxes"></i>
                         <div class="card-info">
-                            <h3><?php echo count($items); ?></h3>
-                            <p>Total Items</p>
+                            <h3><?php echo $activeItemsCount; ?></h3>
+                            <p>Active Items</p>
                         </div>
                     </div>
                     <div class="overview-card in-stock">
@@ -236,10 +243,10 @@ $currentMonth = date('M, Y');
                 <!-- Main Inventory Table -->
                 <section class="inventory-table-section">
                     <div class="table-header">
-                        <h2>Inventory Items</h2>
+                        <h2>Active Inventory Items</h2>
                         <div class="table-filters">
                             <select id="statusFilter" class="filter-select">
-                                <option value="all">All Items</option>
+                                <option value="all">All Active Items</option>
                                 <option value="active">In Stock</option>
                                 <option value="out-of-stock">Out of Stock</option>
                             </select>
@@ -264,42 +271,50 @@ $currentMonth = date('M, Y');
                                 </tr>
                             </thead>
                             <tbody id="inventoryTableBody">
-                                <?php foreach ($items as $item): ?>
-                                    <?php 
-                                    $images = json_decode($item['shoe_image'], true) ?: [];
-                                    $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
-                                    ?>
-                                    <tr class="inventory-row" data-status="<?php echo $item['shoe_status']; ?>" data-name="<?php echo strtolower($item['shoe_name']); ?>">
-                                        <td>
-                                            <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['shoe_name']); ?>" class="item-thumbnail">
-                                        </td>
-                                        <td class="item-name"><?php echo htmlspecialchars($item['shoe_name']); ?></td>
-                                        <td>#<?php echo str_pad($item['shoe_id'], 4, '0', STR_PAD_LEFT); ?></td>
-                                        <td><?php echo ucfirst($item['shoe_category']); ?></td>
-                                        <td>₱<?php echo number_format($item['shoe_price'], 2); ?></td>
-                                        <td>
-                                            <span class="stock-quantity <?php echo $item['shoe_stock'] <= 5 ? 'low-stock' : ''; ?>">
-                                                <?php echo $item['shoe_stock']; ?> pcs
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <span class="sold-quantity">
-                                                <?php echo $item['shoe_sold']; ?> pcs
-                                            </span>
-                                        </td>
-                                        <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td>
-                                        <td>
-                                            <span class="status-badge <?php echo $item['shoe_status']; ?>">
-                                                <?php echo $item['shoe_status_display']; ?>
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <button class="btn btn-restock" onclick="openRestockModal(<?php echo $item['shoe_id']; ?>, '<?php echo htmlspecialchars($item['shoe_name']); ?>')">
-                                                Add Stock
-                                            </button>
+                                <?php if (!empty($items)): ?>
+                                    <?php foreach ($items as $item): ?>
+                                        <?php 
+                                        $images = json_decode($item['shoe_image'], true) ?: [];
+                                        $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
+                                        ?>
+                                        <tr class="inventory-row" data-status="<?php echo strtolower($item['shoe_status']); ?>" data-name="<?php echo strtolower($item['shoe_name']); ?>">
+                                            <td>
+                                                <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['shoe_name']); ?>" class="item-thumbnail">
+                                            </td>
+                                            <td class="item-name"><?php echo htmlspecialchars($item['shoe_name']); ?></td>
+                                            <td>#<?php echo str_pad($item['shoe_id'], 4, '0', STR_PAD_LEFT); ?></td>
+                                            <td><?php echo ucfirst($item['shoe_category']); ?></td>
+                                            <td>₱<?php echo number_format($item['shoe_price'], 2); ?></td>
+                                            <td>
+                                                <span class="stock-quantity <?php echo $item['shoe_stock'] <= 5 ? 'low-stock' : ''; ?>">
+                                                    <?php echo $item['shoe_stock']; ?> pcs
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="sold-quantity">
+                                                    <?php echo $item['shoe_sold']; ?> pcs
+                                                </span>
+                                            </td>
+                                            <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td>
+                                            <td>
+                                                <span class="status-badge <?php echo strtolower($item['shoe_status']); ?>">
+                                                    <?php echo ucfirst($item['shoe_status']); ?>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <button class="btn btn-restock" onclick="openRestockModal(<?php echo $item['shoe_id']; ?>, '<?php echo htmlspecialchars($item['shoe_name']); ?>')">
+                                                    Add Stock
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <tr>
+                                        <td colspan="10" style="text-align:center; padding:20px; color:#6c757d;">
+                                            <i class="fas fa-box-open"></i><br>No active items found
                                         </td>
                                     </tr>
-                                <?php endforeach; ?>
+                                <?php endif; ?>
                             </tbody>
                         </table>
                     </div>

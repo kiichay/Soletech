@@ -349,6 +349,58 @@
     color: #d64b4b;
 }
 
+/* Price container styles */
+.item-price-container {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.item-price.sale-price {
+    color: #e74c3c;
+    font-weight: bold;
+}
+
+.original-price {
+    font-size: 0.85em;
+    color: #7f8c8d;
+    text-decoration: line-through;
+    margin-top: 2px;
+}
+
+/* Modal price styles */
+.price-section {
+    margin-bottom: 20px;
+}
+
+.current-price {
+    font-size: 1.5em;
+    font-weight: bold;
+    color: #2c3e50;
+    margin-bottom: 8px;
+}
+
+.sale-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.original-price {
+    font-size: 1em;
+    color: #7f8c8d;
+    text-decoration: line-through;
+}
+
+.sale-percentage {
+    background-color: #e74c3c;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.85em;
+    font-weight: bold;
+}
+
 .action-buttons {
     display: flex;
     gap: 8px;

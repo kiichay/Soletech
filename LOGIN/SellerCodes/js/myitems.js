@@ -64,20 +64,23 @@ function populateItemDetailsModal(item) {
     statusBadge.className = `item-status-badge status-${item.shoe_status.toLowerCase()}`;
     
     // Set price info
-    const price = parseFloat(item.shoe_price);
-    const sale = parseFloat(item.shoe_sale);
+    const originalPrice = parseFloat(item.shoe_price);
+    const salePercentage = parseFloat(item.shoe_sale) || 0;
+
+    if (salePercentage > 0) {
+        // Calculate discount amount and final price
+        const discountAmount = originalPrice * (salePercentage / 100);
+        const finalPrice = originalPrice - discountAmount;
     
-    if (sale > 0) {
-        const originalPrice = price / (1 - sale / 100);
-        document.getElementById('modalItemPrice').textContent = `₱${price.toLocaleString()}`;
+        document.getElementById('modalItemPrice').textContent = `₱${Math.round(finalPrice).toLocaleString()}`;
         document.getElementById('modalOriginalPrice').textContent = `₱${originalPrice.toLocaleString()}`;
-        document.getElementById('modalSalePercentage').textContent = `${sale}% OFF`;
+        document.getElementById('modalSalePercentage').textContent = `${salePercentage}% OFF`;
         document.getElementById('modalSaleInfo').style.display = 'flex';
     } else {
-        document.getElementById('modalItemPrice').textContent = `₱${price.toLocaleString()}`;
+        document.getElementById('modalItemPrice').textContent = `₱${originalPrice.toLocaleString()}`;
         document.getElementById('modalSaleInfo').style.display = 'none';
     }
-    
+
     // Set details
     document.getElementById('modalCategory').textContent = item.shoe_category?.toUpperCase() || 'Not specified';
     document.getElementById('modalType').textContent = item.shoe_type || 'Not specified';
