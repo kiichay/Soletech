@@ -1,7 +1,17 @@
 <?php
+// User's error reporting settings
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
+
+// --- MODIFICATION START ---
+// Start the session to access session variables
+session_start();
+// Get the success message from the session if it exists
+$success = $_SESSION['success'] ?? null;
+// Unset the message so it doesn't show again on page refresh
+unset($_SESSION['success']);
+// --- MODIFICATION END ---
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -23,6 +33,19 @@ error_reporting(E_ALL);
 
         <div class="form-container">
             <h2>Login</h2>
+
+            <?php if ($success): ?>
+              <div style="background:#d4edda; color:#155724; padding:10px; border-radius:6px; margin-bottom:15px; text-align:center;">
+                <?= htmlspecialchars($success) ?>
+              </div>
+            <?php endif; ?>
+            <?php if (isset($_GET['error']) && $_GET['error'] == 1): ?>
+                <p class="error-message">Invalid username or password. Please try again.</p>
+            <?php endif; ?>
+
+            <?php if (isset($_GET['status']) && $_GET['status'] == 'success'): ?>
+                <p class="success-message">Registration successful! Please log in.</p>
+            <?php endif; ?>
             
             <form action="login_process.php" method="post">
                 <label for="username">Username :</label>
@@ -33,6 +56,12 @@ error_reporting(E_ALL);
 
                 <button type="submit">Login</button>
             </form>
+
+            <div class="forgot=pass">
+
+                <a href="forgotpass.php"> Forgot Password? </a>
+
+            </div>
 
             <div class="signup-section">
                 <p>Don't have an account? <a href="#" id="signup-link">Signup</a></p>
@@ -46,36 +75,24 @@ error_reporting(E_ALL);
                     </select>
                 </div>
             </div>
-             <?php
-                // Display a success message if redirected from registration
-                if (isset($_GET['status']) && $_GET['status'] == 'success') {
-                    echo '<p class="success-message">Registration successful! Please log in.</p>';
-                }
-             ?>
         </div>
     </div>
 
     <script>
-        // Get the elements
         const signupLink = document.getElementById('signup-link');
         const roleDropdown = document.getElementById('role-dropdown');
         const roleSelect = document.getElementById('role-select');
 
-        // Event listener for the "Signup" link
         signupLink.addEventListener('click', function(event) {
-            event.preventDefault(); // Prevent the link from navigating
-            roleDropdown.style.display = 'block'; // Show the dropdown
+            event.preventDefault();
+            roleDropdown.style.display = 'block';
         });
 
-        // Event listener for the role selection
         roleSelect.addEventListener('change', function() {
             const selectedRole = this.value;
             if (selectedRole === 'seller') {
-                // Redirect to the seller registration page
                 window.location.href = 'seller_register.php';
             } else if (selectedRole === 'buyer') {
-
-                
                 window.location.href = 'buyer_register.php';
             }
         });

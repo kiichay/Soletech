@@ -1,5 +1,4 @@
 <?php
-// Start a session to store user data after login
 session_start();
 
 // 1. DATABASE CONNECTION
@@ -13,59 +12,89 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-// 2. CHECK FORM SUBMISSION
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+// 2. FUNCTION TO REDIRECT WITH ERROR
+function login_error() {
+    // Adds ?error=1 to the URL to signal a failed login
+    header("Location: /LOGIN/login.php?error=1");
+    exit();
+}
 
-    // 3. GET USERNAME AND PASSWORD FROM FORM
+// 3. CHECK FORM SUBMISSION
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = $conn->real_escape_string($_POST['username']);
     $password = $_POST['password'];
 
-    // 4. PREPARE SQL TO FIND THE USER
-    // We select the user from the 'seller' table
-    $sql = "SELECT seller_id, seller_username, seller_password FROM seller WHERE seller_username = ?";
-    
-    $stmt = $conn->prepare($sql);
-    
-    if ($stmt) {
+    $user_found = false;
+
+    // 4. CHECK ADMIN TABLE
+    $stmt = $conn->prepare("SELECT admin_id, admin_username, admin_password FROM ADMIN WHERE admin_username = ?");
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    if ($result->num_rows === 1) {
+        $user = $result->fetch_assoc();
+        if ($password === $user['admin_password']) {
+            $_SESSION['user_id'] = $user['admin_id'];
+            $_SESSION['username'] = $user['admin_username'];
+            $_SESSION['role'] = 'admin';
+            header("Location: /LOGIN/ADMIN/admin_users.php"); 
+            $user_found = true;
+        }
+    }
+    $stmt->close();
+
+    // 5. IF NOT ADMIN, CHECK SELLER TABLE
+    if (!$user_found) {
+        $stmt = $conn->prepare("SELECT seller_id, seller_username, seller_password FROM seller WHERE seller_username = ?");
         $stmt->bind_param("s", $username);
         $stmt->execute();
         $result = $stmt->get_result();
 
-        // 5. VERIFY USER AND PASSWORD
-        if ($result->num_rows == 1) {
-            // User found, now verify the password
+        if ($result->num_rows === 1) {
             $user = $result->fetch_assoc();
-            
-            // Use password_verify() to check against the hashed password
-            if (password_verify($password, $user['seller_password'])) {
-                // Password is correct! Login successful.
-                
-                // Store user data in the session
+            if ($password === $user['seller_password']) {
                 $_SESSION['user_id'] = $user['seller_id'];
-                $_SESSION['role'] = 'seller'; // Set the role
-
-                // Redirect to the seller's dashboard or homepage
-                header("Location: SellerCodes/home.php"); // Create this page next
-                exit();
-            } else {
-                // Incorrect password
-                die("Invalid username or password.");
+                $_SESSION['username'] = $user['username'];
+                $_SESSION['role'] = 'seller';
+                header("Location: /LOGIN/SellerCodes/home.php");
+                $user_found = true;
             }
-        } else {
-            // User not found
-            die("Invalid username or password.");
         }
-
         $stmt->close();
-    } else {
-        die("Error: Could not prepare the statement. " . $conn->error);
+    }
+
+    // 6. IF NOT SELLER, CHECK BUYER TABLE
+    if (!$user_found) {
+        $stmt = $conn->prepare("SELECT buyer_id, buyer_username, buyer_password FROM buyer WHERE buyer_username = ?");
+        $stmt->bind_param("s", $username);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        if ($result->num_rows === 1) {
+            $user = $result->fetch_assoc();
+            if ($password === $user['buyer_password']) {
+                $_SESSION['user_id'] = $user['buyer_id'];
+                $_SESSION['username'] = $user['username'];
+                $_SESSION['role'] = 'buyer';
+                header("Location: /LOGIN/BUYER/src/buyer-dashboard.php");
+                $user_found = true;
+            }
+        }
+        $stmt->close();
+    }
+    
+    // 7. IF USER WAS NEVER FOUND, OR PASSWORD WAS WRONG
+    if (!$user_found) {
+        login_error();
     }
 
     $conn->close();
+    exit();
 
 } else {
-    // Not a POST request, redirect to login page
-    header("Location: login.php");
+    // Not a POST request
+    header("Location: /LOGIN/login.php");
     exit();
 }
 ?>

@@ -24,15 +24,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // 1. Retrieve and sanitize form data
     $username = $conn->real_escape_string(trim($_POST['username']));
-    $password = $_POST['password']; // Password will be hashed, no need to escape
+    $password = $_POST['password'];
     $firstname = $conn->real_escape_string(trim($_POST['firstname']));
     $lastname = $conn->real_escape_string(trim($_POST['lastname']));
     $middleinitial = $conn->real_escape_string(trim($_POST['middleinitial']));
     $contactnumber = $conn->real_escape_string(trim($_POST['contactnumber']));
     $address = $conn->real_escape_string(trim($_POST['address']));
+    $email = $conn->real_escape_string(trim($_POST['email']));     
+
+
 
     // 2. Hash the password for security
-    $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+    //$hashed_password = password_hash($password, PASSWORD_DEFAULT);
+    // 2. Assign the plain password (NOT SECURE)
+    $hashed_password = $password;
 
     // 3. Handle the profile picture upload
     $photo_path = null;
@@ -54,13 +59,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     // --- DATABASE INSERTION ---
-    $sql = "INSERT INTO BUYER (buyer_username, buyer_password, buyer_firstname, buyer_lastname, buyer_middleInitial, buyer_contactnumber, buyer_address, buyer_profileimage) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    $sql = "INSERT INTO BUYER (buyer_username, buyer_password, buyer_firstname, buyer_lastname, buyer_middleInitial, buyer_contactnumber, buyer_address, buyer_profileimage, buyer_email) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     // Use a prepared statement to prevent SQL injection
     if ($stmt = $conn->prepare($sql)) {
         // Bind parameters: s = string
-        $stmt->bind_param("ssssssss", 
+        $stmt->bind_param("sssssssss", 
             $username, 
             $hashed_password, 
             $firstname, 
@@ -68,7 +73,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $middleinitial, 
             $contactnumber, 
             $address,
-            $photo_path
+            $photo_path,
+            $email
         );
 
         // Execute the statement
