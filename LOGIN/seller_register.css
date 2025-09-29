@@ -1,8 +1,9 @@
-/* General body styling */
+/* ===========================
+    Global Styles
+=========================== */
 body {
     margin: 0;
     font-family: 'Inter', sans-serif;
-    
     background: url('images/bg.png') no-repeat center center fixed;
     background-size: cover;
     display: flex;
@@ -13,7 +14,6 @@ body {
     box-sizing: border-box;
 }
 
-/* Main container to hold both sections */
 .main-container {
     width: 100%;
     max-width: 1100px;
@@ -23,7 +23,9 @@ body {
     gap: 40px;
 }
 
-/* Branding container on the left */
+/* ===========================
+    Branding Section
+=========================== */
 .branding-container {
     flex: 1;
     display: flex;
@@ -51,17 +53,18 @@ body {
     margin-top: auto;
 }
 
-/* Form container on the right */
+/* ===========================
+    Form Section
+=========================== */
 .form-container {
     flex: 1.5;
     padding: 40px;
-    color: #fff; 
-    background: rgba(255, 255, 255, 0.15); /* Semi-transparent white background */
-    backdrop-filter: blur(10px); /* Frosted glass effect */
-    -webkit-backdrop-filter: blur(10px);
-    border-radius: 10px; /* Rounded corners */
-    border: 1px solid rgba(255, 255, 255, 0.3); /* Subtle border */
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1); /* Subtle shadow */
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(10px);
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    color: #fff;
 }
 
 .form-container h2 {
@@ -83,12 +86,11 @@ body {
     flex-direction: column;
 }
 
-/* Form elements styling */
 .form-container label {
     font-weight: 700;
     margin-bottom: 8px;
     font-size: 14px;
-    color: #000; /* Set label color to black */
+    color: #000;
 }
 
 .form-container input[type="text"],
@@ -108,7 +110,29 @@ body {
     color: #999;
 }
 
-/* Photo upload box */
+/* ===========================
+    File Uploads
+=========================== */
+
+/* --- THIS IS THE CORRECTED SECTION --- */
+
+/* The optional photo input can be hidden normally. It doesn't need a validation bubble. */
+input#photo[type="file"] {
+    display: none;
+}
+
+/* The REQUIRED document input needs special styling to allow the validation bubble to appear. */
+input#document[type="file"] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0; /* Makes it invisible */
+    cursor: pointer; /* Ensures it's clickable */
+}
+
+/* Profile photo box */
 .photo-upload-label {
     display: flex;
     flex-direction: column;
@@ -131,6 +155,8 @@ body {
     font-size: 14px;
     font-weight: 500;
     transition: background-color 0.3s;
+    text-align: center;
+    padding: 10px;
 }
 
 .photo-upload-box:hover {
@@ -141,17 +167,11 @@ body {
     margin-top: 8px;
 }
 
-/* Hide the actual file inputs */
-input#photo-upload[type="file"],
-input#document[type="file"] {
-    display: none;
-}
-
-/* Custom file upload wrapper */
+/* Legitimacy document button's container MUST have position: relative */
 .file-upload-wrapper {
     position: relative;
     width: 100%;
-    height: 48px; /* Match text input height */
+    height: 48px;
     margin-bottom: 5px;
 }
 
@@ -165,26 +185,24 @@ input#document[type="file"] {
     text-align: left;
     cursor: pointer;
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    line-height: 1.3; /* Vertically center text */
+    line-height: 1.3;
 }
 
-/* Note below the upload field */
 .upload-note {
     font-size: 12px;
-    color: #000000;
+    color: #000;
     margin-bottom: 20px;
     font-style: italic;
     text-align: left;
 }
 
-/* Signup button */
+/* ===========================
+    Buttons & Links
+=========================== */
 .form-container button {
     width: 100%;
     padding: 15px;
@@ -194,7 +212,7 @@ input#document[type="file"] {
     font-size: 16px;
     font-weight: 700;
     color: #fff;
-    margin-top: 20px; /* More space above the button */
+    margin-top: 20px;
     cursor: pointer;
     transition: background-color 0.3s;
 }
@@ -203,13 +221,12 @@ input#document[type="file"] {
     background: #1ed760;
 }
 
-/* Login link */
 .login-link {
     margin-top: 15px;
     font-size: 14px;
     text-align: center;
     font-weight: 700;
-    color: #000000;
+    color: #000;
 }
 
 .login-link a {
@@ -217,7 +234,9 @@ input#document[type="file"] {
     text-decoration: underline;
 }
 
-/* Responsive design for smaller screens */
+/* ===========================
+    Responsive
+=========================== */
 @media (max-width: 900px) {
     .main-container {
         flex-direction: column;
