@@ -81,9 +81,10 @@ try {
 
                 <!-- Delivery Table -->
                 <div class="delivery-tabs">
-                   <a href="delivery.php?delivery_status=Pending" class="delivery-tab <?= ($status=='Pending'?'active':'') ?>">Pending Delivery</a>
+                    <a href="delivery.php?delivery_status=Pending" class="delivery-tab <?= ($status=='Pending'?'active':'') ?>">Pending Delivery</a>
                     <a href="delivery.php?delivery_status=In Transit" class="delivery-tab <?= ($status=='In Transit'?'active':'') ?>">In Transit</a>
                     <a href="delivery.php?delivery_status=Delivered" class="delivery-tab <?= ($status=='Delivered'?'active':'') ?>">Delivered</a>
+                    <a href="delivery.php?delivery_status=Picked Up" class="delivery-tab <?= ($status=='Picked Up'?'active':'') ?>">Picked Up</a>
                 </div>
 
                 <!-- Card Container -->
@@ -100,7 +101,7 @@ try {
                                 <th>Payment</th>
                                 <th>Buyer</th>
                                 <th>Total Price</th>
-                                <th>Action</th>
+                                <th></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -117,9 +118,9 @@ try {
                                     <td><?= htmlspecialchars($row['buyer']) ?></td>
                                     <td>₱<?= number_format($row['total_price'], 2) ?></td>
                                     <td>
-                                        <button class="delivery-action-btn">
+                                        <!-- <button class="delivery-action-btn">
                                             <i class="fas fa-ellipsis-h"></i>
-                                        </button>
+                                        </button> -->
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>

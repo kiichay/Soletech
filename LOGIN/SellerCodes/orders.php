@@ -1,12 +1,230 @@
 <?php
 session_start();
 
- if (!isset($_SESSION['user_id'])) {
-    header("Location: /LOGIN/login.php"); // redirect if not logged in
+if (!isset($_SESSION['user_id'])) {
+    header("Location: /LOGIN/login.php");
     exit;
 }
 
 $seller_Id = $_SESSION["user_id"];
+
+//image handling function
+function getFirstProductImage($imageJson) {
+    if (empty($imageJson) || $imageJson === 'null') {
+        return './images/placeholder.jpg';
+    }    
+    $images = json_decode($imageJson, true);
+    if (is_array($images) && !empty($images)) {
+        $firstImage = $images[0];
+
+        if (strpos($firstImage, 'uploads/items/') === 0) {
+            $filename = basename($firstImage);
+            return './uploads/items/' . $filename;
+        }
+        $filename = basename($firstImage);
+        return './uploads/items/' . $filename;
+    }
+    return './images/placeholder.jpg';
+}
+
+// Database connection
+$servername = "localhost";
+$username = "root";
+$password = "1234";
+$dbname = "capstone";
+
+try {
+    $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
+    $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+} catch(PDOException $e) {
+    die("Connection failed: " . $e->getMessage());
+}
+
+// Handle AJAX requests
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    header('Content-Type: application/json');
+    
+    $checkout_id = $_POST['checkout_id'] ?? '';
+    $action = $_POST['action'];
+    
+    try {
+        switch ($action) {
+            case 'accept':
+                $stmt = $conn->prepare("UPDATE checkout SET status = 'To Receive' WHERE checkout_id = ?");
+                $stmt->execute([$checkout_id]);
+                echo json_encode(['success' => true, 'message' => 'Order accepted and moved to processing']);
+                break;
+                
+            case 'decline':
+                $decline_reason = $_POST['decline_reason'] ?? '';
+                if (empty($decline_reason)) {
+                    echo json_encode(['success' => false, 'message' => 'Decline reason is required']);
+                    break;
+                }
+                
+                $stmt = $conn->prepare("UPDATE checkout SET status = 'Cancelled', decline_reason = ? WHERE checkout_id = ?");
+                $stmt->execute([$decline_reason, $checkout_id]);
+                echo json_encode(['success' => true, 'message' => 'Order declined']);
+                break;
+                
+            case 'to_paymethod':
+                $stmt = $conn->prepare("UPDATE checkout SET status = 'To Pay' WHERE checkout_id = ?");
+                $stmt->execute([$checkout_id]);
+                echo json_encode(['success' => true, 'message' => 'Order moved to receive']);
+                break;
+                
+            case 'complete':
+                $stmt = $conn->prepare("UPDATE checkout SET status = 'Completed' WHERE checkout_id = ?");
+                $stmt->execute([$checkout_id]);
+                echo json_encode(['success' => true, 'message' => 'Order completed']);
+                break;
+                
+            case 'update_payMethod_date':
+                $payMethod_date = $_POST['payMethod_date'] ?? '';
+                if (empty($payMethod_date)) {
+                    echo json_encode(['success' => false, 'message' => 'Date is required']);
+                    break;
+                }
+                
+                // Check if order is still pending before allowing date update
+                $check_stmt = $conn->prepare("SELECT status FROM checkout WHERE checkout_id = ?");
+                $check_stmt->execute([$checkout_id]);
+                $order_status = $check_stmt->fetchColumn();
+                
+                if ($order_status !== 'Pending') {
+                    echo json_encode(['success' => false, 'message' => 'Cannot update date for non-pending orders']);
+                    break;
+                }
+                
+                $stmt = $conn->prepare("UPDATE checkout SET payMethod_date = ? WHERE checkout_id = ?");
+                $stmt->execute([$payMethod_date, $checkout_id]);
+                echo json_encode(['success' => true, 'message' => 'Date updated successfully']);
+                break;
+        }
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'Error updating order: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+// Get order details for modal
+if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
+    header('Content-Type: application/json');
+    
+    $checkout_id = $_GET['checkout_id'];
+    
+    try {
+        // Get checkout details with buyer information
+        $stmt = $conn->prepare("
+            SELECT c.*, b.BUYER_FIRSTNAME as fname, b.BUYER_LASTNAME as lname, 
+                   b.BUYER_EMAIL as email, b.BUYER_CONTACTNUMBER as buyer_contact
+            FROM checkout c
+            LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
+            WHERE c.checkout_id = ?
+        ");
+        $stmt->execute([$checkout_id]);
+        $checkout = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$checkout) {
+            echo json_encode(['success' => false, 'message' => 'Order not found']);
+            exit;
+        }
+        
+        $stmt = $conn->prepare("
+            SELECT c.*, b.BUYER_FIRSTNAME as fname, b.BUYER_LASTNAME as lname, 
+                   b.BUYER_EMAIL as email, b.BUYER_CONTACTNUMBER as buyer_contact
+            FROM checkout c
+            LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
+            WHERE c.checkout_id = ?
+        ");
+        $stmt->execute([$checkout_id]);
+        $checkout = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$checkout) {
+            echo json_encode(['success' => false, 'message' => 'Order not found']);
+            exit;
+        }
+        
+        // Use the EXACT same query and logic as fetch-checkoutOrders.php
+        $stmt = $conn->prepare("
+            SELECT 
+                ci.*,
+                i.shoe_id,
+                i.shoe_name,
+                i.shoe_image,
+                i.shoe_price,
+                COALESCE(ci.product_name, i.shoe_name) as display_name,
+                COALESCE(ci.product_price, i.shoe_price) as display_price
+            FROM checkout_items ci
+            LEFT JOIN items i ON ci.product_id = i.shoe_id
+            WHERE ci.checkout_id = ?
+            AND i.seller_id = ?
+        ");
+        $stmt->execute([$checkout_id, $seller_Id]);
+        $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Process items with correct image handling
+        foreach ($items as &$item) {
+            $image = null;
+            if (!empty($item['shoe_image'])) {
+                $image = getFirstProductImage($item['shoe_image']);
+            }
+            
+            $item['image'] = $image ?? './images/placeholder.jpg';
+            $item['product_name'] = $item['display_name'] ?? 'Unknown Product';
+            $item['product_price'] = $item['display_price'] ?? 0;
+        }
+        
+        // Calculate payMethod date if not set (1 week from order date)
+        if (empty($checkout['payMethod_date'])) {
+            $order_date = new DateTime($checkout['created_at']);
+            $order_date->add(new DateInterval('P7D')); // Add 7 days
+            $checkout['payMethod_date'] = $order_date->format('Y-m-d');
+            
+            $update_stmt = $conn->prepare("UPDATE checkout SET payMethod_date = ? WHERE checkout_id = ?");
+            $update_stmt->execute([$checkout['payMethod_date'], $checkout_id]);
+        }
+        
+        $checkout['items'] = $items;
+        
+        echo json_encode(['success' => true, 'order' => $checkout]);
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'Error fetching order details: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+// Fetch orders by status
+function getOrdersByStatus($conn, $status, $seller_id) {
+    try {
+        $stmt = $conn->prepare("
+            SELECT DISTINCT c.*, 
+                   b.BUYER_FIRSTNAME as fname, 
+                   b.BUYER_LASTNAME as lname, 
+                   b.BUYER_EMAIL as email, 
+                   b.BUYER_CONTACTNUMBER as buyer_contact,
+                   COUNT(ci.checkout_id) as item_count,
+                   GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') as product_names
+            FROM checkout c
+            LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
+            LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
+            LEFT JOIN items i ON ci.product_id = i.shoe_id
+            WHERE c.status = ? AND i.seller_id = ?
+            GROUP BY c.checkout_id
+            ORDER BY c.created_at DESC
+        ");
+        $stmt->execute([$status, $seller_id]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        error_log("Error in getOrdersByStatus: " . $e->getMessage());
+        return [];
+    }
+}
+
+$pendingOrders = getOrdersByStatus($conn, 'Pending', $seller_Id);
+$processingOrders = getOrdersByStatus($conn, 'To Receive', $seller_Id);
+$completedOrders = getOrdersByStatus($conn, 'Completed', $seller_Id);
+$cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
 ?>
 
 <!DOCTYPE html>
@@ -23,6 +241,7 @@ $seller_Id = $_SESSION["user_id"];
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body>
+
     <!-- Sidebar -->
     <aside class="sidebar">
         <div class="logo">
@@ -57,13 +276,13 @@ $seller_Id = $_SESSION["user_id"];
             </header>
 
             <!-- Orders Content -->
-            <div class="orders-container">
+            <div class="">
                 <!-- Tabs -->
                 <div class="orders-tabs">
                     <button class="tab-btn active" data-tab="pending">Pending Orders</button>
                     <button class="tab-btn" data-tab="processing">Processing Orders</button>
-                    <button class="tab-btn" data-tab="pickup">To be Picked Up</button>
                     <button class="tab-btn" data-tab="completed">Completed Orders</button>
+                    <button class="tab-btn" data-tab="cancelled">Cancelled Orders</button>
                 </div>
 
                 <!-- Pending Orders Tab -->
@@ -73,36 +292,18 @@ $seller_Id = $_SESSION["user_id"];
                             <thead>
                                 <tr>
                                     <th>Order ID</th>
-                                    <th>Name</th>
-                                    <th>Size & Color</th>
-                                    <th>Quantity</th>
-                                    <th>Order Date</th>
-                                    <th>Payment</th>
                                     <th>Buyer</th>
+                                    <th>Items</th>
+                                    <th>Order Date</th>
+                                    <th>Payment Method</th>
                                     <th>Total Price</th>
-                                    <th>Action</th>
+                                    <th></th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr>
-                        <td class="border px-4 py-2">#001</td>
-                        <td class="border px-4 py-2">SANDALIAS</td>
-                        <td class="border px-4 py-2">36 / Black</td>
-                        <td class="border px-4 py-2">5</td>
-                        <td class="border px-4 py-2">04-14-25</td>
-                        <td class="border px-4 py-2">E-CASH</td>
-                        <td class="border px-4 py-2">James Canlas</td>
-                        <td class="border px-4 py-2">₱2300.00</td>
-                        <td class="border px-4 py-2">
-                            <button class="bg-green-500 text-white px-3 py-1 rounded">Accept</button>
-                            <button class="bg-red-500 text-white px-3 py-1 rounded">Decline</button>
-                        </td>
-                    </tr>
-
-
                                 <?php if (empty($pendingOrders)): ?>
                                     <tr>
-                                        <td colspan="9" class="empty-state">
+                                        <td colspan="7" class="empty-state">
                                             <i class="fas fa-inbox"></i>
                                             <p>No pending orders</p>
                                         </td>
@@ -110,24 +311,22 @@ $seller_Id = $_SESSION["user_id"];
                                 <?php else: ?>
                                     <?php foreach ($pendingOrders as $order): ?>
                                         <tr>
-                                            <td><?= htmlspecialchars($order['order_id']) ?></td>
-                                            <td><?= htmlspecialchars($order['buyer_name']) ?></td>
-                                            <td><?= htmlspecialchars($order['size_color']) ?></td>
-                                            <td><?= htmlspecialchars($order['quantity']) ?></td>
-                                            <td><?= date('m-d-y', strtotime($order['order_date'])) ?></td>
-                                            <td><?= htmlspecialchars($order['payment_method']) ?></td>
-                                            <td><?= htmlspecialchars($order['buyer_user']) ?></td>
-                                            <td>₱<?= number_format($order['total_price'], 2) ?></td>
+                                            <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
+                                            <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td>
+                                            <td>
+                                                <?php if (($order['item_count'] ?? 0) > 1): ?>
+                                                    <?= $order['item_count'] ?> items
+                                                <?php else: ?>
+                                                    <?= htmlspecialchars(substr($order['product_names'] ?? 'Unknown Product', 0, 30)) ?><?= strlen($order['product_names'] ?? '') > 30 ? '...' : '' ?>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= date('M d, Y', strtotime($order['created_at'])) ?></td>
+                                            <td><?= strtoupper(htmlspecialchars($order['payment_method'])) ?></td>
+                                            <td>₱<?= number_format($order['total'], 2) ?></td>
                                             <td>
                                                 <div class="action-buttons">
-                                                    <button class="action-btn accept-btn" onclick="updateOrderStatus('<?= $order['order_id'] ?>', 'accept')">
-                                                        <i class="fas fa-check"></i>
-                                                    </button>
-                                                    <button class="action-btn decline-btn" onclick="updateOrderStatus('<?= $order['order_id'] ?>', 'decline')">
-                                                        <i class="fas fa-times"></i>
-                                                    </button>
-                                                    <button class="action-btn more-btn">
-                                                        •••
+                                                    <button class="action-btn more-btn" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)">
+                                                        View
                                                     </button>
                                                 </div>
                                             </td>
@@ -146,20 +345,18 @@ $seller_Id = $_SESSION["user_id"];
                             <thead>
                                 <tr>
                                     <th>Order ID</th>
-                                    <th>Name</th>
-                                    <th>Size & Color</th>
-                                    <th>Quantity</th>
-                                    <th>Order Date</th>
-                                    <th>Payment</th>
                                     <th>Buyer</th>
+                                    <th>Items</th>
+                                    <th>To Get</th>
+                                    <th>Payment Method</th>
                                     <th>Total Price</th>
-                                    <th>Action</th>
+                                    <th></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if (empty($processingOrders)): ?>
                                     <tr>
-                                        <td colspan="9" class="empty-state">
+                                        <td colspan="7" class="empty-state">
                                             <i class="fas fa-cogs"></i>
                                             <p>No processing orders</p>
                                         </td>
@@ -167,75 +364,22 @@ $seller_Id = $_SESSION["user_id"];
                                 <?php else: ?>
                                     <?php foreach ($processingOrders as $order): ?>
                                         <tr>
-                                            <td><?= htmlspecialchars($order['order_id']) ?></td>
-                                            <td><?= htmlspecialchars($order['buyer_name']) ?></td>
-                                            <td><?= htmlspecialchars($order['size_color']) ?></td>
-                                            <td><?= htmlspecialchars($order['quantity']) ?></td>
-                                            <td><?= date('m-d-y', strtotime($order['order_date'])) ?></td>
-                                            <td><?= htmlspecialchars($order['payment_method']) ?></td>
-                                            <td><?= htmlspecialchars($order['buyer_user']) ?></td>
-                                            <td>₱<?= number_format($order['total_price'], 2) ?></td>
+                                            <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
+                                            <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td>
                                             <td>
-                                                <div class="action-buttons">
-                                                    <button class="action-btn view-btn" onclick="updateOrderStatus('<?= $order['order_id'] ?>', 'to_pickup')">
-                                                        <i class="fas fa-arrow-right"></i>
-                                                    </button>
-                                                    <button class="action-btn more-btn">
-                                                        •••
-                                                    </button>
-                                                </div>
+                                                <?php if (($order['item_count'] ?? 0) > 1): ?>
+                                                    <?= $order['item_count'] ?> items
+                                                <?php else: ?>
+                                                    <?= htmlspecialchars(substr($order['product_names'] ?? 'Unknown Product', 0, 30)) ?><?= strlen($order['product_names'] ?? '') > 30 ? '...' : '' ?>
+                                                <?php endif; ?>
                                             </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Pickup Orders Tab -->
-                <div id="pickup" class="tab-content">
-                    <div class="orders-table-container">
-                        <table class="orders-table">
-                            <thead>
-                                <tr>
-                                    <th>Order ID</th>
-                                    <th>Name</th>
-                                    <th>Size & Color</th>
-                                    <th>Quantity</th>
-                                    <th>Order Date</th>
-                                    <th>Payment</th>
-                                    <th>Buyer</th>
-                                    <th>Total Price</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if (empty($pickupOrders)): ?>
-                                    <tr>
-                                        <td colspan="9" class="empty-state">
-                                            <i class="fas fa-truck"></i>
-                                            <p>No orders for pickup</p>
-                                        </td>
-                                    </tr>
-                                <?php else: ?>
-                                    <?php foreach ($pickupOrders as $order): ?>
-                                        <tr>
-                                            <td><?= htmlspecialchars($order['order_id']) ?></td>
-                                            <td><?= htmlspecialchars($order['buyer_name']) ?></td>
-                                            <td><?= htmlspecialchars($order['size_color']) ?></td>
-                                            <td><?= htmlspecialchars($order['quantity']) ?></td>
-                                            <td><?= date('m-d-y', strtotime($order['order_date'])) ?></td>
-                                            <td><?= htmlspecialchars($order['payment_method']) ?></td>
-                                            <td><?= htmlspecialchars($order['buyer_user']) ?></td>
-                                            <td>₱<?= number_format($order['total_price'], 2) ?></td>
+                                            <td><?= date('M d, Y', strtotime($order['payMethod_date'])) ?></td>
+                                            <td><?= strtoupper(htmlspecialchars($order['payment_method'])) ?></td>
+                                            <td>₱<?= number_format($order['total'], 2) ?></td>
                                             <td>
                                                 <div class="action-buttons">
-                                                    <button class="action-btn accept-btn" onclick="updateOrderStatus('<?= $order['order_id'] ?>', 'complete')">
-                                                        <i class="fas fa-check-double"></i>
-                                                    </button>
-                                                    <button class="action-btn more-btn">
-                                                        •••
+                                                    <button class="action-btn more-btn" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)">
+                                                        View
                                                     </button>
                                                 </div>
                                             </td>
@@ -254,12 +398,10 @@ $seller_Id = $_SESSION["user_id"];
                             <thead>
                                 <tr>
                                     <th>Order ID</th>
-                                    <th>Name</th>
-                                    <th>Size & Color</th>
-                                    <th>Quantity</th>
-                                    <th>Order Date</th>
-                                    <th>Payment</th>
                                     <th>Buyer</th>
+                                    <th>Items</th>
+                                    <th>To Get</th>
+                                    <th>Payment Method</th>
                                     <th>Total Price</th>
                                     <th>Status</th>
                                 </tr>
@@ -267,7 +409,7 @@ $seller_Id = $_SESSION["user_id"];
                             <tbody>
                                 <?php if (empty($completedOrders)): ?>
                                     <tr>
-                                        <td colspan="9" class="empty-state">
+                                        <td colspan="7" class="empty-state">
                                             <i class="fas fa-check-circle"></i>
                                             <p>No completed orders</p>
                                         </td>
@@ -275,16 +417,75 @@ $seller_Id = $_SESSION["user_id"];
                                 <?php else: ?>
                                     <?php foreach ($completedOrders as $order): ?>
                                         <tr>
-                                            <td><?= htmlspecialchars($order['order_id']) ?></td>
-                                            <td><?= htmlspecialchars($order['buyer_name']) ?></td>
-                                            <td><?= htmlspecialchars($order['size_color']) ?></td>
-                                            <td><?= htmlspecialchars($order['quantity']) ?></td>
-                                            <td><?= date('m-d-y', strtotime($order['order_date'])) ?></td>
-                                            <td><?= htmlspecialchars($order['payment_method']) ?></td>
-                                            <td><?= htmlspecialchars($order['buyer_user']) ?></td>
-                                            <td>₱<?= number_format($order['total_price'], 2) ?></td>
+                                            <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
+                                            <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td>
+                                            <td>
+                                                <?php if (($order['item_count'] ?? 0) > 1): ?>
+                                                    <?= $order['item_count'] ?> items
+                                                <?php else: ?>
+                                                    <?= htmlspecialchars(substr($order['product_names'] ?? 'Unknown Product', 0, 30)) ?><?= strlen($order['product_names'] ?? '') > 30 ? '...' : '' ?>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= date('M d, Y', strtotime($order['payMethod_date'])) ?></td>
+                                            <td><?= strtoupper(htmlspecialchars($order['payment_method'])) ?></td>
+                                            <td>₱<?= number_format($order['total'], 2) ?></td>
                                             <td>
                                                 <span class="status-badge status-completed">Completed</span>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Cancelled Orders Tab -->
+                <div id="cancelled" class="tab-content">
+                    <div class="orders-table-container">
+                        <table class="orders-table">
+                            <thead>
+                                <tr>
+                                    <th>Order ID</th>
+                                    <th>Buyer</th>
+                                    <th>Items</th>
+                                    <th>Payment Method</th>
+                                    <th>Total Price</th>
+                                    <th>Status</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (empty($cancelledOrders)): ?>
+                                    <tr>
+                                        <td colspan="7" class="empty-state">
+                                            <i class="fas fa-times-circle"></i>
+                                            <p>No cancelled orders</p>
+                                        </td>
+                                    </tr>
+                                <?php else: ?>
+                                    <?php foreach ($cancelledOrders as $order): ?>
+                                        <tr>
+                                            <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
+                                            <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td>
+                                            <td>
+                                                <?php if (($order['item_count'] ?? 0) > 1): ?>
+                                                    <?= $order['item_count'] ?> items
+                                                <?php else: ?>
+                                                    <?= htmlspecialchars(substr($order['product_names'] ?? 'Unknown Product', 0, 30)) ?><?= strlen($order['product_names'] ?? '') > 30 ? '...' : '' ?>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= strtoupper(htmlspecialchars($order['payment_method'])) ?></td>
+                                            <td>₱<?= number_format($order['total'], 2) ?></td>
+                                            <td>
+                                                <span class="status-badge status-declined">Cancelled</span>
+                                            </td>
+                                            <td>
+                                                <div class="action-buttons">
+                                                    <button class="action-btn more-btn" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)">
+                                                        View
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -297,69 +498,38 @@ $seller_Id = $_SESSION["user_id"];
         </div>
     </main>
 
+    <!-- Order Details Modal -->
+    <div id="orderDetailsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-order-title" class="modal-title">Order Details</h3>
+            </div>
+            <div class="modal-body" id="modal-order-body">
+                <!-- Order details will be loaded here -->
+            </div>
+            <div class="modal-actions" id="modal-order-actions">
+                <!-- Action buttons will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Decline Reason Modal -->
+    <div id="declineReasonModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Decline Order</h3>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 15px;">Please provide a reason for declining this order:</p>
+                <textarea id="decline-reason-text" placeholder="Enter reason for declining the order..." style="width: 100%; height: 100px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; resize: vertical; font-family: 'Poppins', sans-serif;"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-danger" onclick="confirmDeclineOrder()">Decline</button>
+                <button class="btn btn-secondary" onclick="closeDeclineModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
     <script src="js/orders.js"></script>
 </body>
 </html>
-
-
-<?php
-// Database connection
-$servername = "localhost";
-$username = "root";
-$password = "1234";
-$dbname = "capstone";
-
-try {
-    $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
-    $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-} catch(PDOException $e) {
-    die("Connection failed: " . $e->getMessage());
-}
-
-// Handle AJAX requests
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
-    header('Content-Type: application/json');
-    
-    $order_id = $_POST['order_id'] ?? '';
-    $action = $_POST['action'];
-    
-    switch ($action) {
-        case 'accept':
-            $stmt = $conn->prepare("UPDATE orders SET status = 'processing' WHERE order_id = ?");
-            $stmt->execute([$order_id]);
-            echo json_encode(['success' => true, 'message' => 'Order accepted']);
-            break;
-            
-        case 'decline':
-            $stmt = $conn->prepare("UPDATE orders SET status = 'declined' WHERE order_id = ?");
-            $stmt->execute([$order_id]);
-            echo json_encode(['success' => true, 'message' => 'Order declined']);
-            break;
-            
-        case 'to_pickup':
-            $stmt = $conn->prepare("UPDATE orders SET status = 'pickup' WHERE order_id = ?");
-            $stmt->execute([$order_id]);
-            echo json_encode(['success' => true, 'message' => 'Order moved to pickup']);
-            break;
-            
-        case 'complete':
-            $stmt = $conn->prepare("UPDATE orders SET status = 'completed' WHERE order_id = ?");
-            $stmt->execute([$order_id]);
-            echo json_encode(['success' => true, 'message' => 'Order completed']);
-            break;
-    }
-    exit;
-}
-
-// Fetch orders by status
-function getOrdersByStatus($conn, $status) {
-    $stmt = $conn->prepare("SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC");
-    $stmt->execute([$status]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-}
-
-$pendingOrders = getOrdersByStatus($conn, 'pending');
-$processingOrders = getOrdersByStatus($conn, 'processing');
-$pickupOrders = getOrdersByStatus($conn, 'pickup');
-$completedOrders = getOrdersByStatus($conn, 'completed');
-?>

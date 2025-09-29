@@ -1,0 +1,302 @@
+*{
+    font-family: 'Poppins';
+}
+@media (max-width: 1366px){ 
+
+.row-container {
+    display: flex;         /* row layout for its children */
+    flex-direction: row;   /* side by side */
+    gap: 10px;             /* spacing between columns */
+}
+
+/* Left column */
+.container {
+    display: flex;         /* use flexbox */
+    flex-direction: column;/* stack children vertically */
+    margin-top: 20px;
+    margin-left: 220px;
+    gap: 10px;
+}
+
+/* Right column */
+.container-column {
+    display: flex;         /* use flexbox */
+    flex-direction: column;/* stack children vertically */
+    margin-top: 20px;
+    margin-left: 10px;     /* adjust spacing instead of pushing to 1200px */
+    gap: 10px;
+}
+
+
+.statistics-container{
+    background-color: aliceblue;
+    width: 860px;
+    height: 400px;
+    top: 20px;
+    left: 220px;
+    border-radius: 15px;
+    padding: 20px;
+    font-size: 12px;
+    display: flex;
+    flex-direction: row;
+}
+
+.subscription-container{
+    border-radius: 15px;
+    background-color: aliceblue;
+    height: 200px;
+    width: 240px;
+    font-size: 12px;
+    padding: 20px;
+    text-align: center;
+}
+
+.to-be-pickup-container{
+    background-color: aliceblue;
+    height: 390px;
+    width: 240px;
+    border-radius: 15px;
+    font-size: 12px;
+    text-align: center;
+}
+
+#to-be-pickup::-webkit-scrollbar {
+  display: none; /* For Chrome, Safari, and newer Edge */
+}
+
+#to-be-pickup th{
+    background-color: burlywood;
+    padding: 10px 5px;
+    text-align: center;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-size: 12px;
+}
+
+#to-be-pickup td{
+    font-size: 12px;
+}
+
+.lastest-order-container{
+    background-color: aliceblue;
+    height: 190px;
+    width: 860px;
+    border-radius: 15px;
+    font-size: 10px;
+}
+
+#latest-Order::-webkit-scrollbar {
+  display: none; /* For Chrome, Safari, and newer Edge */
+}
+
+#latest-Order th{
+    background-color: burlywood;
+    padding: 10px 5px;
+    text-align: center;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-size: 12px;
+}
+
+#latest-Order td{
+    font-size: 12px;
+}
+
+.reports-tab{
+    display: flex;
+    margin-left: 520px;
+    gap: 15px;
+    height: 20px;
+    
+}
+
+.tab-btn.active-btn {
+  background-color: #ecc08dff;
+  font-weight: bold;
+  border-radius: 8px;
+}
+
+
+.hidden {
+  display: none !important;
+}
+
+.sales-container::-webkit-scrollbar {
+  display: none; /* For Chrome, Safari, and newer Edge */
+}
+
+
+
+.sales-container th{
+    background-color: burlywood;
+    padding: 12px 10px;
+    text-align: center;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-size: 12px;
+}
+
+.sales-container td{
+    background-color: #F6E1C8;
+    padding: 12px 10px;
+    text-align: center;
+    vertical-align: middle;
+}
+
+}
+
+@media (max-width: 1000px){ 
+
+.row-container {
+    display: flex;         /* row layout for its children */
+    flex-direction: row;   /* side by side */
+    gap: 10px;             /* spacing between columns */
+}
+
+/* Left column */
+.container {
+    display: flex;         /* use flexbox */
+    flex-direction: column;/* stack children vertically */
+    margin-top: 20px;
+    margin-left: 220px;
+    gap: 10px;
+}
+
+/* Right column */
+.container-column {
+    display: flex;         /* use flexbox */
+    flex-direction: column;/* stack children vertically */
+    margin-top: 20px;
+    margin-left: 10px;     /* adjust spacing instead of pushing to 1200px */
+    gap: 10px;
+}
+
+
+.statistics-container{
+    background-color: aliceblue;
+    width: 860px;
+    height: 400px;
+    top: 20px;
+    left: 220px;
+    border-radius: 15px;
+    padding: 20px;
+    font-size: 12px;
+    display: flex;
+    flex-direction: row;
+}
+
+.subscription-container{
+    border-radius: 15px;
+    background-color: aliceblue;
+    height: 200px;
+    width: 240px;
+    font-size: 12px;
+    padding: 20px;
+    text-align: center;
+}
+
+.to-be-pickup-container{
+    background-color: aliceblue;
+    height: 390px;
+    width: 240px;
+    border-radius: 15px;
+    font-size: 12px;
+    text-align: center;
+}
+
+#to-be-pickup::-webkit-scrollbar {
+  display: none; /* For Chrome, Safari, and newer Edge */
+}
+
+#to-be-pickup th{
+    background-color: burlywood;
+    padding: 10px 5px;
+    text-align: center;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-size: 12px;
+}
+
+#to-be-pickup td{
+    font-size: 12px;
+}
+
+.lastest-order-container{
+    background-color: aliceblue;
+    height: 190px;
+    width: 860px;
+    border-radius: 15px;
+    font-size: 10px;
+}
+
+#latest-Order::-webkit-scrollbar {
+  display: none; /* For Chrome, Safari, and newer Edge */
+}
+
+#latest-Order th{
+    background-color: burlywood;
+    padding: 10px 5px;
+    text-align: center;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-size: 12px;
+}
+
+#latest-Order td{
+    font-size: 12px;
+}
+
+.reports-tab{
+    display: flex;
+    margin-left: 520px;
+    gap: 15px;
+    height: 20px;
+    
+}
+
+.tab-btn.active-btn {
+  background-color: #ecc08dff;
+  font-weight: bold;
+  border-radius: 8px;
+}
+
+
+.hidden {
+  display: none !important;
+}
+
+.sales-container::-webkit-scrollbar {
+  display: none; /* For Chrome, Safari, and newer Edge */
+}
+
+
+
+.sales-container th{
+    background-color: burlywood;
+    padding: 12px 10px;
+    text-align: center;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-size: 12px;
+}
+
+.sales-container td{
+    background-color: #F6E1C8;
+    padding: 12px 10px;
+    text-align: center;
+    vertical-align: middle;
+}
+
+}

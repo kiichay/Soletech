@@ -1,6 +1,15 @@
 <?php 
-include './db-connect.php';  // Include database connection
-include './sidebar.php';  // Include sidebar
+include './db-connect.php'; 
+include './sidebar.php';
+
+session_start();
+
+if (!isset($_SESSION['user_id'])) {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    exit;
+}
+
+$buyer_id = $_SESSION["user_id"];
 ?>
 
 <!DOCTYPE html>
@@ -9,74 +18,153 @@ include './sidebar.php';  // Include sidebar
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <title>Buyer Checkout</title>
-  <link href="./output.css" rel="stylesheet"> <!-- your Tailwind build -->
+  <link href="./output.css" rel="stylesheet">
   <link href="./styles/buyer-checkout.css" rel="stylesheet">
+  
 </head>
-<body class="flex h-screen">
-
-<!-- Main content -->
-  <main class="main-content flex-1 p-8 overflow-auto">
-    <div class="text-center mb-6">
-      <h2 class="text-3xl font-bold text-[#4b341e]">Your Purchased Products</h2>
+<body>
+  <!-- Main content -->
+  <main class="main-content">
+    <div class="page-header">
+      <h1 class="page-title">Your Orders</h1>
     </div>
 
     <!-- Tabs for Order Status -->
-    <div class="flex justify-center space-x-10 mb-6">
-      <button class="tab-btn active" id="pending" onclick="filterOrders('pending')">Pending</button>
-      <button class="tab-btn" id="cancelled" onclick="filterOrders('cancelled')">Cancelled</button>
-      <button class="tab-btn" id="completed" onclick="filterOrders('completed')">Completed</button>
+    <div class="tabs-container">
+      <button class="tab-btn active" id="pending-tab" onclick="filterOrders('pending')">Pending</button>
+      <button class="tab-btn" id="toreceive-tab" onclick="filterOrders('toreceive')">To Receive</button>
+      <button class="tab-btn" id="completed-tab" onclick="filterOrders('completed')">Completed</button>
+      <button class="tab-btn" id="cancelled-tab" onclick="filterOrders('cancelled')">Cancelled</button>
     </div>
 
-    <!-- Product Cards -->
-    <div id="order-list" class="space-y-6">
-      <?php 
-      // Fetch product orders from database
-      $sql = "SELECT * FROM order_items o LEFT JOIN shoes_order s ON o.order_id = s.order_id WHERE s.order_status = 'pending'";  // Example query for pending orders
-      $result = $conn->query($sql);
+    <!-- Orders Container -->
+    <div class="orders-container">
+      <!-- Pending Orders -->
+      <div id="pending-orders" class="order-section active">
+        <div class="loading">Loading orders...</div>
+      </div>
 
-      if ($result->num_rows > 0) {
-          // Loop through each product
-          while($row = $result->fetch_assoc()) {
-              echo "
-              <div class='product-card' onclick='openModal(\"{$row['product_name']}\")'>
-                <img src='./images/{$row['image']}' alt='{$row['product_name']}' class='product-img' />
-                <div class='product-info'>
-                  <h3 class='product-name text-lg font-semibold'>{$row['product_name']}</h3>
-                  <p class='product-details text-sm text-gray-600'>{$row['color']} - {$row['size']}</p>
-                  <p class='product-quantity text-sm text-gray-500'>Quantity: {$row['quantity']}</p>
-                </div>
-              </div>
-              ";
-          }
-      } else {
-          echo "<p>No pending orders.</p>";
-      }
-      ?>
+      <!-- To Receive Orders -->
+      <div id="toreceive-orders" class="order-section">
+        <div class="loading">Loading orders...</div>
+      </div>
+
+      <!-- Completed Orders -->
+      <div id="completed-orders" class="order-section">
+        <div class="loading">Loading orders...</div>
+      </div>
+
+      <!-- Cancelled Orders -->
+      <div id="cancelled-orders" class="order-section">
+        <div class="loading">Loading orders...</div>
+      </div>
     </div>
   </main>
 
-  <!-- Checkout Modal -->
-  <div id="checkoutModal" class="modal hidden">
+  <!-- Order Details Modal -->
+  <div id="orderModal" class="modal">
     <div class="modal-content">
-      <div class="flex justify-between items-center">
-        <h3 id="modal-title" class="modal-title text-lg font-semibold">Product Details</h3>
-        <button onclick="closeModal()" class="close-btn text-xl">&times;</button>
+      <div class="modal-header">
+        <h3 id="modal-title" class="modal-title">Order Details</h3>
+        <button class="close-btn" onclick="closeCheckoutModal()">&times;</button>
       </div>
-      <div class="product-details">
-        <p><strong>Pickup date:</strong> 04-29-2025</p>
-        <p><strong>Order ID:</strong> 250AWFEDSF24</p>
-        <p><strong>Order Subtotal:</strong> ₱890</p>
-        <p><strong>Total Payment:</strong> ₱890</p>
+      <div class="modal-body">
+        <div id="modal-product-details">
+          <!-- Product details will be populated by JavaScript -->
+        </div>
       </div>
-      <!-- Cancel Button -->
-      <button class="submit-btn bg-red-500 text-white p-3 mt-4 rounded-md" onclick="cancelOrder()">Cancel</button>
+      <div class="modal-actions" id="modal-actions">
+        <!-- Action buttons will be populated by JavaScript -->
+      </div>
     </div>
   </div>
 
-  <script src="./scripts/pending.js"></script> <!-- External JavaScript -->
+   <!-- Cancel Order Modal -->
+    <div id="cancelModal" class="modal cancel-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="cancel-modal-title">
+                    <svg class="cancel-icon" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                    </svg>
+                    Cancel Order
+                </h3>
+                <button class="close-btn" onclick="closeCancelModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin: 0 0 20px 0; color: #666; font-size: 14px;">
+                    Please select a reason for canceling your order:
+                </p>
+                <form id="cancelReasonForm">
+                    <div class="cancel-reasons">
+                        <label class="cancel-reason-option">
+                            <input type="radio" name="cancel_reason" value="Need to change delivery address">
+                            <span class="cancel-reason-text">Need to change delivery address</span>
+                        </label>
+                        
+                        <label class="cancel-reason-option">
+                            <input type="radio" name="cancel_reason" value="Need to change payment method">
+                            <span class="cancel-reason-text">Need to change payment method</span>
+                        </label>
+                        
+                        <label class="cancel-reason-option">
+                            <input type="radio" name="cancel_reason" value="Seller is not responsive to my inquiries">
+                            <span class="cancel-reason-text">Seller is not responsive to my inquiries</span>
+                        </label>
+                        
+                        <!-- <label class="cancel-reason-option">
+                            <input type="radio" name="cancel_reason" value="Found better price elsewhere">
+                            <span class="cancel-reason-text">Found better price elsewhere</span>
+                        </label>
+                        
+                        <label class="cancel-reason-option">
+                            <input type="radio" name="cancel_reason" value="Changed my mind">
+                            <span class="cancel-reason-text">Changed my mind</span>
+                        </label> -->
+                        
+                        <label class="cancel-reason-option">
+                            <input type="radio" name="cancel_reason" value="Others">
+                            <span class="cancel-reason-text">Others</span>
+                        </label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-actions">
+                <!-- <button class="btn-cancel-back" onclick="closeCancelModal()">Back</button> -->
+                <button class="btn-cancel-confirm" id="confirmCancelBtn" onclick="confirmCancelOrder()" disabled>
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
+  <!-- Rating Modal -->
+  <div id="ratingModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">Rate Your Order</h3>
+        <button class="close-btn" onclick="closeRatingModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="rating-container">
+          <div class="rating-stars" id="rating-stars">
+            <span class="star" data-rating="1">★</span>
+            <span class="star" data-rating="2">★</span>
+            <span class="star" data-rating="3">★</span>
+            <span class="star" data-rating="4">★</span>
+            <span class="star" data-rating="5">★</span>
+          </div>
+          <textarea class="rating-textarea" id="rating-comment" placeholder="Write your thoughts about this product..."></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-rate" onclick="submitRating()">Submit Rating</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./scripts/buyer-checkout.js"></script>
+  
+  
 </body>
 </html>
-
-<?php 
-$conn->close();  // Close the database connection
-?>

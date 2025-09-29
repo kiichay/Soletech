@@ -14,7 +14,7 @@ $seller_Id = $_SESSION["user_id"];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inventory</title>
+    <title>Designs</title>
     <link rel="stylesheet" href="css/sidebar.css">
     <link rel="stylesheet" href="css/myitems.css">
     <link rel="stylesheet" href="css/inventory.css">
@@ -49,7 +49,7 @@ $seller_Id = $_SESSION["user_id"];
             <div class="content-container">
                 <!-- Header -->
                 <header class="page-header">
-                    <h1>Best Selling Designs</h1>
+                    <h1>Top Picks</h1>
                     <div class="header-actions">
                         <div class="profile-circle">
                             <img src="images/profile.jpg" alt="Profile" class="profile-img">

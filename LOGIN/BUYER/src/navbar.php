@@ -48,9 +48,20 @@ $address  = $buyer['buyer_address'] ?? '';
   </div>
 
   <div class="right-section">
+    <!-- cart with badge -->
+    <div class="cart-icon-wrapper" style="position: relative; display: inline-block;" onclick="openCartModal()">
+       <span class="cart-badge" id="cartBadge" style="display: none;">0</span>
+       <img src="./img/carrt.png" alt="Cart" class="cart-icon cursor-pointer" id="cartIcon" style="cursor: pointer;">
+       <!-- <span class="cart-badge" id="cartBadge" style="display: none;">0</span> -->
+    </div>
+    <img src="<?php echo e($imgPath); ?>" alt="Profile" class="profile-icon" id="profileIcon">
+</div>
+
+
+  <!-- <div class="right-section">
     <img src="./img/carrt.png" alt="Cart" class="cart-icon" id="cartIcon">
     <img src="<?php echo e($imgPath); ?>" alt="Profile" class="profile-icon" id="profileIcon">
-  </div>
+  </div> -->
 </header>
 
 <!-- ============ Account Settings Modal ============ -->

@@ -1,6 +1,4 @@
 <?php
-// This file contains the backend logic to fetch data from the database.
-// It is included in the main buyer-dashboard.php file.
 
 include './db-connect.php';
 
@@ -9,7 +7,7 @@ $searchQuery = isset($_GET['search']) ? trim($_GET['search']) : '';
 $searchTerm = $conn->real_escape_string($searchQuery);
 
 // ============================================================
-// BEST SELLING PRODUCTS (Top 10 by total sales quantity)
+// BEST SELLING PRODUCTS (Top 10 by total sales quantity) - WITH SELLER INFO
 // ============================================================
 $sql_best_selling = "
     SELECT 
@@ -27,14 +25,24 @@ $sql_best_selling = "
         s.shoe_stock,
         s.shoe_status,
         s.created_at,
+        s.seller_id,
         COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,
-        COALESCE(AVG(f.rating), 0) AS average_rating
+        COALESCE(AVG(f.rating), 0) AS average_rating,
+        -- Add seller information
+        seller.seller_username,
+        seller.seller_firstname,
+        seller.seller_lastname,
+        seller.seller_profileimage,
+        seller.seller_contactnumber,
+        seller.seller_address
     FROM 
         items s
     LEFT JOIN 
-        order_items oi ON s.shoe_id = oi.shoe_id
+        cart_items oi ON s.shoe_id = oi.shoe_id
     LEFT JOIN 
         feedbacks f ON s.shoe_id = f.shoe_id
+    LEFT JOIN 
+        seller ON s.seller_id = seller.seller_id
     WHERE 
         s.shoe_stock > 0
         AND s.shoe_status = 'Active'
@@ -49,7 +57,7 @@ if (!empty($searchTerm)) {
 
 $sql_best_selling .= "
     GROUP BY 
-        s.shoe_id
+        s.shoe_id, s.seller_id
     HAVING 
         total_sales_quantity > 0
     ORDER BY 
@@ -60,7 +68,7 @@ $sql_best_selling .= "
 $bestSellingResult = $conn->query($sql_best_selling);
 
 // ============================================================
-// LATEST PRODUCTS (Top 10 newest products - WITHIN 1 MONTH)
+// LATEST PRODUCTS (Top 20 newest products - WITHIN 1 MONTH) - WITH SELLER INFO
 // ============================================================
 $sql_latest_products = "
     SELECT 
@@ -78,15 +86,25 @@ $sql_latest_products = "
         s.shoe_stock,
         s.shoe_status,
         s.created_at,
+        s.seller_id,
         COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,
         COALESCE(AVG(f.rating), 0) AS average_rating,
-        DATEDIFF(NOW(), s.created_at) as days_since_created
+        DATEDIFF(NOW(), s.created_at) as days_since_created,
+        -- Add seller information
+        seller.seller_username,
+        seller.seller_firstname,
+        seller.seller_lastname,
+        seller.seller_profileimage,
+        seller.seller_contactnumber,
+        seller.seller_address
     FROM 
         items s
     LEFT JOIN 
-        order_items oi ON s.shoe_id = oi.shoe_id
+        cart_items oi ON s.shoe_id = oi.shoe_id
     LEFT JOIN 
         feedbacks f ON s.shoe_id = f.shoe_id
+    LEFT JOIN 
+        seller ON s.seller_id = seller.seller_id
     WHERE 
         s.shoe_stock > 0
         AND s.shoe_status = 'Active'
@@ -102,12 +120,21 @@ if (!empty($searchTerm)) {
 
 $sql_latest_products .= "
     GROUP BY 
-        s.shoe_id
+        s.shoe_id, s.seller_id
     ORDER BY 
         s.created_at DESC
-    LIMIT 10
+    LIMIT 20
 ";
 
 $latestProductsResult = $conn->query($sql_latest_products);
+
+// Add error checking
+if (!$bestSellingResult) {
+    error_log("Best selling products query failed: " . $conn->error);
+}
+
+if (!$latestProductsResult) {
+    error_log("Latest products query failed: " . $conn->error);
+}
 
 ?>

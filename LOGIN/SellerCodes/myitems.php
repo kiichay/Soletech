@@ -21,6 +21,60 @@ try {
     die("DB Connection failed: " . $e->getMessage());
 }
 
+// Color mapping function - maps hex values to color names
+function getColorMapping() {
+    return [
+        '#000000' => 'Black',
+        '#DCDCDC' => 'Grey',
+        '#FFFFFF' => 'White',
+        '#10B981' => 'Green',
+        '#f1e421ff' => 'Yellow',
+        '#ee9b1eff' => 'Orange',
+        '#c4b388' => 'Khaki',
+        '#EBCB90' => 'Beige',
+        '#654320' => 'Brown',
+        '#592309' => 'Mahogany',
+        '#8B5CF6' => 'Purple',
+        '#EC4899' => 'Pink',
+        '#3B82F6' => 'Blue',
+        '#123458' => 'Navy',
+        '#E62727' => 'Red',
+        '#660B05' => 'Maroon'
+    ];
+}
+
+// Function to convert hex colors to color names
+function hexToColorNames($hexColors) {
+    $colorMapping = getColorMapping();
+    $colorNames = [];
+    
+    if (is_array($hexColors)) {
+        foreach ($hexColors as $hex) {
+            if (isset($colorMapping[$hex])) {
+                $colorNames[] = $colorMapping[$hex];
+            }
+        }
+    }
+    
+    return $colorNames;
+}
+
+// Function to convert color names back to hex (for display purposes)
+function colorNamesToHex($colorNames) {
+    $colorMapping = array_flip(getColorMapping()); // Flip to get name => hex mapping
+    $hexColors = [];
+    
+    if (is_array($colorNames)) {
+        foreach ($colorNames as $name) {
+            if (isset($colorMapping[$name])) {
+                $hexColors[] = $colorMapping[$name];
+            }
+        }
+    }
+    
+    return $hexColors;
+}
+
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_item') {
     try {
@@ -50,13 +104,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
         }
         
+        // Convert hex colors to color names
+        $colorNames = [];
+        if (isset($_POST['colors'])) {
+            $colorNames = hexToColorNames($_POST['colors']);
+        }
+        
         // Prepare colors and sizes as JSON
-        $colors = isset($_POST['colors']) ? json_encode($_POST['colors']) : json_encode([]);
+        $colors = json_encode($colorNames);
         $sizes = isset($_POST['sizes']) ? json_encode($_POST['sizes']) : json_encode([]);
         $images = json_encode($uploadedImages);
         
-        // Insert into database
-        $stmt = $pdo->prepare("INSERT INTO items (shoe_name, shoe_description, shoe_material, shoe_category, shoe_type, shoe_price, shoe_stock, shoe_color, shoe_size, shoe_sale, shoe_image, shoe_status, shipping_fee, wholesale_price, seller_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        // Insert into database (removed wholesale_price)
+        $stmt = $pdo->prepare("INSERT INTO items (shoe_name, shoe_description, shoe_material, shoe_category, shoe_type, shoe_price, shoe_stock, shoe_color, shoe_size, shoe_sale, shoe_image, shoe_status, seller_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         
         $stmt->execute([
             $_POST['name'],
@@ -71,10 +131,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             !empty($_POST['sale']) ? $_POST['sale'] : null, 
             $images,
             'Active',
-            !empty($_POST['shipping_fee']) ? $_POST['shipping_fee'] : null,
-            !empty($_POST['wholesale_price']) ? $_POST['wholesale_price'] : null,
             $seller_Id
         ]);
+        
+        $itemId = $pdo->lastInsertId();
+        
+        // Save wholesale tiers
+        if (isset($_POST['min_quantity']) && is_array($_POST['min_quantity'])) {
+            $minQuantities = $_POST['min_quantity'];
+            $maxQuantities = $_POST['max_quantity'];
+            $discountPercentages = $_POST['wholesale_discount'];
+            
+            for ($i = 0; $i < count($minQuantities); $i++) {
+                if (!empty($minQuantities[$i]) && !empty($maxQuantities[$i]) && !empty($discountPercentages[$i])) {
+                    $tierStmt = $pdo->prepare("INSERT INTO wholesale_tiers (shoe_id, min_quantity, max_quantity, wholesale_discount) VALUES (?, ?, ?, ?)");
+                    $tierStmt->execute([
+                        $itemId,
+                        $minQuantities[$i],
+                        $maxQuantities[$i],
+                        $discountPercentages[$i]
+                    ]);
+                }
+            }
+        }
         
         $success = "Item added successfully!";
     } catch (Exception $e) {
@@ -82,10 +161,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// Handle update with image removal capability
+// Handle update with wholesale tiers
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_item') {
     try {
-        $colors = isset($_POST['colors']) ? json_encode($_POST['colors']) : json_encode([]);
+        // Convert hex colors to color names
+        $colorNames = [];
+        if (isset($_POST['colors'])) {
+            $colorNames = hexToColorNames($_POST['colors']);
+        }
+        
+        $colors = json_encode($colorNames);
         $sizes = isset($_POST['sizes']) ? json_encode($_POST['sizes']) : json_encode([]);
 
         // Get existing images
@@ -148,6 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         // Limit to 9 images total
         $finalImages = array_slice($finalImages, 0, 9);
 
+        // Update item (removed wholesale_price)
         $stmt = $pdo->prepare("UPDATE items SET 
             shoe_name = ?, 
             shoe_description = ?, 
@@ -159,9 +245,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             shoe_color = ?, 
             shoe_size = ?, 
             shoe_sale = ?, 
-            shoe_image = ?, 
-            shipping_fee = ?, 
-            wholesale_price = ?
+            shoe_image = ?
             WHERE shoe_id = ? AND seller_id = ?
         ");
 
@@ -177,18 +261,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $sizes,
             !empty($_POST['sale']) ? $_POST['sale'] : null, 
             json_encode($finalImages),
-            !empty($_POST['shipping_fee']) ? $_POST['shipping_fee'] : null, 
-            !empty($_POST['wholesale_price']) ? $_POST['wholesale_price'] : null,  
             $_POST['shoe_id'],
             $seller_Id
         ]);
+
+        // Update wholesale tiers
+        // First, delete existing tiers
+        $deleteStmt = $pdo->prepare("DELETE FROM wholesale_tiers WHERE shoe_id = ?");
+        $deleteStmt->execute([$_POST['shoe_id']]);
+        
+        // Insert new tiers
+        if (isset($_POST['min_quantity']) && is_array($_POST['min_quantity'])) {
+            $minQuantities = $_POST['min_quantity'];
+            $maxQuantities = $_POST['max_quantity'];
+            $discountPercentages = $_POST['wholesale_discount'];
+            
+            for ($i = 0; $i < count($minQuantities); $i++) {
+                if (!empty($minQuantities[$i]) && !empty($maxQuantities[$i]) && !empty($discountPercentages[$i])) {
+                    $tierStmt = $pdo->prepare("INSERT INTO wholesale_tiers (shoe_id, min_quantity, max_quantity, wholesale_discount) VALUES (?, ?, ?, ?)");
+                    $tierStmt->execute([
+                        $_POST['shoe_id'],
+                        $minQuantities[$i],
+                        $maxQuantities[$i],
+                        $discountPercentages[$i]
+                    ]);
+                }
+            }
+        }
 
         $success = "Item updated successfully!";
     } catch (Exception $e) {
         $error = "Error updating item: " . $e->getMessage();
     }
 }
-
 
 // Handle toggle status
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'toggle_status') {
@@ -214,9 +319,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// Fetch items
-$stmt = $pdo->prepare("SELECT * FROM items WHERE seller_id = $seller_Id ORDER BY created_at DESC");
-$stmt->execute();
+// Fetch items with wholesale tiers
+$stmt = $pdo->prepare("
+    SELECT i.*, 
+           GROUP_CONCAT(
+               CONCAT(wt.min_quantity, ':', wt.max_quantity, ':', wt.wholesale_discount) 
+               SEPARATOR '|'
+           ) as wholesale_tiers
+    FROM items i 
+    LEFT JOIN wholesale_tiers wt ON i.shoe_id = wt.shoe_id 
+    WHERE i.seller_id = ? 
+    GROUP BY i.shoe_id 
+    ORDER BY i.created_at DESC
+");
+$stmt->execute([$seller_Id]);
 $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Function to truncate text
@@ -225,6 +341,13 @@ function truncateText($text, $limit = 50) {
         return substr($text, 0, $limit) . '...';
     }
     return $text;
+}
+
+// Function to get wholesale tiers for an item
+function getWholesaleTiers($pdo, $shoe_id) {
+    $stmt = $pdo->prepare("SELECT * FROM wholesale_tiers WHERE shoe_id = ? ORDER BY min_quantity ASC");
+    $stmt->execute([$shoe_id]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 ?>
 
@@ -279,8 +402,6 @@ function truncateText($text, $limit = 50) {
                     </div>
                 </header>
 
-                
-
                 <!-- Alert Messages -->
                 <?php if (isset($success)): ?>
                     <div class="alert alert-success" id="successAlert">
@@ -308,23 +429,56 @@ function truncateText($text, $limit = 50) {
 
                 <!-- Items List -->
                 <section class="items-section">
-
                     <!-- Search Section -->
-                <section class="search-section">
-                    <span class="items-count">My Items (<?php echo count($items); ?>)</span>
-                    <div class="search-container">
-                        <input type="text" class="search-input" placeholder="Search items..." id="searchInput">
-                        <i class="fas fa-search search-icon"></i>
-                    </div>
-                </section>
+                    <section class="search-section">
+                        <span class="items-count">My Items (<?php echo count($items); ?>)</span>
+                        <!-- <span class="items-count" id="itemsCount">My Items (<span id="totalItemsCount"><?php echo count($items); ?></span>)</span> -->
+                        
+                        <!-- Pagination Controls -->
+                        <div id="paginationControls" class="pagination-container">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="prevPageBtn" onclick="changePage(currentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="paginationNumbers">
+                                </div>
+                                <button class="pagination-btn next-btn" id="nextPageBtn" onclick="changePage(currentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Search -->
+                        <div class="search-container">
+                            <input type="text" class="search-input" placeholder="Search items..." id="searchInput">
+                            <i class="fas fa-search search-icon"></i>
+                        </div>
+                    </section>
 
                     <div id="itemsList" class="items-list">
                         <?php foreach ($items as $item): ?>
                             <?php 
                             $images = json_decode($item['shoe_image'], true) ?: [];
-                            $colors = json_decode($item['shoe_color'], true) ?: [];
+                            $colorNames = json_decode($item['shoe_color'], true) ?: [];
+                            $colors = colorNamesToHex($colorNames); // Convert back to hex for display
                             $sizes = json_decode($item['shoe_size'], true) ?: [];
                             $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
+                            
+                            // Parse wholesale tiers
+                            $wholesaleTiersData = [];
+                            if (!empty($item['wholesale_tiers'])) {
+                                $tierParts = explode('|', $item['wholesale_tiers']);
+                                foreach ($tierParts as $tierPart) {
+                                    $parts = explode(':', $tierPart);
+                                    if (count($parts) === 3) {
+                                        $wholesaleTiersData[] = [
+                                            'min_quantity' => $parts[0],
+                                            'max_quantity' => $parts[1],
+                                            'wholesale_discount' => $parts[2]
+                                        ];
+                                    }
+                                }
+                            }
                             ?>
                             <article class="item-card" data-name="<?php echo strtolower($item['shoe_name']); ?>" data-id="<?php echo $item['shoe_id']; ?>" onclick="openItemDetailsModal(<?php echo $item['shoe_id']; ?>)">
                                 <div class="item-image-container">
@@ -340,14 +494,6 @@ function truncateText($text, $limit = 50) {
                                                     <span class="label">Category</span>
                                                     <span class="value"><?php echo ucfirst($item['shoe_category']); ?></span>
                                                 </div>
-                                                
-                                                <!-- <div class="meta-item">
-                                                    <span class="label">Materials</span>
-                                                    <span class="value"><?php echo htmlspecialchars(truncateText($item['shoe_material'] ?? 'Not specified', 30)); ?></span>
-                                                </div> -->
-
-                                            </div>
-                                            <div class="meta-row">
                                                 <div class="meta-item">
                                                     <span class="label">Colors</span>
                                                     <div class="color-dots">
@@ -363,11 +509,6 @@ function truncateText($text, $limit = 50) {
                                                     <span class="label">Sizes</span>
                                                     <span class="value"><?php echo implode(', ', array_slice($sizes, 0, 3)); ?><?php echo count($sizes) > 3 ? '...' : ''; ?></span>
                                                 </div>
-
-                                                <!-- <div class="meta-item">
-                                                    <span class="label">Type</span>
-                                                    <span class="value"><?php echo htmlspecialchars($item['shoe_type']); ?></span>
-                                                </div> -->
                                             </div>
                                         </div>
                                     </div>
@@ -409,8 +550,10 @@ function truncateText($text, $limit = 50) {
                         <?php endforeach; ?>
                     </div>
 
+                    
+
                     <?php if (empty($items)): ?>
-                        <div class="empty-state">
+                        <div class="empty-state" id="emptyState">
                             <i class="fas fa-box-open"></i>
                             <h3>No items yet</h3>
                             <p>Start by adding your first item to showcase your products</p>
@@ -479,14 +622,6 @@ function truncateText($text, $limit = 50) {
                                 <span class="detail-label">Stock:</span>
                                 <span class="detail-value" id="modalStock"></span>
                             </div>
-                            <div class="detail-item">
-                                <span class="detail-label">Shipping Fee:</span>
-                                <span class="detail-value" id="modalShipping"></span>
-                            </div>
-                            <div class="detail-item">
-                                <span class="detail-label">Wholesale Price:</span>
-                                <span class="detail-value" id="modalWholesale"></span>
-                            </div>
                         </div>
                         
                         <div class="section">
@@ -497,6 +632,13 @@ function truncateText($text, $limit = 50) {
                         <div class="section">
                             <h4>Materials</h4>
                             <p id="modalMaterials"></p>
+                        </div>
+                        
+                        <div class="section">
+                            <h4>Wholesale Tier(s)</h4>
+                            <div class="wholesale-tiers-display" id="modalWholesaleTiers">
+                                <!-- Wholesale tiers will be populated by JavaScript -->
+                            </div>
                         </div>
                         
                         <div class="section">
@@ -515,13 +657,6 @@ function truncateText($text, $limit = 50) {
                     </div>
                 </div>
             </div>
-            
-            <!-- <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closeItemDetailsModal()">Close</button>
-                <button class="btn btn-edit" onclick="editItemFromModal()">
-                    <i class="fas fa-edit"></i> Edit Item
-                </button>
-            </div> -->
         </div>
     </div>
 
@@ -550,7 +685,7 @@ function truncateText($text, $limit = 50) {
 
                 <div class="form-group">
                     <label class="form-label">Materials</label>
-                    <textarea name="material" rows="3" class="form-input" placeholder="Materials used in the item (e.g., Leather, Canvas, Rubber sole...)"></textarea>
+                    <textarea name="material" rows="3" class="form-input" placeholder="Materials used in the item..."></textarea>
                 </div>
 
                 <div class="form-row">
@@ -597,24 +732,53 @@ function truncateText($text, $limit = 50) {
                 </div>
 
                 <div class="form-group">
+                    <label class="form-label">Retail Price (₱)</label>
+                    <input type="number" name="price" required min="0" step="0.01" class="form-input" placeholder="0.00">
+                </div>
+
+                <!-- Wholesale Tiers Section -->
+                <div class="form-group">
+                    <label class="form-label">Wholesale Pricing</label>
+                    <div class="wholesale-tiers-container" id="wholesaleTiersContainer">
+                        <div class="tier-headers">
+                            <span>Min Order</span>
+                            <span>Max Order</span>
+                            <span>Discount (%)</span>
+
+                            <button type="button" class="add-tier-btn" onclick="addTier()">
+                                 <i class="fas fa-plus"></i> Add Tier
+                            </button>
+                        </div>
+                        <div class="wholesale-tier">
+                            <input type="number" name="min_quantity[]" placeholder="0" min="1" class="tier-input">
+                            <input type="number" name="max_quantity[]" placeholder="0" min="1" class="tier-input">
+                            <input type="number" name="wholesale_discount[]" placeholder="0" min="0" max="100" step="0.01" class="tier-input">
+                            <button type="button" class="remove-tier-btn" onclick="removeTier(this)" style="display: none;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>               
+                </div>
+
+                <div class="form-group">
                     <label class="form-label">Colors</label>
                     <div class="color-grid" id="colorOptions">
-                        <div class="color-option" style="background-color: #000000" data-color="#000000" title="Black"></div>
-                        <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" title="Grey"></div>
-                        <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" title="White"></div>
-                        <div class="color-option" style="background-color: #10B981" data-color="#10B981" title="Green"></div>
-                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" title="Yellow"></div>
-                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" title="Orange"></div>
-                        <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" title="Khaki"></div>
-                        <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" title="Beige"></div>
-                        <div class="color-option" style="background-color: #654320" data-color="#654320" title="Brown"></div>
-                        <div class="color-option" style="background-color: #592309" data-color="#592309" title="Mahogany"></div>
-                        <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" title="Purple"></div>
-                        <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" title="Pink"></div>
-                        <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" title="Blue"></div>
-                        <div class="color-option" style="background-color: #123458" data-color="#123458" title="Navy"></div>
-                        <div class="color-option" style="background-color: #E62727" data-color="#E62727" title="Red"></div>
-                        <div class="color-option" style="background-color: #660B05" data-color="#660B05" title="Maroon"></div>
+                        <div class="color-option" style="background-color: #000000" data-color="#000000" data-name="Black" title="Black"></div>
+                        <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" data-name="Grey" title="Grey"></div>
+                        <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" data-name="White" title="White"></div>
+                        <div class="color-option" style="background-color: #10B981" data-color="#10B981" data-name="Green" title="Green"></div>
+                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" data-name="Yellow" title="Yellow"></div>
+                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" data-name="Orange" title="Orange"></div>
+                        <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
+                        <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
+                        <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
+                        <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div>
+                        <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
+                        <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
+                        <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
+                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy" title="Navy"></div>
+                        <div class="color-option" style="background-color: #E62727" data-color="#E62727" data-name="Red" title="Red"></div>
+                        <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>
                 </div>
 
@@ -624,21 +788,6 @@ function truncateText($text, $limit = 50) {
                         <?php for ($size = 16; $size <= 50; $size++): ?>
                             <div class="size-option" data-size="<?php echo $size; ?>"><?php echo $size; ?></div>
                         <?php endfor; ?>
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label class="form-label">Price (₱)</label>
-                        <input type="number" name="price" required min="0" step="0.01" class="form-input" placeholder="0.00">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Shipping Fee (₱)</label>
-                        <input type="number" name="shipping_fee" min="0" step="0.01" class="form-input" placeholder="0.00">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Wholesale Price (₱)</label>
-                        <input type="number" name="wholesale_price" min="0" step="0.01" class="form-input" placeholder="0.00    per dozen">
                     </div>
                 </div>
 
@@ -675,7 +824,6 @@ function truncateText($text, $limit = 50) {
                 <input type="hidden" name="action" value="update_item">
                 <input type="hidden" name="shoe_id" id="editShoeId">
                 <input type="hidden" name="keep_existing_images" id="keepExistingImages">
-
 
                 <div class="form-group">
                     <label class="form-label">Item Name</label>
@@ -722,10 +870,6 @@ function truncateText($text, $limit = 50) {
                             <option value="Formal shoes">Formal shoes</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Price (₱)</label>
-                        <input type="number" name="price" required min="0" step="0.01" class="form-input" placeholder="0.00">
-                    </div>
                 </div>
 
                 <div class="form-row">
@@ -740,24 +884,46 @@ function truncateText($text, $limit = 50) {
                 </div>
 
                 <div class="form-group">
+                    <label class="form-label">Retail Price (₱)</label>
+                    <input type="number" name="price" required min="0" step="0.01" class="form-input" placeholder="0.00">
+                </div>
+
+                <!-- Edit Wholesale Tiers Section -->
+                <div class="form-group">
+                    <label class="form-label">Wholesale Pricing</label>
+                    <div class="wholesale-tiers-container" id="editWholesaleTiersContainer">
+                        <div class="tier-headers">
+                            <span>Min Order</span>
+                            <span>Max Order</span>
+                            <span>Discount (%)</span>
+
+                            <button type="button" class="add-tier-btn" onclick="addEditTier()">
+                               <i class="fas fa-plus"></i> Add Tier
+                            </button>
+                        </div>
+                        <!-- Tiers will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <div class="form-group">
                     <label class="form-label">Colors</label>
                     <div class="color-grid" id="colorOptions">
-                        <div class="color-option" style="background-color: #000000" data-color="#000000" title="Black"></div>
-                        <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" title="Grey"></div>
-                        <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" title="White"></div>
-                        <div class="color-option" style="background-color: #10B981" data-color="#10B981" title="Green"></div>
-                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" title="Yellow"></div>
-                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" title="Orange"></div>
-                        <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" title="Khaki"></div>
-                        <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" title="Beige"></div>
-                        <div class="color-option" style="background-color: #654320" data-color="#654320" title="Brown"></div>
-                        <div class="color-option" style="background-color: #592309" data-color="#592309" title="Mahogany"></div>
-                        <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" title="Purple"></div>
-                        <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" title="Pink"></div>
-                        <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" title="Blue"></div>
-                        <div class="color-option" style="background-color: #123458" data-color="#123458" title="Navy"></div>
-                        <div class="color-option" style="background-color: #E62727" data-color="#E62727" title="Red"></div>
-                        <div class="color-option" style="background-color: #660B05" data-color="#660B05" title="Maroon"></div>
+                        <div class="color-option" style="background-color: #000000" data-color="#000000" data-name="Black" title="Black"></div>
+                        <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" data-name="Grey" title="Grey"></div>
+                        <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" data-name="White" title="White"></div>
+                        <div class="color-option" style="background-color: #10B981" data-color="#10B981" data-name="Green" title="Green"></div>
+                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" data-name="Yellow" title="Yellow"></div>
+                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" data-name="Orange" title="Orange"></div>
+                        <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
+                        <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
+                        <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
+                        <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div>
+                        <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
+                        <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
+                        <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
+                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy" title="Navy"></div>
+                        <div class="color-option" style="background-color: #E62727" data-color="#E62727" data-name="Red" title="Red"></div>
+                        <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>
                 </div>
 
@@ -770,51 +936,26 @@ function truncateText($text, $limit = 50) {
                     </div>
                 </div>
 
-                <div class="form-row">
-                    <div class="form-group">
-                        <label class="form-label">Shipping Fee (₱)</label>
-                        <input type="number" name="shipping_fee" min="0" step="0.01" class="form-input" placeholder="0.00">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Wholesale Price (₱)</label>
-                        <input type="number" name="wholesale_price" min="0" step="0.01" class="form-input" placeholder="0.00">
-                    </div>
-                </div>
-
                 <div class="form-group">
-                <label class="form-label">
-                    <span class="image-count" id="editImageCount">0/9</span>
-                </label>
-                
-                <!-- Existing Images Section -->
-                <div id="editExistingImages" class="existing-images-container">
-                    <!-- Existing images will be populated here -->
-                </div>
-                
-                <!-- Upload New Images Section -->
-                <div class="upload-area" onclick="document.getElementById('editImageInput').click()">
-                    <input type="file" name="images[]" multiple accept="image/*" id="editImageInput" style="display: none;">
-                    <i class="fas fa-cloud-upload-alt"></i>
-                    <p>Click to upload new images</p>
-                    <small>Up to 9 images total (existing + new)</small>
-                </div>
-                
-                <!-- New Images Preview -->
-                <div id="editImagePreview" class="image-preview">
-                    <!-- New image previews will be shown here -->
-                </div>
-            </div>
-
-                <!-- <div class="form-group">
-                    <label class="form-label">Upload Images</label>
+                    <label class="form-label">
+                        <span class="image-count" id="editImageCount">0/9</span>
+                    </label>
+                    
+                    <div id="editExistingImages" class="existing-images-container">
+                        <!-- Existing images will be populated here -->
+                    </div>
+                    
+                    <!-- Upload New Images Section -->
                     <div class="upload-area" onclick="document.getElementById('editImageInput').click()">
                         <input type="file" name="images[]" multiple accept="image/*" id="editImageInput" style="display: none;">
                         <i class="fas fa-cloud-upload-alt"></i>
-                        <p>Click to upload images</p>
-                        <small>Up to 9 images allowed</small>
+                        <p>Click to upload new images</p>
+                        <small>Up to 9 images</small>
                     </div>
-                    <div id="editImagePreview" class="image-preview"></div>
-                </div> -->
+                    <div id="editImagePreview" class="image-preview">
+                        <!-- New image previews will be shown here -->
+                    </div>
+                </div>
             
                 <div class="form-actions">
                     <button type="button" class="btn btn-secondary" onclick="closeEditItemModal()">Cancel</button>
@@ -829,9 +970,6 @@ function truncateText($text, $limit = 50) {
         <div class="modal-content modal-small">
            <div class="modal-header">
                 <h3>Change Item Status</h3>
-                <!-- <button class="modal-close" onclick="closeStatusModal()">
-                    <i class="fas fa-times"></i>
-                </button> -->
             </div>
             <div class="modal-body">
                 <p id="statusModalMessage"></p>
@@ -850,7 +988,6 @@ function truncateText($text, $limit = 50) {
             </div>
         </div>
     </div>
-
 
     <script src="js/myitems.js"></script>
 </body>

@@ -1,11 +1,41 @@
 // Global variables
 let selectedColors = [];
 let selectedSizes = [];
-// let currentDeleteId = null;
 let currentModalImages = [];
 let currentImageIndex = 0;
 let currentModalItemId = null;
 let existingImagesToKeep = [];
+
+// Color mapping object for JavaScript
+const colorMapping = {
+    '#000000': 'Black',
+    '#DCDCDC': 'Grey',
+    '#FFFFFF': 'White',
+    '#10B981': 'Green',
+    '#f1e421ff': 'Yellow',
+    '#ee9b1eff': 'Orange',
+    '#c4b388': 'Khaki',
+    '#EBCB90': 'Beige',
+    '#654320': 'Brown',
+    '#592309': 'Mahogany',
+    '#8B5CF6': 'Purple',
+    '#EC4899': 'Pink',
+    '#3B82F6': 'Blue',
+    '#123458': 'Navy',
+    '#E62727': 'Red',
+    '#660B05': 'Maroon'
+};
+
+// Reverse mapping for converting names back to hex
+const nameToHexMapping = Object.fromEntries(
+    Object.entries(colorMapping).map(([hex, name]) => [name, hex])
+);
+
+// Pagination variables
+let currentPage = 1;
+let itemsPerPage = 5;
+let allItems = [];
+let filteredItems = [];
 
 // Initialize the page when DOM is loaded
 document.addEventListener('DOMContentLoaded', function() {
@@ -13,7 +43,235 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeSearch();
     initializeEditFormSubmission();
     initializeAlerts();
+    initializeWholesaleTiers();
+    initializePagination();
 });
+
+/**
+ * Initialize pagination
+ */
+function initializePagination() {
+    // Get all item cards
+    allItems = Array.from(document.querySelectorAll('.item-card'));
+    filteredItems = [...allItems];
+    
+    // Initialize pagination if there are items
+    if (allItems.length > 0) {
+        updatePagination();
+        displayCurrentPage();
+    } else {
+        hidePagination();
+    }
+}
+
+/**
+ * Update pagination display
+ */
+function updatePagination() {
+    const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+    const paginationContainer = document.getElementById('paginationControls');
+    const paginationNumbers = document.getElementById('paginationNumbers');
+    const prevBtn = document.getElementById('prevPageBtn');
+    const nextBtn = document.getElementById('nextPageBtn');
+    
+    // Hide pagination if only one page or no items
+    if (totalPages <= 1) {
+        paginationContainer.classList.add('hidden');
+        return;
+    } else {
+        paginationContainer.classList.remove('hidden');
+    }
+    
+    // Update previous/next buttons
+    prevBtn.disabled = currentPage === 1;
+    nextBtn.disabled = currentPage === totalPages;
+    
+    // Clear existing page numbers
+    paginationNumbers.innerHTML = '';
+    
+    // Generate page numbers
+    generatePageNumbers(totalPages);
+}
+
+/**
+ * Generate page number buttons
+ */
+function generatePageNumbers(totalPages) {
+    const paginationNumbers = document.getElementById('paginationNumbers');
+    const maxVisiblePages = 5;
+    
+    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+    
+    // Adjust start page if we're near the end
+    if (endPage - startPage < maxVisiblePages - 1) {
+        startPage = Math.max(1, endPage - maxVisiblePages + 1);
+    }
+    
+    // Add first page and ellipsis if needed
+    if (startPage > 1) {
+        addPageButton(1);
+        if (startPage > 2) {
+            addEllipsis();
+        }
+    }
+    
+    // Add visible page numbers
+    for (let i = startPage; i <= endPage; i++) {
+        addPageButton(i);
+    }
+    
+    // Add ellipsis and last page if needed
+    if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+            addEllipsis();
+        }
+        addPageButton(totalPages);
+    }
+}
+
+/**
+ * Add page button
+ */
+function addPageButton(pageNum) {
+    const paginationNumbers = document.getElementById('paginationNumbers');
+    const button = document.createElement('button');
+    button.className = `page-number ${pageNum === currentPage ? 'active' : ''}`;
+    button.textContent = pageNum;
+    button.onclick = () => changePage(pageNum);
+    paginationNumbers.appendChild(button);
+}
+
+/**
+ * Add ellipsis
+ */
+function addEllipsis() {
+    const paginationNumbers = document.getElementById('paginationNumbers');
+    const ellipsis = document.createElement('span');
+    ellipsis.className = 'pagination-ellipsis';
+    ellipsis.textContent = '...';
+    paginationNumbers.appendChild(ellipsis);
+}
+
+/**
+ * Change to specific page
+ */
+function changePage(pageNum) {
+    const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+    
+    if (pageNum < 1 || pageNum > totalPages || pageNum === currentPage) {
+        return;
+    }
+    
+    currentPage = pageNum;
+    displayCurrentPage();
+    updatePagination();
+    
+    // Scroll to top of items section smoothly
+    const itemsSection = document.querySelector('.items-section');
+    if (itemsSection) {
+        itemsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+/**
+ * Display items for current page
+ */
+function displayCurrentPage() {
+    // Hide all items first
+    allItems.forEach(item => {
+        item.style.display = 'none';
+    });
+    
+    // Calculate start and end indexes for current page
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    
+    // Show items for current page
+    const itemsToShow = filteredItems.slice(startIndex, endIndex);
+    itemsToShow.forEach(item => {
+        item.style.display = 'flex';
+    });
+    
+    // Update items count display
+    updateItemsCountDisplay();
+}
+
+/**
+ * Update items count display
+ */
+function updateItemsCountDisplay() {
+    const totalItemsCount = document.getElementById('totalItemsCount');
+    const startIndex = (currentPage - 1) * itemsPerPage + 1;
+    const endIndex = Math.min(currentPage * itemsPerPage, filteredItems.length);
+    
+    if (totalItemsCount) {
+        if (filteredItems.length === 0) {
+            totalItemsCount.textContent = '0';
+        } else {
+            totalItemsCount.textContent = `${startIndex}-${endIndex} of ${filteredItems.length}`;
+        }
+    }
+}
+
+/**
+ * Hide pagination
+ */
+function hidePagination() {
+    const paginationContainer = document.getElementById('paginationControls');
+    if (paginationContainer) {
+        paginationContainer.classList.add('hidden');
+    }
+}
+
+/**
+ * Search functionality with pagination
+ */
+function initializeSearch() {
+    const searchInput = document.getElementById('searchInput');
+    if (!searchInput) return;
+    
+    let searchTimeout;
+    
+    searchInput.addEventListener('input', function(e) {
+        clearTimeout(searchTimeout);
+        
+        // Debounce search
+        searchTimeout = setTimeout(() => {
+            performSearch(e.target.value);
+        }, 300);
+    });
+}
+
+/**
+ * Perform search filtering with pagination reset
+ */
+function performSearch(searchTerm) {
+    const normalizedSearch = searchTerm.toLowerCase().trim();
+    
+    if (!normalizedSearch) {
+        // Show all items
+        filteredItems = [...allItems];
+    } else {
+        // Filter items based on search term
+        filteredItems = allItems.filter(item => {
+            const itemName = item.dataset.name || '';
+            const itemText = item.textContent.toLowerCase();
+            
+            return itemName.includes(normalizedSearch) || 
+                   itemText.includes(normalizedSearch);
+        });
+    }
+    
+    // Reset to first page
+    currentPage = 1;
+    
+    // Update pagination and display
+    updatePagination();
+    displayCurrentPage();
+    
+    console.log(`Search: "${searchTerm}" - ${filteredItems.length} items found`);
+}
 
 /**
  * Initialize all event listeners
@@ -25,6 +283,209 @@ function initializeEventListeners() {
     initializeFormSubmission();
     initializeModalEvents();
     initializeSearch();
+}
+
+/**
+ * Wholesale Tier Management Functions
+ */
+function initializeWholesaleTiers() {
+    // Show/hide remove buttons based on tier count
+    updateTierRemoveButtons();
+    
+    // Add event listeners to existing max quantity inputs
+    addMaxQuantityListeners('wholesaleTiersContainer');
+    addMaxQuantityListeners('editWholesaleTiersContainer');
+}
+
+function addMaxQuantityListeners(containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    
+    const maxInputs = container.querySelectorAll('input[name="max_quantity[]"]');
+    maxInputs.forEach(input => {
+        input.addEventListener('blur', function() {
+            updateNextTierMinimum(containerId);
+        });
+        input.addEventListener('input', function() {
+            updateNextTierMinimum(containerId);
+        });
+    });
+}
+
+function updateNextTierMinimum(containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    
+    const tiers = container.querySelectorAll('.wholesale-tier');
+    
+    tiers.forEach((tier, index) => {
+        if (index > 0) { // Skip the first tier
+            const currentMaxInput = tiers[index - 1].querySelector('input[name="max_quantity[]"]');
+            const nextMinInput = tier.querySelector('input[name="min_quantity[]"]');
+            
+            if (currentMaxInput && nextMinInput && currentMaxInput.value) {
+                const nextMin = parseInt(currentMaxInput.value) + 1;
+                nextMinInput.value = nextMin;
+                nextMinInput.setAttribute('readonly', true);
+                nextMinInput.style.backgroundColor = '#f5f5f5';
+                nextMinInput.title = 'Automatically set based on previous tier maximum + 1';
+            }
+        }
+    });
+}
+
+function addTier() {
+    const container = document.getElementById('wholesaleTiersContainer');
+    const existingTiers = container.querySelectorAll('.wholesale-tier');
+    const tierCount = existingTiers.length;
+    
+    const tierDiv = document.createElement('div');
+    tierDiv.className = 'wholesale-tier';
+    
+    let minQuantityValue = '';
+    let minQuantityAttributes = 'min="1" class="tier-input"';
+    
+    // If this is not the first tier, auto-populate minimum from previous tier's maximum
+    if (tierCount > 0) {
+        const lastTier = existingTiers[tierCount - 1];
+        const lastMaxInput = lastTier.querySelector('input[name="max_quantity[]"]');
+        
+        if (lastMaxInput && lastMaxInput.value) {
+            minQuantityValue = parseInt(lastMaxInput.value) + 1;
+            minQuantityAttributes = 'min="1" class="tier-input" readonly style="background-color: #f5f5f5;" title="Automatically set based on previous tier maximum + 1"';
+        }
+    }
+    
+    tierDiv.innerHTML = `
+        <input type="number" name="min_quantity[]" value="${minQuantityValue}" placeholder="0" ${minQuantityAttributes}>
+        <input type="number" name="max_quantity[]" placeholder="0" min="1" class="tier-input">
+        <input type="number" name="wholesale_discount[]" placeholder="0" min="0" max="100" step="0.01" class="tier-input">
+        <button type="button" class="remove-tier-btn" onclick="removeTier(this)">
+            <i class="fas fa-times"></i>
+        </button>
+    `;
+    container.appendChild(tierDiv);
+    
+    // Add event listener to the new max quantity input
+    const newMaxInput = tierDiv.querySelector('input[name="max_quantity[]"]');
+    if (newMaxInput) {
+        newMaxInput.addEventListener('blur', function() {
+            updateNextTierMinimum('wholesaleTiersContainer');
+        });
+        newMaxInput.addEventListener('input', function() {
+            updateNextTierMinimum('wholesaleTiersContainer');
+        });
+    }
+    
+    updateTierRemoveButtons();
+}
+
+function addEditTier() {
+    const container = document.getElementById('editWholesaleTiersContainer');
+    const existingTiers = container.querySelectorAll('.wholesale-tier');
+    const tierCount = existingTiers.length;
+    
+    const tierDiv = document.createElement('div');
+    tierDiv.className = 'wholesale-tier';
+    
+    let minQuantityValue = '';
+    let minQuantityAttributes = 'min="1" class="tier-input"';
+    
+    // If this is not the first tier, auto-populate minimum from previous tier's maximum
+    if (tierCount > 0) {
+        const lastTier = existingTiers[tierCount - 1];
+        const lastMaxInput = lastTier.querySelector('input[name="max_quantity[]"]');
+        
+        if (lastMaxInput && lastMaxInput.value) {
+            minQuantityValue = parseInt(lastMaxInput.value) + 1;
+            minQuantityAttributes = 'min="1" class="tier-input" readonly style="background-color: #f5f5f5;" title="Automatically set based on previous tier maximum + 1"';
+        }
+    }
+    
+    tierDiv.innerHTML = `
+        <input type="number" name="min_quantity[]" value="${minQuantityValue}" placeholder="0" ${minQuantityAttributes}>
+        <input type="number" name="max_quantity[]" placeholder="0" min="1" class="tier-input">
+        <input type="number" name="wholesale_discount[]" placeholder="0" min="0" max="100" step="0.01" class="tier-input">
+        <button type="button" class="remove-tier-btn" onclick="removeEditTier(this)">
+            <i class="fas fa-times"></i>
+        </button>
+    `;
+    container.appendChild(tierDiv);
+    
+    // Add event listener to the new max quantity input
+    const newMaxInput = tierDiv.querySelector('input[name="max_quantity[]"]');
+    if (newMaxInput) {
+        newMaxInput.addEventListener('blur', function() {
+            updateNextTierMinimum('editWholesaleTiersContainer');
+        });
+        newMaxInput.addEventListener('input', function() {
+            updateNextTierMinimum('editWholesaleTiersContainer');
+        });
+    }
+    
+    updateEditTierRemoveButtons();
+}
+
+function removeTier(button) {
+    const tier = button.closest('.wholesale-tier');
+    tier.remove();
+    updateTierRemoveButtons();
+    // Update subsequent tiers after removal
+    updateNextTierMinimum('wholesaleTiersContainer');
+}
+
+function removeEditTier(button) {
+    const tier = button.closest('.wholesale-tier');
+    tier.remove();
+    updateEditTierRemoveButtons();
+    // Update subsequent tiers after removal
+    updateNextTierMinimum('editWholesaleTiersContainer');
+}
+
+function updateTierRemoveButtons() {
+    const container = document.getElementById('wholesaleTiersContainer');
+    const tiers = container.querySelectorAll('.wholesale-tier');
+    
+    tiers.forEach((tier, index) => {
+        const removeBtn = tier.querySelector('.remove-tier-btn');
+        const minInput = tier.querySelector('input[name="min_quantity[]"]');
+        
+        if (tiers.length <= 1) {
+            removeBtn.style.display = 'none';
+        } else {
+            removeBtn.style.display = 'flex';
+        }
+        
+        // Reset first tier minimum input to be editable
+        if (index === 0 && minInput) {
+            minInput.removeAttribute('readonly');
+            minInput.style.backgroundColor = '';
+            minInput.removeAttribute('title');
+        }
+    });
+}
+
+function updateEditTierRemoveButtons() {
+    const container = document.getElementById('editWholesaleTiersContainer');
+    const tiers = container.querySelectorAll('.wholesale-tier');
+    
+    tiers.forEach((tier, index) => {
+        const removeBtn = tier.querySelector('.remove-tier-btn');
+        const minInput = tier.querySelector('input[name="min_quantity[]"]');
+        
+        if (tiers.length <= 1) {
+            removeBtn.style.display = 'none';
+        } else {
+            removeBtn.style.display = 'flex';
+        }
+        
+        // Reset first tier minimum input to be editable
+        if (index === 0 && minInput) {
+            minInput.removeAttribute('readonly');
+            minInput.style.backgroundColor = '';
+            minInput.removeAttribute('title');
+        }
+    });
 }
 
 /**
@@ -66,9 +527,9 @@ function populateItemDetailsModal(item) {
     // Set price info
     const originalPrice = parseFloat(item.shoe_price);
     const salePercentage = parseFloat(item.shoe_sale) || 0;
-
+    
+    // Calculation for sale price
     if (salePercentage > 0) {
-        // Calculate discount amount and final price
         const discountAmount = originalPrice * (salePercentage / 100);
         const finalPrice = originalPrice - discountAmount;
     
@@ -85,8 +546,21 @@ function populateItemDetailsModal(item) {
     document.getElementById('modalCategory').textContent = item.shoe_category?.toUpperCase() || 'Not specified';
     document.getElementById('modalType').textContent = item.shoe_type || 'Not specified';
     document.getElementById('modalStock').textContent = `${item.shoe_stock} pieces`;
-    document.getElementById('modalShipping').textContent = `₱${parseFloat(item.shipping_fee || 0).toLocaleString()}`;
-    document.getElementById('modalWholesale').textContent = `₱${parseFloat(item.wholesale_price || 0).toLocaleString()}`;
+    
+    // Handle wholesale tiers
+    const wholesaleTiersContainer = document.getElementById('modalWholesaleTiers');
+    if (item.wholesale_tiers && item.wholesale_tiers.length > 0) {
+        wholesaleTiersContainer.innerHTML = item.wholesale_tiers.map(tier => `
+            <div class="wholesale-tier-display">
+                <div class="tier-info">
+                    <span class="tier-range">${tier.min_quantity} - ${tier.max_quantity} items</span>
+                    <span class="tier-discount">${Math.round(parseFloat(tier.wholesale_discount))}% discount</span>
+                </div>
+            </div>
+        `).join('');
+    } else {
+        wholesaleTiersContainer.innerHTML = '<p>No wholesale tier set</p>';
+    }
     
     // Handle images
     try {
@@ -106,15 +580,16 @@ function populateItemDetailsModal(item) {
         document.getElementById('modalImageThumbnails').innerHTML = '<p>Error loading images</p>';
     }
     
-    // Handle colors
+    // Handle colors - convert color names back to hex for display
     try {
-        const colors = JSON.parse(item.shoe_color) || [];
+        const colorNames = JSON.parse(item.shoe_color) || [];
         const colorsContainer = document.getElementById('modalColors');
         
-        if (colors.length > 0) {
-            colorsContainer.innerHTML = colors.map(color => 
-                `<div class="color-display-item" style="background-color: ${color}" title="${color}"></div>`
-            ).join('');
+        if (colorNames.length > 0) {
+            colorsContainer.innerHTML = colorNames.map(colorName => {
+                const hexColor = nameToHexMapping[colorName] || '#CCCCCC';
+                return `<div class="color-display-item" style="background-color: ${hexColor}" title="${colorName}"></div>`;
+            }).join('');
         } else {
             colorsContainer.innerHTML = '<p>No colors specified</p>';
         }
@@ -206,7 +681,7 @@ function editItemFromModal() {
 }
 
 /**
- * Color selection functionality
+ * Color selection functionality - Updated to handle color names
  */
 function initializeColorSelection() {
     const colorOptions = document.querySelectorAll('.color-option');
@@ -741,63 +1216,6 @@ function initializeModalEvents() {
 }
 
 /**
- * Search functionality
- */
-function initializeSearch() {
-    const searchInput = document.getElementById('searchInput');
-    if (!searchInput) return;
-    
-    let searchTimeout;
-    
-    searchInput.addEventListener('input', function(e) {
-        clearTimeout(searchTimeout);
-        
-        // Debounce search
-        searchTimeout = setTimeout(() => {
-            performSearch(e.target.value);
-        }, 300);
-    });
-}
-
-/**
- * Perform search filtering
- */
-function performSearch(searchTerm) {
-    const items = document.querySelectorAll('.item-card');
-    const normalizedSearch = searchTerm.toLowerCase().trim();
-    
-    let visibleCount = 0;
-    
-    items.forEach(item => {
-        const itemName = item.dataset.name || '';
-        const itemText = item.textContent.toLowerCase();
-        
-        const isVisible = !normalizedSearch || 
-                         itemName.includes(normalizedSearch) || 
-                         itemText.includes(normalizedSearch);
-        
-        item.style.display = isVisible ? 'flex' : 'none';
-        if (isVisible) visibleCount++;
-    });
-    
-    // Update items count
-    updateItemsCount(visibleCount, searchTerm);
-    
-    console.log(`Search: "${searchTerm}" - ${visibleCount} items found`);
-}
-
-/**
- * Update items count display
- */
-function updateItemsCount(count, searchTerm = '') {
-    const countElement = document.querySelector('.items-count');
-    if (!countElement) return;
-    
-    const baseText = searchTerm ? `Search Results (${count})` : `My Items (${count})`;
-    countElement.textContent = baseText;
-}
-
-/**
  * Modal management functions
  */
 function openAddItemModal() {
@@ -935,8 +1353,8 @@ function editItem(itemId) {
     const itemCard = document.querySelector(`.item-card[data-id="${itemId}"]`);
     if (!itemCard) return;
 
-    // Use correct path - in the same directory
-    fetch(`get_item.php?shoe_id=${itemId}`)
+    // Fetch item data including wholesale tiers
+    fetch(`get_item.php?shoe_id=${itemId}&include_tiers=1`)
         .then(res => {
             if (!res.ok) {
                 throw new Error(`HTTP error! Status: ${res.status}`);
@@ -944,7 +1362,7 @@ function editItem(itemId) {
             return res.json();
         })
         .then(data => {
-            console.log("Item data:", data); // Debug: Log the data
+            console.log("Item data:", data);
             
             // Basic fields
             document.getElementById('editShoeId').value = data.shoe_id;
@@ -956,13 +1374,11 @@ function editItem(itemId) {
             document.querySelector('#editItemForm input[name="price"]').value = data.shoe_price;
             document.querySelector('#editItemForm input[name="stock"]').value = data.shoe_stock;
             document.querySelector('#editItemForm input[name="sale"]').value = data.shoe_sale;
-            document.querySelector('#editItemForm input[name="shipping_fee"]').value = data.shipping_fee;
-            document.querySelector('#editItemForm input[name="wholesale_price"]').value = data.wholesale_price;
 
-            // Colors and Sizes (JSON format)
-            let colors = [];
+            // Colors and Sizes (now using color names instead of hex)
+            let colorNames = [];
             try { 
-                colors = JSON.parse(data.shoe_color); 
+                colorNames = JSON.parse(data.shoe_color); 
             } catch(e) {
                 console.error("Error parsing colors:", e);
             }
@@ -974,7 +1390,12 @@ function editItem(itemId) {
                 console.error("Error parsing sizes:", e);
             }
 
-            selectedColors = Array.isArray(colors) ? colors : [];
+            // Convert color names back to hex for selection
+            selectedColors = [];
+            if (Array.isArray(colorNames)) {
+                selectedColors = colorNames.map(colorName => nameToHexMapping[colorName]).filter(Boolean);
+            }
+            
             selectedSizes = Array.isArray(sizes) ? sizes.map(String) : [];
             
             // Update color options in the UI
@@ -996,6 +1417,72 @@ function editItem(itemId) {
                     option.classList.remove('selected');
                 }
             });
+
+            // Load wholesale tiers
+            const tierContainer = document.getElementById('editWholesaleTiersContainer');
+            // Clear existing tiers except headers
+            const existingTiers = tierContainer.querySelectorAll('.wholesale-tier');
+            existingTiers.forEach(tier => tier.remove());
+            
+            if (data.wholesale_tiers && data.wholesale_tiers.length > 0) {
+                data.wholesale_tiers.forEach((tier, index) => {
+                    const tierDiv = document.createElement('div');
+                    tierDiv.className = 'wholesale-tier';
+                    
+                    let minQuantityAttributes = 'min="1" class="tier-input"';
+                    // Make first tier minimum editable, others readonly
+                    if (index > 0) {
+                        minQuantityAttributes = 'min="1" class="tier-input" readonly style="background-color: #f5f5f5;" title="Automatically set based on previous tier maximum + 1"';
+                    }
+                    
+                    tierDiv.innerHTML = `
+                        <input type="number" name="min_quantity[]" value="${tier.min_quantity}" ${minQuantityAttributes}>
+                        <input type="number" name="max_quantity[]" value="${tier.max_quantity}" min="1" class="tier-input">
+                        <input type="number" name="wholesale_discount[]" value="${tier.wholesale_discount}" min="0" max="100" step="0.01" class="tier-input">
+                        <button type="button" class="remove-tier-btn" onclick="removeEditTier(this)">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    `;
+                    tierContainer.appendChild(tierDiv);
+                    
+                    // Add event listener to max quantity input
+                    const maxInput = tierDiv.querySelector('input[name="max_quantity[]"]');
+                    if (maxInput) {
+                        maxInput.addEventListener('blur', function() {
+                            updateNextTierMinimum('editWholesaleTiersContainer');
+                        });
+                        maxInput.addEventListener('input', function() {
+                            updateNextTierMinimum('editWholesaleTiersContainer');
+                        });
+                    }
+                });
+            } else {
+                // Add one empty tier if no tiers exist
+                const tierDiv = document.createElement('div');
+                tierDiv.className = 'wholesale-tier';
+                tierDiv.innerHTML = `
+                    <input type="number" name="min_quantity[]" placeholder="0" min="1" class="tier-input">
+                    <input type="number" name="max_quantity[]" placeholder="0" min="1" class="tier-input">
+                    <input type="number" name="wholesale_discount[]" placeholder="0" min="0" max="100" step="0.01" class="tier-input">
+                    <button type="button" class="remove-tier-btn" onclick="removeEditTier(this)" style="display: none;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                `;
+                tierContainer.appendChild(tierDiv);
+                
+                // Add event listener to max quantity input
+                const maxInput = tierDiv.querySelector('input[name="max_quantity[]"]');
+                if (maxInput) {
+                    maxInput.addEventListener('blur', function() {
+                        updateNextTierMinimum('editWholesaleTiersContainer');
+                    });
+                    maxInput.addEventListener('input', function() {
+                        updateNextTierMinimum('editWholesaleTiersContainer');
+                    });
+                }
+            }
+            
+            updateEditTierRemoveButtons();
 
             // ENHANCED IMAGE HANDLING
             const imagePreview = document.querySelector('#editItemModal #editImagePreview');
@@ -1096,7 +1583,6 @@ function removeNewEditImage(index) {
     input.dispatchEvent(event);
 }
 
-// =====
 function openEditItemModal() {
     const modal = document.getElementById('editItemModal');
     modal.classList.remove('hidden');
@@ -1108,7 +1594,6 @@ function closeEditItemModal() {
     modal.classList.add('hidden');
     document.body.style.overflow = '';
 }
-
 
 // Alert management functions
 function initializeAlerts() {
@@ -1236,5 +1721,7 @@ window.MyItemsApp = {
     editItem,
     removeImage,
     openItemDetailsModal,
-    closeItemDetailsModal
+    closeItemDetailsModal,
+    changePage,
+    initializePagination
 };

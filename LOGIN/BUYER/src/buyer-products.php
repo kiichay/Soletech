@@ -1,224 +1,541 @@
 <?php
+//buyer-products.php
+
+// ===== SESSION MANAGEMENT =====
+session_start();
+
+// Check if buyer is logged in
+if (!isset($_SESSION['buyer_id']) && !isset($_SESSION['user_id']) && !isset($_SESSION['login'])) {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    exit;
+}
+
+// Get the current buyer ID 
+$current_buyer_id = null;
+if (isset($_SESSION['buyer_id'])) {
+    $current_buyer_id = $_SESSION['buyer_id'];
+} elseif (isset($_SESSION['user_id'])) {
+    $current_buyer_id = $_SESSION['user_id'];
+} elseif (isset($_SESSION['login'])) {
+    $current_buyer_id = $_SESSION['login'];
+}
+
+// Validate buyer exists in database
+$servername = "localhost";
+$username = "root";
+$password = "1234";
+$dbname = "capstone";
+
+try {
+    $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    
+    // Check if buyer exists
+    $stmt = $pdo->prepare("SELECT buyer_id, buyer_username FROM buyer WHERE buyer_id = ?");
+    $stmt->execute([$current_buyer_id]);
+    $buyer_info = $stmt->fetch(PDO::FETCH_ASSOC);
+    
+    if (!$buyer_info) {
+        // Buyer not found, destroy session and redirect
+        session_destroy();
+        header("Location: /LOGIN/login.php?error=invalid_session");
+        exit;
+    }
+    
+    // Store buyer info for use in the page
+    $buyer_name = $buyer_info['buyer_username'];
+    
+} catch(PDOException $e) {
+    die("DB Connection failed: " . $e->getMessage());
+}
+
+
 // ===== includes & setup =====
-include './db-connect.php'; // DB connection ($conn)
-include './sidebar.php'; // Left sidebar markup
-// Build $result from DB (category + search handled inside)
 include './Backend/products.php';
+
 
 // For highlighting the active tab
 $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
 
 
+
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Buyer Products</title>
-  <link href="./output.css" rel="stylesheet">
-  <link href="./styles/buyer-products.css" rel="stylesheet">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Buyer Products</title>
+    
+    <link rel="preload" href="./output.css" as="style">
+    <link rel="preload" href="./styles/buyer-products.css" as="style">
+
+    <link href="./output.css" rel="stylesheet">
+    <link href="./styles/buyer-products.css" rel="stylesheet">
 </head>
 
 <body class="flex h-screen bg-[#dbc4a1]">
-  <div class="flex-1 flex flex-col ml-1/5">
-    <?php include './navbar.php'; ?>
+    <?php include './sidebar.php'; ?>
+    <div class="flex-1 flex flex-col ml-1/5">
+        <?php include './navbar.php'; ?>
 
-    <!-- Category and Shoe Type Filter -->
-    <nav class="category-navbar bg-[#d2b58b] p-2 flex justify-between items-center">
-      <a href="buyer-products.php" class="category-btn <?= $activeCategory === 'All' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'All' ? 'page' : 'false' ?>">All Products</a>
-      <a href="buyer-products.php?category=Women" class="category-btn <?= $activeCategory === 'Women' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Women' ? 'page' : 'false' ?>">Women</a>
-      <a href="buyer-products.php?category=Men" class="category-btn <?= $activeCategory === 'Men' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Men' ? 'page' : 'false' ?>">Men</a>
-      <a href="buyer-products.php?category=Kids" class="category-btn <?= $activeCategory === 'Kids' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Kids' ? 'page' : 'false' ?>">Kids</a>
-      <a href="buyer-products.php?category=Unisex" class="category-btn <?= $activeCategory === 'Unisex' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Unisex' ? 'page' : 'false' ?>">Unisex</a>
-    </nav>
+        <nav class="category-navbar bg-[#d2b58b] p-2 flex justify-between items-center">
+            <a href="buyer-products.php" class="category-btn <?= $activeCategory === 'All' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'All' ? 'page' : 'false' ?>">All Products</a>
+            <a href="buyer-products.php?category=Women" class="category-btn <?= $activeCategory === 'Women' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Women' ? 'page' : 'false' ?>">Women</a>
+            <a href="buyer-products.php?category=Men" class="category-btn <?= $activeCategory === 'Men' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Men' ? 'page' : 'false' ?>">Men</a>
+            <a href="buyer-products.php?category=Kids" class="category-btn <?= $activeCategory === 'Kids' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Kids' ? 'page' : 'false' ?>">Kids</a>
+            <a href="buyer-products.php?category=Unisex" class="category-btn <?= $activeCategory === 'Unisex' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Unisex' ? 'page' : 'false' ?>">Unisex</a>
+        </nav>
 
-
-    <!-- Display Products -->
     <main class="main-content p-4">
-      <div class="product-list grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
-        <?php
-          if ($result && $result->num_rows > 0) {
-            while ($row = $result->fetch_assoc()) {
-              $isOnSale = isset($row['shoe_sale']) && $row['shoe_sale'] > 0 && $row['shoe_sale'] < $row['shoe_price'];
-              $discountedPrice = $isOnSale ? $row['shoe_price'] - ($row['shoe_price'] * $row['shoe_sale']) : $row['shoe_price'];
-              $discountPercentage = $isOnSale ? ($row['shoe_sale'] * 100) : 0;
+            <div class="product-list grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
+                <?php
+                    if ($result && $result->num_rows > 0) {
+                        while ($row = $result->fetch_assoc()) {
+                            // Use our shared function to prepare data with defaults
+                            $productData = prepareProductData($row);
+                            
+                            // Decode JSON data from the database
+                            $images = json_decode($productData['shoe_image']);
+                            $sizes = json_decode($productData['shoe_size']);
+                            $colors = json_decode($productData['shoe_color']);
 
-              // Split images into an array
-              $images = explode(',', $row['shoe_image']);
-              $firstImage = trim($images[0]); // Get the first image
-        ?>
-        <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative" 
-          data-product-id="<?= $row['shoe_id'] ?>" 
-          data-product-name="<?= htmlspecialchars($row['shoe_name']) ?>" 
-          data-product-image="<?= htmlspecialchars(implode(',', array_map('trim', $images))) ?>" 
-          data-product-price="<?= $row['shoe_price'] ?>" 
-          data-product-sale="<?= $row['shoe_sale'] ?>" 
-          data-product-material="<?= htmlspecialchars($row['shoe_material']) ?>"  
-          data-product-rating="<?= $row['average_rating'] ?>" 
-          data-product-sales="<?= $row['total_sales_quantity'] ?>" 
-          data-product-description="<?= htmlspecialchars($row['shoe_description']) ?>" 
-          data-product-size="<?= htmlspecialchars($row['shoe_size']) ?>" 
-          data-product-color="<?= htmlspecialchars($row['shoe_color']) ?>" 
-          onclick="openProductModal(this)">
+                            $isOnSale = isset($productData['shoe_sale']) && $productData['shoe_sale'] > 0;
+                            $discountedPrice = calculateFinalPrice($productData['shoe_price'], $productData['shoe_sale']);
+                            $discountPercentage = $isOnSale ? $productData['shoe_sale'] : 0;
 
+                            // Use shared function for image processing
+                            $allImages = getAllImages($productData['shoe_image']);
+                            $firstImage = getFirstImage($productData['shoe_image']);
+
+                            // Get seller information
+                            $sellerDisplayName = getSellerDisplayName($productData);
+                            $sellerFullName = getSellerFullName($productData);
+                ?>
+                <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative" 
+                    data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>" 
+                    data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>" 
+                    data-product-images="<?= htmlspecialchars(json_encode($allImages)) ?>" 
+                    data-product-price="<?= htmlspecialchars($productData['shoe_price']) ?>" 
+                    data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>" 
+                    data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"  
+                    data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>" 
+                    data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>" 
+                    data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>" 
+                    data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>" 
+                    data-product-colors="<?= htmlspecialchars($productData['shoe_color']) ?>"
+                    data-product-stock="<?= htmlspecialchars($productData['shoe_stock']) ?>"
+                    data-seller-id="<?= htmlspecialchars($productData['seller_id']) ?>"
+                    data-seller-name="<?= htmlspecialchars($productData['seller_username']) ?>"
+                    data-seller-firstname="<?= htmlspecialchars($productData['seller_firstname']) ?>"
+                    data-seller-lastname="<?= htmlspecialchars($productData['seller_lastname']) ?>"
+                    data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
+                    data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
+                    data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
+                    onclick="openProductModal(this)">
+                    
+                    <?php if ($isOnSale): ?>
+                        <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">Sale <?= number_format($discountPercentage, 0) ?>% OFF</div>
+                    <?php endif; ?>
+                    
+                    <img src="<?= htmlspecialchars($firstImage) ?>" alt="<?= htmlspecialchars($productData['shoe_name']) ?>" class="w-full h-48 object-cover" width="300" height="200" />
+                                                                   
+                    <div class="product-info p-4 text-center">
+                        <h3 class="product-name text-xl font-bold text-[#3E2723] mb-2"><?= htmlspecialchars($productData['shoe_name']) ?></h3>
+
+                            <?php if ($isOnSale): ?>
+                                <p class="sale-price text-xl font-semibold text-[#f39c12]">Php <?= number_format(round($discountedPrice), 0) ?></p>
+                                <p class="regular-price text-sm font-semibold line-through text-gray-500">Php <?= number_format(round($productData['shoe_price']), 0) ?></p>
+                            <?php else: ?>
+                                <p class="regular-price text-xl font-bold text-[#3E2723]">Php <?= number_format(round($productData['shoe_price']), 0) ?></p>
+                            <?php endif; ?>
+                        
+                        <!-- Add stock indicator -->
+                         
+                        <!-- Optional: Add seller info preview -->
+                            <!-- <div class="seller-preview mt-2 text-xs text-gray-600">
+                                <span>by <?= htmlspecialchars($sellerDisplayName) ?></span>
+                            </div> -->
+                       
+                    </div>
+                </div>
+                <?php
+                        }
+                    } else {
+                        echo "<p class='col-span-full text-center text-gray-600'>No products found.</p>";
+                    }
+                ?>
+            </div>
+        </main>
+    </div>
+
+    <!-- FOR PRDUCTS POP UP -->
+    <div id="productModal" class="modal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeProductModal()">&times;</button>
+            <div class="modal-body">
+                <div class="product-images">
+                    <div class="main-image">
+                        <img id="mainProductImage" src="" alt="Product Image">
+                        <button class="nav-btn prev" onclick="previousImage()"></button>
+                        <button class="nav-btn next" onclick="nextImage()"></button>
+                    </div>
+                    <div class="thumbnail-images"></div>
+                </div>
+
+                <div class="product-details">
+                    <h2 class="product-title" id="modalProductName">Product Name Will Appear Here</h2>
+                    <div class="rating-section">
+                        <div class="stars" id="modalStars"></div>
+                        <span class="rating-info" id="modalRatingText">0 Reviews | 0 Sold</span>
+                    </div>
+
+                     <!-- ✅ SELLER SECTION HERE -->
+        <div class="seller-info-section">
+            <div class="seller-avatar">
+                <img id="modalSellerImage" src="" alt="Seller" class="seller-img" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">
+                <div id="modalSellerInitials" class="seller-initials" style="display: none; width: 50px; height: 50px; border-radius: 50%; background: #8B4513; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold;">S</div>
+            </div>
+            <div class="seller-details">
+                <h4 class="seller-name" id="modalSellerName" onclick="openSellerShop(currentProduct?.sellerId, this.textContent)" style="cursor: pointer; color: #8B4513; text-decoration: underline;">
+                    Loading seller...
+                </h4>
+               
+            </div>
+            <div class="seller-actions">
+                <button class="btn-message" onclick="messageSeller(currentProduct?.sellerId)">
+                    <i class="fas fa-comment"></i> Message
+                </button>
+                <!-- <button class="btn-view-shop" onclick="openSellerShop(currentProduct?.sellerId)">
+                    <i class="fas fa-store"></i> View Shop
+                </button> -->
+            </div>
+        </div>
+
+                    <div class="product-description">
+                        <h3 class="description-title">Product Details</h3>
+                        <p id="modalProductDescription">This is a placeholder for product description. Replace with actual product description dynamically.</p>
+                    </div>
+
+                    <div class="price-section">
+                        <span class="current-price" id="modalCurrentPrice">₱ 0.00</span>
+                        <span class="original-price" id="modalOriginalPrice" style="display: none;">₱ 0.00</span>
+                    </div>
+                    
+                    
+                    <div class="material-tag">
+                        <span>Material:</span>
+                        <span id="modalMaterial">Premium Leather</span>
+                    </div>
+                      
+                    <div class="option-group">
+                        <label class="option-label">COLOR</label>
+                        <div class="color-options" id="colorOptions"></div>
+                    </div>
+                    <div class="option-group">
+                        <label class="option-label">SIZE (EU)</label>
+                        <div class="size-options" id="sizeOptions"></div>
+                    </div>
+                    
+                    <div class="option-group">
+                        <label class="option-label">QUANTITY</label>
+                        <div class="quantity-controls">
+                            <button class="qty-btn minus" onclick="decreaseQuantity()">-</button>
+                            <input type="number" id="quantity" class="qty-input" value="1" min="1" max="99" oninput="validateQuantity(this)">
+                            <button class="qty-btn plus" onclick="increaseQuantity()">+</button>
+                        </div>
+                        <div class="stock-info">
+                          <span class="stock-label">Stock:</span>
+                          <span id="modalStockQuantity" class="stock-quantity">0</span>
+                          <span class="stock-unit">pcs</span>
+                        </div>
+                    </div>
+                    <div class="option-group">
+                        <label class="option-label">Customization<span style="color: #666; font-weight: normal;">(optional)</span></label>
+                        <textarea class="customization-input" placeholder="Any special customization requests..."></textarea>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-cart" onclick="addToCart()">🛒 ADD TO CART</button>
+                        <button class="btn btn-buy" onclick="buyNow()">BUY NOW</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+<div class="toast-container" id="toastContainer"></div>
+
+
+<!-- pop up sa seller view products -->
+ 
+<!--  -->
+
+
+
+
+
+  <!-- Cart Modal HTML -->
+<div id="cartViewModal" class="cart-modal">
+    <div class="cart-modal-overlay" onclick="closeCartViewModal()"></div>
+    
+    <div class="cart-modal-container">
+        <!-- Header -->
+        <div class="cart-header">
+            <h3 class="cart-title">
+                <i class="fas fa-shopping-bag"></i>
+                Shopping Cart
+            </h3>
+            <button class="cart-close" onclick="closeCartViewModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <!-- Content -->
+        <div class="cart-body">
+            <!-- Loading State -->
+            <div id="cartLoading" class="cart-state">
+                <div class="loading-spinner"></div>
+                <p>Loading cart...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="cartEmpty" class="cart-state" style="display: none;">
+                <i class="fas fa-shopping-cart cart-empty-icon"></i>
+                <h4>Your cart is empty</h4>
+                <p>Add some products to get started</p>
+            </div>
+
+            <!-- Items List -->
+            <div id="cartItems" class="cart-items" style="display: none;">
+                <!-- Items will be populated here -->
+            </div>
+
+            <!-- Error State -->
+            <div id="cartError" class="cart-state" style="display: none;">
+                <i class="fas fa-exclamation-circle cart-error-icon"></i>
+                <h4>Unable to load cart</h4>
+                <p id="cartErrorMsg">Please try again</p>
+                <button class="btn-retry" onclick="loadCartItems()">Retry</button>
+            </div>
+        </div>
+
+        <!-- Footer/Summary -->
+        <div id="cartFooter" class="cart-footer" style="display: none;">
+            <div class="cart-summary">
+                <!-- <div class="summary-line">
+                    <span>Subtotal:</span>
+                    <span id="cartSubtotal">₱0.00</span>
+                </div> -->
+                <!-- Removed shipping line as requested -->
+                <div class="summary-line total">
+                    <span>Total:</span>
+                    <span id="cartTotal">₱0.00</span>
+                </div>
+            </div>
             
-          
-          <!-- Sale Banner -->
-          <?php if ($isOnSale): ?>
-            <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">Sale <?= number_format($discountPercentage, 0) ?>% OFF</div>
-          <?php endif; ?>
-          
-          <!-- Display the first image -->
-          <img src="<?= htmlspecialchars($firstImage) ?>" alt="<?= htmlspecialchars($row['shoe_name']) ?>" class="w-full h-48 object-cover" />
-                
-          <div class="product-info p-4 text-center">
-            <h3 class="product-name text-xl font-bold text-[#3E2723] mb-2"><?= htmlspecialchars($row['shoe_name']) ?></h3>
-
-            <?php if ($isOnSale): ?>
-              <p class="sale-price text-xl font-semibold text-[#f39c12]">Php <?= number_format($discountedPrice, 2) ?></p>
-              <p class="regular-price text-sm font-semibold line-through text-gray-500">Php <?= number_format($row['shoe_price'], 2) ?></p>
-            <?php else: ?>
-              <p class="regular-price text-xl font-bold text-[#3E2723]">Php <?= number_format($row['shoe_price'], 2) ?></p>
-            <?php endif; ?>
-
-            <!-- <p class="text-sm text-gray-500">Sales: <?= (int)$row['total_sales_quantity'] ?></p>
-            <p class="text-sm text-gray-500">Ratings: <?= number_format((float)$row['average_rating'], 2) ?> / 5</p> -->
-          </div>
+            <div class="cart-actions">
+                <button class="btn-checkout" id="btnCheckout" disabled>
+                    <i class="fas fa-credit-card"></i>
+                    Checkout
+                </button>
+                <button class="btn-continue" onclick="closeCartViewModal()">
+                    Continue Shopping
+                </button>
+            </div>
         </div>
-        <?php
-            }
-          } else {
-            echo "<p class='col-span-full text-center text-gray-600'>No products found.</p>";
-          }
-        ?>
+    </div>
+</div>
+
+<!-- PARA SA CHECKOUT POP UP -->
+
+<!-- Checkout Button (to open modal) -->
+<!-- Checkout Modal Overlay -->
+<div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
+  <div class="checkout-modal-container">
+    <span class="checkout-modal-close" onclick="closeCheckoutModal()">&times;</span>
+    <h2>Checkout</h2>
+    <hr>
+    <!-- Address Form -->
+   <form id="addressForm" class="checkout-section">
+      <h3>Delivery Address</h3>
+      <div class="form-row">
+       <input type="text" id="fullName" placeholder="Full Name">
+       <input type="tel" id="phoneNumber" placeholder="Phone Number">
       </div>
-    </main>
+      <div class="form-row">
+        <select name="region" id="region" required>
+          <option value="">Select Region</option>
+        </select>
+        <select name="province" id="province" required>
+          <option value="">Select Province</option>
+        </select>
+        <select name="city" id="city" required>
+          <option value="">Select City</option>
+        </select>
+        <select name="barangay" id="barangay" required>
+          <option value="">Select Barangay</option>
+        </select>
+        <input type="text" name="postal_code" placeholder="Postal Code" required>
+      </div>
+      <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
+      <div class="address-label">
+        <label>Label As:</label>
+        <input type="radio" name="address_label" value="Home" checked> Home
+        <input type="radio" name="address_label" value="Work"> Work
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-submit">Save Address</button>
+      </div>
+    </form>
+    <hr>
+
+    <!-- Products Ordered -->
+    <div class="checkout-section" id="productsOrdered">
+      <h3>Products Ordered</h3>
+      <div id="orderedItems"></div>
+    </div>
+    <hr>
+    <!-- Payment Methods -->
+    <div class="checkout-section">
+  <h3>Payment Method</h3>
+  <label><input type="radio" name="payment_method" value="gcash" checked> GCash</label>
+  <label><input type="radio" name="payment_method" value="cod"> Cash on Delivery</label>
+  <label><input type="radio" name="payment_method" value="cop"> Cash on Pick-up</label>
   </div>
-
-
-  <!-- Product Modal -->
-<!-- Product Modal -->
-<!-- Replace your modal HTML with this improved structure -->
-<div id="productModal" class="modal">
-  <div class="modal-content">
-    <button class="close-btn" onclick="closeProductModal()">&times;</button>
-    <div class="modal-body">
-      <!-- Left Side - Images -->
-      <div class="product-images">
-        <div class="main-image">
-          <img id="mainProductImage" src="" alt="Product Image">
-          <button class="nav-btn prev" onclick="previousImage()"></button>
-          <button class="nav-btn next" onclick="nextImage()"></button>
-        </div>
-        <div class="thumbnail-images">
-          <div class="thumbnail active" onclick="setActiveImage(0)"></div>
-          <div class="thumbnail" onclick="setActiveImage(1)"></div>
-          <div class="thumbnail" onclick="setActiveImage(2)"></div>
-          <div class="thumbnail" onclick="setActiveImage(3)"></div>
-          <div class="thumbnail" onclick="setActiveImage(4)"></div>
-        </div>
-        
-        <!-- Product Description Section (Added under images) -->
-        <div class="product-description">
-          <h3 class="description-title">Product Details</h3>
-          <div class="description-content" id="modalProductDescription">
-            <p>Step into comfort and style with these premium handcrafted shoes...</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Side - Product Details -->
-      <div class="product-details">
-        <!-- Product Title -->
-        <h2 class="product-title" id="modalProductName">Product Name Will Appear Here</h2>
-
-        <!-- Rating Section -->
-        <div class="rating-section">
-          <div class="stars" id="modalStars">
-            <span class="star">★★★★★</span>
-            <span class="rating-value" id="modalRatingValue">0.0</span>
-          </div>
-          <span class="rating-info" id="modalRatingText">0 Reviews | 0 Sold</span>
-        </div>
-
-        <!-- Price Section -->
-        <div class="price-section">
-          <span class="current-price" id="modalCurrentPrice">₱ 0.00</span>
-          <span class="original-price" id="modalOriginalPrice" style="display: none;">₱ 0.00</span>
-        </div>
-
-        <!-- Material Tag -->
-        <div class="material-tag">
-          <span>Material:</span>
-          <span id="modalMaterial">Premium Leather</span>
-        </div>
-
-          <!-- Product Options -->
-          <div class="option-group">
-            <label class="option-label">COLOR</label>
-            <div class="color-options" id="colorOptions"></div>
-          </div>
-
-          <!-- Size Selection -->
-          <!-- Size Selection -->
-        <div class="option-group">
-          <label class="option-label">SIZE (EU)</label>
-          <div class="size-options" id="sizeOptions"></div>
-        </div>
-
-      <!-- Quantity Selection -->
-
-      <!-- Quantity Selection -->
-      <!-- <div class="option-group">
-          <label class="option-label">QUANTITY</label>
-          <div class="quantity-controls">
-              <input type="number" id="quantity" class="qty-input" value="1" min="1" max="99" oninput="validateQuantity(this)">
-          </div>
-      </div> -->
-
-      <div class="option-group">
-        <label class="option-label">QUANTITY</label>
-        <div class="quantity-controls">
-          <button class="qty-btn minus" onclick="decreaseQuantity()">-</button>
-          <input type="number" id="quantity" class="qty-input" value="1" min="1" max="99" oninput="validateQuantity(this)">
-          <button class="qty-btn plus" onclick="increaseQuantity()">+</button>
-        </div>
-      </div>
-
-
-          <!-- Special Requests -->
-          <div class="option-group">
-            <label class="option-label">SPECIAL REQUESTS <span style="color: #666; font-weight: normal;">(optional)</span></label>
-            <textarea class="customization-input" placeholder="Any special customization requests..."></textarea>
-          </div>
-
-          <div class="action-buttons">
-          <button class="btn btn-cart" onclick="addToCart()">
-            🛒 ADD TO CART
-          </button>
-          <button class="btn btn-buy" onclick="buyNow()">
-            BUY NOW
-          </button>
-        </div>
-        </div>
-
-        <!-- Action Buttons -->
-        
-      </div>
+    <hr>
+    <!-- Order Summary -->
+    <div class="checkout-section">
+      <h3>Order Summary</h3>
+      <!-- <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div> -->
+      <!-- <div class="summary-row"><span>Shipping:</span><span id="checkoutShipping">₱0.00</span></div> -->
+      <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
+      <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
     </div>
   </div>
 </div>
 
+<!-- JavaScript to handle dynamic location selection -->
 
+<script>
 
-<script src="./scripts/buyer-products.js"></script>
+// Get all the select elements
+const regionSelect = document.getElementById('region');
+const provinceSelect = document.getElementById('province');
+const citySelect = document.getElementById('city');
+const barangaySelect = document.getElementById('barangay');
 
+// A helper function to clear and populate a select element
+function populateSelect(selectElement, data, placeholder) {
+  selectElement.innerHTML = `<option value="">${placeholder}</option>`;
+  if (data) {
+    data.forEach(item => {
+      const option = document.createElement('option');
+      option.value = item.code;
+      option.textContent = item.name;
+      selectElement.appendChild(option);
+    });
+  }
+}
 
-  <?php
-  // Free the result and close connection
-  if (isset($result) && $result instanceof mysqli_result) { $result->free(); }
-  $conn->close();
-  ?>
+// 1. Fetch and populate regions on page load
+function fetchRegions() {
+  fetch("https://psgc.gitlab.io/api/regions/")
+    .then(response => response.json())
+    .then(data => {
+      populateSelect(regionSelect, data, 'Select Region');
+    })
+    .catch(error => console.error('Error fetching regions:', error));
+}
+
+// 2. Fetch and populate provinces when a region is selected
+function fetchProvinces(regionCode) {
+  fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`)
+    .then(response => response.json())
+    .then(data => {
+      populateSelect(provinceSelect, data, 'Select Province');
+      // Reset lower-level dropdowns
+      populateSelect(citySelect, null, 'Select City');
+      populateSelect(barangaySelect, null, 'Select Barangay');
+    })
+    .catch(error => console.error('Error fetching provinces:', error));
+}
+
+// 3. Fetch and populate cities when a province is selected
+function fetchCities(provinceCode) {
+  fetch(`https://psgc.gitlab.io/api/provinces/${provinceCode}/cities-municipalities/`)
+    .then(response => response.json())
+    .then(data => {
+      populateSelect(citySelect, data, 'Select City');
+      // Reset lower-level dropdown
+      populateSelect(barangaySelect, null, 'Select Barangay');
+    })
+    .catch(error => console.error('Error fetching cities:', error));
+}
+
+// 4. Fetch and populate barangays when a city is selected
+function fetchBarangays(cityCode) {
+  fetch(`https://psgc.gitlab.io/api/cities-municipalities/${cityCode}/barangays/`)
+    .then(response => response.json())
+    .then(data => {
+      populateSelect(barangaySelect, data, 'Select Barangay');
+    })
+    .catch(error => console.error('Error fetching barangays:', error));
+}
+
+// Add event listeners to trigger the functions
+regionSelect.addEventListener('change', (e) => {
+  const selectedRegionCode = e.target.value;
+  if (selectedRegionCode) {
+    fetchProvinces(selectedRegionCode);
+  } else {
+    // If no region is selected, reset all dependent dropdowns
+    populateSelect(provinceSelect, null, 'Select Province');
+    populateSelect(citySelect, null, 'Select City');
+    populateSelect(barangaySelect, null, 'Select Barangay');
+  }
+});
+
+provinceSelect.addEventListener('change', (e) => {
+  const selectedProvinceCode = e.target.value;
+  if (selectedProvinceCode) {
+    fetchCities(selectedProvinceCode);
+  } else {
+    // If no province is selected, reset lower dropdowns
+    populateSelect(citySelect, null, 'Select City');
+    populateSelect(barangaySelect, null, 'Select Barangay');
+  }
+});
+
+citySelect.addEventListener('change', (e) => {
+  const selectedCityCode = e.target.value;
+  if (selectedCityCode) {
+    fetchBarangays(selectedCityCode);
+  } else {
+    // If no city is selected, reset the barangay dropdown
+    populateSelect(barangaySelect, null, 'Select Barangay');
+  }
+});
+
+// Initial call to load the regions when the page is ready
+document.addEventListener('DOMContentLoaded', fetchRegions);
+
+// Make buyer ID available globally for JavaScript
+window.currentUserId = '<?php echo $current_buyer_id; ?>';
+window.currentBuyerId = '<?php echo $current_buyer_id; ?>';
+console.log('Current buyer ID set:', window.currentUserId);
+
+</script>
+  
+    <script src="./scripts/buyer-products.js"></script>
+   
+
+    <?php
+    if (isset($result) && $result instanceof mysqli_result) { $result->free(); }
+    $conn->close();
+    ?>
+
 </body>
 </html>

@@ -243,10 +243,10 @@ $currentMonth = date('M, Y');
                 <!-- Main Inventory Table -->
                 <section class="inventory-table-section">
                     <div class="table-header">
-                        <h2>Active Inventory Items</h2>
+                        <h2>Items</h2>
                         <div class="table-filters">
                             <select id="statusFilter" class="filter-select">
-                                <option value="all">All Active Items</option>
+                                <option value="all">All Items</option>
                                 <option value="active">In Stock</option>
                                 <option value="out-of-stock">Out of Stock</option>
                             </select>

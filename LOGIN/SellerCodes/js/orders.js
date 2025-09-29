@@ -1,8 +1,10 @@
-// Orders page JavaScript functionality
-
-// Calendar variables
+// Orders page JavaScript 
 let currentDate = new Date();
 let selectedDate = null;
+let currentOrderData = null;
+let calendarCurrentDate = new Date();
+let isDatePickerOpen = false;
+let currentDeclineOrderId = null;
 
 // Wait for DOM to be fully loaded
 document.addEventListener('DOMContentLoaded', function() {
@@ -11,141 +13,535 @@ document.addEventListener('DOMContentLoaded', function() {
     generateCalendar();
 });
 
-// Generate mini calendar
-function generateCalendar() {
-    const calendarEl = document.getElementById('miniCalendar');
-    const monthEl = document.getElementById('currentMonth');
+// View order details in modal
+async function viewOrderDetails(checkoutId) {
+    try {
+        // Show loading state
+        document.getElementById('modal-order-body').innerHTML = '<div class="loading">Loading order details...</div>';
+        document.getElementById('modal-order-actions').innerHTML = '';
+        document.getElementById('orderDetailsModal').style.display = 'block';
+        document.body.style.overflow = 'hidden';
+        
+        // Fetch order details
+        const response = await fetch(`orders.php?get_order_details=1&checkout_id=${checkoutId}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            currentOrderData = data.order;
+            renderOrderModal(data.order);
+        } else {
+            document.getElementById('modal-order-body').innerHTML = 
+                `<div class="error-message">Error: ${data.message}</div>`;
+        }
+    } catch (error) {
+        console.error('Error fetching order details:', error);
+        document.getElementById('modal-order-body').innerHTML = 
+            '<div class="error-message">Error loading order details. Please try again.</div>';
+    }
+}
+
+// Helper function to format payMethod date range
+function formatPayMethodDate(dateString) {
+    if (!dateString) return '';
     
-    if (!calendarEl || !monthEl) return;
+    const endDate = new Date(dateString);
+    const startDate = new Date(endDate);
+    startDate.setDate(endDate.getDate() - 3); // 4-day range
     
-    // Clear calendar
-    calendarEl.innerHTML = '';
+    const startDay = startDate.getDate();
+    const endDay = endDate.getDate();
+    const month = endDate.toLocaleDateString('en-US', { month: 'short' });
+
+    if (startDate.getMonth() === endDate.getMonth()) {
+        return `${startDay} - ${endDay} ${month}`;
+    } else {
+        const startMonth = startDate.toLocaleDateString('en-US', { month: 'short' });
+        return `${startDay} ${startMonth} - ${endDay} ${month}`;
+    }
+}
+
+// Update payMethod date function
+async function updatepayMethodDate(checkoutId, newDate) {
+    try {
+        const formData = new FormData();
+        formData.append('checkout_id', checkoutId);
+        formData.append('action', 'update_payMethod_date');
+        formData.append('payMethod_date', newDate);
+
+        const response = await fetch('orders.php', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+
+        const result = await response.json();
+        
+        if (result.success) {
+            showNotification(result.message, 'success');
+            
+            // Update the current order data and re-render modal
+            currentOrderData.payMethod_date = newDate;
+            renderOrderModal(currentOrderData);
+        } else {
+            showNotification(result.message || 'Error updating date', 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification('Error updating date', 'error');
+    }
+}
+
+// Fixed image path function to match fetch-checkoutOrders.php
+function getFirstProductImage(imagePath) {
+    if (!imagePath || imagePath === 'null' || imagePath === '') {
+        return './images/placeholder.jpg';
+    }  
+    try {
+        // Try to parse as JSON first (for multiple images)
+        const images = JSON.parse(imagePath);
+        if (Array.isArray(images) && images.length > 0) {
+            const firstImage = images[0];
+            if (firstImage.startsWith('uploads/')) {
+                return '../../SellerCodes/' + firstImage;
+            }
+            return '../../SellerCodes/uploads/items/' + firstImage.split('/').pop();
+        }
+    } catch (e) {
+        // Not JSON, treat as single image path
+        if (imagePath.startsWith('uploads/')) {
+            return '../../SellerCodes/' + imagePath;
+        }
+        return '../../SellerCodes/uploads/items/' + imagePath.split('/').pop();
+    }
     
-    // Update month display
+    return './images/placeholder.jpg';
+}
+
+// Render order details in modal
+function renderOrderModal(order) {
+    const modalTitle = document.getElementById('modal-order-title');
+    const modalBody = document.getElementById('modal-order-body');
+    const modalActions = document.getElementById('modal-order-actions');
+    
+    modalTitle.textContent = `Order #${order.checkout_id}`;
+    
+    let modalContent = `
+        <div class="order-info-section">
+            <div class="buyer-info">
+                <h4>Buyer Information</h4>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">Name:</span>
+                        <span class="info-value">${order.fname || ''} ${order.lname || ''}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Email:</span>
+                        <span class="info-value">${order.email || 'N/A'}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Contact:</span>
+                        <span class="info-value">${order.phone_number || order.buyer_contact || 'N/A'}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="delivery-info">
+                <h4>Information</h4>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">Pay Method:</span>
+                        <span class="info-value">${(order.payment_method || '').toUpperCase()}</span>
+                    </div>
+                    <div class="info-item payMethod-date-section">
+                        <span class="info-label">To get by:</span>
+                        <span class="info-value payMethod-date-display">
+                            ${order.payMethod_date ? formatPayMethodDate(order.payMethod_date) : 'Not set'}
+                            ${order.status.toLowerCase() === 'pending' ? `
+                                <button class="edit-date-btn" onclick="openDatePicker('${order.checkout_id}', '${order.payMethod_date || ''}')">
+                                    <i class="fas fa-calendar"></i>
+                                </button>
+                            ` : ''}
+                        </span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Order Date:</span>
+                        <span class="info-value">${new Date(order.created_at).toLocaleString()}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Address:</span>
+                        <span class="info-value">
+                            ${order.street_address || ''}, ${order.barangay || ''}, 
+                            ${order.city || ''}, ${order.province || ''}, 
+                            ${order.region || ''} ${order.postal_code || ''}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // Add cancel/decline reason section for cancelled orders
+    if (order.status.toLowerCase() === 'cancelled') {
+        modalContent += `
+            <div class="cancellation-info">
+                <h4></h4>
+                <div class="info-grid">
+        `;
+        
+        // Show decline reason if present (when seller declined)
+        if (order.decline_reason) {
+            modalContent += `
+                <div class="info-item decline-reason">
+                    <span class="info-label">Declined by Seller:</span>
+                    <span class="info-value decline-reason-text">${order.decline_reason}</span>
+                </div>
+            `;
+        }
+        
+        // Show cancel reason if present (when buyer cancelled)
+        if (order.cancel_reason) {
+            modalContent += `
+                <div class="info-item cancel-reason">
+                    <span class="info-label">Cancelled by Buyer:</span>
+                    <span class="info-value cancel-reason-text">${order.cancel_reason}</span>
+                </div>
+            `;
+        }
+        
+        modalContent += `
+                </div>
+            </div>
+        `;
+    }
+        
+    modalContent += `
+        <div class="order-items-section">
+            <h4>Order Items</h4>
+            <div class="items-list">
+    `;
+    
+    // FIXED: Add items with improved image handling
+    if (order.items && order.items.length > 0) {
+        order.items.forEach(item => {
+            let imagePath = item.image || './images/placeholder.jpg';
+            if (!imagePath || imagePath === 'null' || imagePath === '') {
+                imagePath = './images/placeholder.jpg';
+            }
+            // console.log('Item image path:', imagePath, 'for product:', item.product_name); // Debug log
+            
+            modalContent += `
+                <div class="order-item">
+                    <div class="item-image">
+                        <img src="${imagePath}" 
+                             alt="${item.product_name || 'Product'}"
+                             onerror="this.onerror=null; this.src='./images/placeholder.jpg'; console.log('Image failed to load: ${imagePath}');">
+                    </div>
+                    <div class="item-details">
+                        <h5 class="item-name">${item.product_name || 'Unknown Product'}</h5>
+                        ${item.selected_size ? `<p class="item-spec">Size: ${item.selected_size}</p>` : ''}
+                        ${item.selected_color ? `<p class="item-spec">Color: ${item.selected_color}</p>` : ''}
+                        ${item.general_customization ? `<p class="item-spec">Customization: ${item.general_customization}</p>` : ''}
+                        <p class="item-quantity">Quantity: ${item.quantity || 1}</p>
+                    </div>
+                    <div class="item-price">
+                        <span class="price">₱${parseFloat(item.product_price || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                    </div>
+                </div>
+            `;
+        });
+    } else {
+        modalContent += '<p class="no-items">No items found</p>';
+    }
+    
+    modalContent += `
+            </div>
+        </div>
+        
+        <div class="order-summary">
+            <div class="summary-row total-row">
+                <span class="summary-label">Total:</span>
+                <span class="summary-value">₱${parseFloat(order.total || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+            </div>
+        </div>
+    `;
+    
+    modalBody.innerHTML = modalContent;
+    
+    // Set action buttons based on status
+    let actionButtons = '';
+    const status = (order.status || '').toLowerCase();
+    
+    if (status === 'pending') {
+        actionButtons = `
+            <button class="btn btn-success" onclick="updateOrderStatus('${order.checkout_id}', 'accept')">
+                 Accept
+            </button>
+            <button class="btn btn-danger" onclick="showDeclineModal('${order.checkout_id}')">
+                 Decline
+            </button>
+        `;
+    } else if (status === 'to receive') {
+        actionButtons = `
+            <button class="btn btn-primary" onclick="updateOrderStatus('${order.checkout_id}', 'complete')">
+                <i class="fas fa-check-double"></i> Received
+            </button>
+        `;
+    }
+    
+    actionButtons += `<button class="btn btn-secondary" onclick="closeOrderModal()">Close</button>`;
+    modalActions.innerHTML = actionButtons;
+}
+
+// Show decline reason modal
+function showDeclineModal(checkoutId) {
+    currentDeclineOrderId = checkoutId;
+    document.getElementById('decline-reason-text').value = '';
+    document.getElementById('declineReasonModal').style.display = 'block';
+}
+
+// Close decline reason modal
+function closeDeclineModal() {
+    document.getElementById('declineReasonModal').style.display = 'none';
+    currentDeclineOrderId = null;
+}
+
+// Confirm decline order with reason
+async function confirmDeclineOrder() {
+    const reason = document.getElementById('decline-reason-text').value.trim();
+    
+    if (!reason) {
+        showNotification('Please provide a reason for declining the order', 'error');
+        return;
+    }
+    
+    if (!currentDeclineOrderId) {
+        showNotification('No order selected', 'error');
+        return;
+    }
+    
+    try {
+        const formData = new FormData();
+        formData.append('checkout_id', currentDeclineOrderId);
+        formData.append('action', 'decline');
+        formData.append('decline_reason', reason);
+
+        const response = await fetch('orders.php', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+
+        const result = await response.json();
+        
+        if (result.success) {
+            showNotification(result.message, 'success');
+            closeDeclineModal();
+            closeOrderModal();
+            
+            // Wait a bit before reloading to show the notification
+            setTimeout(() => {
+                location.reload();
+            }, 5000);
+        } else {
+            showNotification(result.message || 'Error declining order', 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification('Error declining order', 'error');
+    }
+}
+
+// Create mini date picker
+function createDatePicker() {
+    const datePicker = document.createElement('div');
+    datePicker.id = 'miniDatePicker';
+    datePicker.className = 'mini-date-picker';
+    datePicker.innerHTML = `
+        <div class="date-picker-header">
+            <button type="button" class="nav-btn" onclick="changePickerMonth(-1)">‹</button>
+            <span class="current-month-year"></span>
+            <button type="button" class="nav-btn" onclick="changePickerMonth(1)">›</button>
+        </div>
+        <div class="date-picker-calendar">
+            <div class="day-headers">
+                <div class="day-header">S</div>
+                <div class="day-header">M</div>
+                <div class="day-header">T</div>
+                <div class="day-header">W</div>
+                <div class="day-header">T</div>
+                <div class="day-header">F</div>
+                <div class="day-header">S</div>
+            </div>
+            <div class="days-grid" id="pickerDaysGrid"></div>
+        </div>
+        <div class="date-picker-actions">
+            <button type="button" class="btn-cancel" onclick="closeDatePicker()"></button>
+            <button type="button" class="btn-today" onclick="selectToday()">Today</button>
+        </div>
+    `;
+
+    document.body.appendChild(datePicker);
+    return datePicker;
+}
+
+// Open date picker - only for pending orders
+function openDatePicker(checkoutId, currentDate) {
+    // Check if current order is still pending
+    if (currentOrderData && currentOrderData.status.toLowerCase() !== 'pending') {
+        showNotification('Cannot update date for non-pending orders', 'error');
+        return;
+    }
+
+    if (isDatePickerOpen) {
+        closeDatePicker();
+        return;
+    }
+    
+    let datePicker = document.getElementById('miniDatePicker');
+    if (!datePicker) {
+        datePicker = createDatePicker();
+    }
+    
+    // Set current date for calendar
+    if (currentDate && currentDate !== '') {
+        calendarCurrentDate = new Date(currentDate);
+    } else {
+        calendarCurrentDate = new Date();
+        calendarCurrentDate.setDate(calendarCurrentDate.getDate() + 7); // Default to 1 week from now
+    }
+    
+    // Store checkout ID for later use
+    datePicker.dataset.checkoutId = checkoutId;
+    
+    generateDatePickerCalendar();
+    
+    // Position the date picker near the button
+    const editButton = event.target.closest('.edit-date-btn');
+    const rect = editButton.getBoundingClientRect();
+    datePicker.style.position = 'fixed';
+    datePicker.style.top = (rect.bottom + 5) + 'px';
+    datePicker.style.left = Math.max(10, rect.left - 150) + 'px';
+    datePicker.style.zIndex = '1001';
+    
+    datePicker.style.display = 'block';
+    isDatePickerOpen = true;
+    
+    // Close picker when clicking outside
+    setTimeout(() => {
+        document.addEventListener('click', closeDatePickerOnOutsideClick);
+    }, 100);
+}
+
+// Close date picker
+function closeDatePicker() {
+    const datePicker = document.getElementById('miniDatePicker');
+    if (datePicker) {
+        datePicker.style.display = 'none';
+        isDatePickerOpen = false;
+        document.removeEventListener('click', closeDatePickerOnOutsideClick);
+    }
+}
+
+// Close picker when clicking outside
+function closeDatePickerOnOutsideClick(event) {
+    const datePicker = document.getElementById('miniDatePicker');
+    const editButton = document.querySelector('.edit-date-btn');
+    
+    if (datePicker && !datePicker.contains(event.target) && 
+        (!editButton || !editButton.contains(event.target))) {
+        closeDatePicker();
+    }
+}
+
+// Generate date picker calendar
+function generateDatePickerCalendar() {
+    const monthYear = document.querySelector('.current-month-year');
+    const daysGrid = document.getElementById('pickerDaysGrid');
+    
+    if (!monthYear || !daysGrid) return;
+    
+    // Clear previous days
+    daysGrid.innerHTML = '';
+    
+    // Set month/year display
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 
                     'July', 'August', 'September', 'October', 'November', 'December'];
-    monthEl.textContent = `${months[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
+    monthYear.textContent = `${months[calendarCurrentDate.getMonth()]} ${calendarCurrentDate.getFullYear()}`;
     
-    // Add day headers
-    const dayHeaders = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-    dayHeaders.forEach(day => {
-        const dayHeader = document.createElement('div');
-        dayHeader.className = 'calendar-day-header';
-        dayHeader.textContent = day;
-        calendarEl.appendChild(dayHeader);
-    });
-    
-    // Get first day of month and number of days
-    const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getDay();
-    const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
-    const daysInPrevMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 0).getDate();
-    
-    // Add previous month's trailing days
-    for (let i = firstDay - 1; i >= 0; i--) {
-        const dayEl = document.createElement('div');
-        dayEl.className = 'calendar-day other-month';
-        dayEl.textContent = daysInPrevMonth - i;
-        calendarEl.appendChild(dayEl);
-    }
-    
-    // Add current month's days
+    // Get calendar data
+    const firstDay = new Date(calendarCurrentDate.getFullYear(), calendarCurrentDate.getMonth(), 1).getDay();
+    const daysInMonth = new Date(calendarCurrentDate.getFullYear(), calendarCurrentDate.getMonth() + 1, 0).getDate();
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    // Add empty cells for days before month start
+    for (let i = 0; i < firstDay; i++) {
+        const emptyDay = document.createElement('div');
+        emptyDay.className = 'picker-day empty';
+        daysGrid.appendChild(emptyDay);
+    }
+    
+    // Add days of the month
     for (let day = 1; day <= daysInMonth; day++) {
-        const dayEl = document.createElement('div');
-        dayEl.className = 'calendar-day';
-        dayEl.textContent = day;
+        const dayElement = document.createElement('div');
+        dayElement.className = 'picker-day';
+        dayElement.textContent = day;
         
-        // Check if it's today
-        if (currentDate.getFullYear() === today.getFullYear() && 
-            currentDate.getMonth() === today.getMonth() && 
-            day === today.getDate()) {
-            dayEl.classList.add('today');
+        const dayDate = new Date(calendarCurrentDate.getFullYear(), calendarCurrentDate.getMonth(), day);
+        dayDate.setHours(0, 0, 0, 0);
+        
+        // Disable past dates (except today)
+        if (dayDate < today) {
+            dayElement.classList.add('disabled');
+        } else {
+            dayElement.addEventListener('click', () => selectPickerDate(dayDate));
         }
         
-        // Add click event
-        dayEl.addEventListener('click', function() {
-            selectDate(currentDate.getFullYear(), currentDate.getMonth(), day);
-        });
-        
-        // Check if this date has orders (mock data for demonstration)
-        const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        if (hasOrdersOnDate(dateStr)) {
-            dayEl.classList.add('has-orders');
+        // Highlight today
+        if (dayDate.getTime() === today.getTime()) {
+            dayElement.classList.add('today');
         }
         
-        calendarEl.appendChild(dayEl);
-    }
-    
-    // Add next month's leading days
-    const totalCells = calendarEl.children.length - 7; // Subtract day headers
-    const remainingCells = 42 - totalCells - 7; // 6 weeks * 7 days - existing cells - headers
-    for (let day = 1; day <= remainingCells; day++) {
-        const dayEl = document.createElement('div');
-        dayEl.className = 'calendar-day other-month';
-        dayEl.textContent = day;
-        calendarEl.appendChild(dayEl);
+        daysGrid.appendChild(dayElement);
     }
 }
 
-// Check if date has orders (you can implement actual database check here)
-function hasOrdersOnDate(dateStr) {
-    // Mock data - replace with actual order checking logic
-    const orderDates = ['2025-08-25', '2025-08-26', '2025-08-24', '2025-08-23', '2025-08-22', '2025-08-21', '2025-08-20', '2025-08-19', '2025-08-18', '2025-08-17'];
-    return orderDates.includes(dateStr);
+// Change picker month
+function changePickerMonth(direction) {
+    calendarCurrentDate.setMonth(calendarCurrentDate.getMonth() + direction);
+    generateDatePickerCalendar();
 }
 
-// Change calendar month
-function changeMonth(direction) {
-    currentDate.setMonth(currentDate.getMonth() + direction);
-    generateCalendar();
+// Select date from picker
+function selectPickerDate(date) {
+    const datePicker = document.getElementById('miniDatePicker');
+    const checkoutId = datePicker.dataset.checkoutId;
+    const dateString = date.toISOString().split('T')[0];
+    
+    updatepayMethodDate(checkoutId, dateString);
+    closeDatePicker();
 }
 
-// Select a date
-function selectDate(year, month, day) {
-    // Remove previous selection
-    document.querySelectorAll('.calendar-day.selected').forEach(el => {
-        el.classList.remove('selected');
-    });
-    
-    // Add selection to clicked day
-    event.target.classList.add('selected');
-    
-    // Set selected date
-    selectedDate = new Date(year, month, day);
-    
-    // Filter orders by selected date (you can implement this)
-    const dateStr = selectedDate.toISOString().split('T')[0];
-    filterOrdersByDate(dateStr);
+// Select today
+function selectToday() {
+    const today = new Date();
+    selectPickerDate(today);
 }
 
-// Filter orders by date
-function filterOrdersByDate(dateStr) {
-    // Update the date filter form and submit
-    const form = document.querySelector('.date-filter');
-    const dateFilterSelect = form.querySelector('select[name="date_filter"]');
-    const startDateInput = form.querySelector('input[name="start_date"]');
-    const endDateInput = form.querySelector('input[name="end_date"]');
-    
-    dateFilterSelect.value = 'custom';
-    startDateInput.value = dateStr;
-    endDateInput.value = dateStr;
-    
-    // Show custom date inputs
-    document.getElementById('customDateRange').style.display = 'flex';
-    document.getElementById('customDateRange').style.gap = '10px';
-    
-    // Submit form
-    form.submit();
-}
-
-// Toggle custom date range visibility
-function toggleCustomDate(select) {
-    const customRange = document.getElementById('customDateRange');
-    if (select.value === 'custom') {
-        customRange.style.display = 'flex';
-        customRange.style.gap = '10px';
-    } else {
-        customRange.style.display = 'none';
+// Close order modal
+function closeOrderModal() {
+    document.getElementById('orderDetailsModal').style.display = 'none';
+    document.body.style.overflow = 'auto';
+    currentOrderData = null;
+    // Also close date picker if open
+    if (isDatePickerOpen) {
+        closeDatePicker();
     }
 }
 
@@ -164,17 +560,10 @@ function initializeTabs() {
 
             // Add active class to clicked button and corresponding content
             this.classList.add('active');
-            document.getElementById(targetTab).classList.add('active');
-            
-            // Add animation effect
-            const activeContent = document.getElementById(targetTab);
-            activeContent.style.opacity = '0';
-            activeContent.style.transform = 'translateY(10px)';
-            
-            setTimeout(() => {
-                activeContent.style.opacity = '1';
-                activeContent.style.transform = 'translateY(0)';
-            }, 100);
+            const targetContent = document.getElementById(targetTab);
+            if (targetContent) {
+                targetContent.classList.add('active');
+            }
         });
     });
 }
@@ -194,21 +583,27 @@ function initializeTooltips() {
     });
     
     viewBtns.forEach(btn => {
-        btn.setAttribute('title', 'Move to Pickup');
+        btn.setAttribute('title', 'View Details');
     });
 }
 
-// Update order status function
-async function updateOrderStatus(orderId, action) {
+// Update order status function (modified to handle decline with modal)
+async function updateOrderStatus(checkoutId, action) {
+    // Show decline modal for decline action
+    if (action === 'decline') {
+        showDeclineModal(checkoutId);
+        return;
+    }
+    
     // Show loading state
-    const button = event.target.closest('.action-btn');
+    const button = event.target.closest('.btn');
     const originalContent = button.innerHTML;
-    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
     button.disabled = true;
     
     try {
         const formData = new FormData();
-        formData.append('order_id', orderId);
+        formData.append('checkout_id', checkoutId);
         formData.append('action', action);
 
         const response = await fetch('orders.php', {
@@ -226,12 +621,15 @@ async function updateOrderStatus(orderId, action) {
             // Show success message with animation
             showNotification(result.message, 'success');
             
+            // Close modal if open
+            closeOrderModal();
+            
             // Wait a bit before reloading to show the notification
             setTimeout(() => {
                 location.reload();
-            }, 1500);
+            }, 3000);
         } else {
-            showNotification('Error updating order status', 'error');
+            showNotification(result.message || 'Error updating order status', 'error');
             // Restore button state
             button.innerHTML = originalContent;
             button.disabled = false;
@@ -297,9 +695,9 @@ function showNotification(message, type = 'info') {
                 if (notification.parentNode) {
                     notification.remove();
                 }
-            }, 300);
+            }, 5000);
         }
-    }, 3000);
+    }, 5000);
 }
 
 // Close notification function
@@ -310,10 +708,121 @@ function closeNotification(button) {
         if (notification.parentNode) {
             notification.remove();
         }
-    }, 300);
+    }, 5000);
 }
 
-// Add CSS animations for notifications
+// Generate mini calendar (existing function)
+function generateCalendar() {
+    const calendarEl = document.getElementById('miniCalendar');
+    const monthEl = document.getElementById('currentMonth');
+    
+    if (!calendarEl || !monthEl) return;
+    
+    // Clear calendar
+    calendarEl.innerHTML = '';
+    
+    // Update month display
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 
+                    'July', 'August', 'September', 'October', 'November', 'December'];
+    monthEl.textContent = `${months[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
+    
+    // Add day headers
+    const dayHeaders = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    dayHeaders.forEach(day => {
+        const dayHeader = document.createElement('div');
+        dayHeader.className = 'calendar-day-header';
+        dayHeader.textContent = day;
+        calendarEl.appendChild(dayHeader);
+    });
+    
+    // Get first day of month and number of days
+    const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getDay();
+    const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
+    const daysInPrevMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 0).getDate();
+    
+    // Add previous month's trailing days
+    for (let i = firstDay - 1; i >= 0; i--) {
+        const dayEl = document.createElement('div');
+        dayEl.className = 'calendar-day other-month';
+        dayEl.textContent = daysInPrevMonth - i;
+        calendarEl.appendChild(dayEl);
+    }
+    
+    // Add current month's days
+    const today = new Date();
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dayEl = document.createElement('div');
+        dayEl.className = 'calendar-day';
+        dayEl.textContent = day;
+        
+        // Check if it's today
+        if (currentDate.getFullYear() === today.getFullYear() && 
+            currentDate.getMonth() === today.getMonth() && 
+            day === today.getDate()) {
+            dayEl.classList.add('today');
+        }
+        
+        calendarEl.appendChild(dayEl);
+    }
+    
+    // Add next month's leading days
+    const totalCells = calendarEl.children.length - 7;
+    const remainingCells = 42 - totalCells - 7;
+    for (let day = 1; day <= remainingCells; day++) {
+        const dayEl = document.createElement('div');
+        dayEl.className = 'calendar-day other-month';
+        dayEl.textContent = day;
+        calendarEl.appendChild(dayEl);
+    }
+}
+
+// Close modal when clicking outside
+document.addEventListener('click', function(e) {
+    const orderModal = document.getElementById('orderDetailsModal');
+    const declineModal = document.getElementById('declineReasonModal');
+    
+    if (e.target === orderModal) {
+        closeOrderModal();
+    }
+    
+    if (e.target === declineModal) {
+        closeDeclineModal();
+    }
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+    // Alt + 1-4 for tab switching
+    if (e.altKey && e.key >= '1' && e.key <= '4') {
+        e.preventDefault();
+        const tabIndex = parseInt(e.key) - 1;
+        const tabs = document.querySelectorAll('.tab-btn');
+        if (tabs[tabIndex]) {
+            tabs[tabIndex].click();
+        }
+    }
+    
+    // Escape to close modal or notifications or date picker
+    if (e.key === 'Escape') {
+        const orderModal = document.getElementById('orderDetailsModal');
+        const declineModal = document.getElementById('declineReasonModal');
+        
+        if (declineModal && declineModal.style.display === 'block') {
+            closeDeclineModal();
+        } else if (orderModal && orderModal.style.display === 'block') {
+            closeOrderModal();
+        } else if (isDatePickerOpen) {
+            closeDatePicker();
+        } else {
+            const notification = document.querySelector('.notification');
+            if (notification) {
+                closeNotification(notification.querySelector('.notification-close'));
+            }
+        }
+    }
+});
+
+// Add CSS animations for notifications, modal, and date picker
 const style = document.createElement('style');
 style.textContent = `
     @keyframes slideIn {
@@ -362,91 +871,561 @@ style.textContent = `
     .tab-content {
         transition: opacity 0.3s ease, transform 0.3s ease;
     }
-`;
-document.head.appendChild(style);
+    
+    /* Modal Styles */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0,0,0,0.5);
+        animation: fadeIn 0.3s ease;
+    }
+    
+    .modal-content {
+        background-color: #fefefe;
+        margin: 5% auto;
+        padding: 0;
+        border-radius: 10px;
+        width: 80%;
+        max-width: 800px;
+        max-height: 80vh;
+        overflow-y: auto;
+        animation: slideInModal 0.3s ease;
+    }
+    
+    @keyframes slideInModal {
+        from {
+            transform: translateY(-50px);
+            opacity: 0;
+        }
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+    
+    .modal-header {
+        padding: 20px;
+        background: #bba07fff;
+        color: white;
+        border-radius: 10px 10px 0 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .modal-title {
+        margin: 0;
+        font-family: 'Poppins', sans-serif;
+        font-size: 1.5em;
+        font-weight: 600;
+    }
+    
+    .close-btn {
+        background: none;
+        border: none;
+        color: white;
+        font-size: 24px;
+        cursor: pointer;
+        padding: 0;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        transition: background 0.2s;
+    }
+    
+    .close-btn:hover {
+        background: rgba(255,255,255,0.2);
+    }
+    
+    .modal-body {
+        padding: 20px;
+    }
+    
+    .modal-actions {
+        padding: 20px;
+        border-top: 1px solid #eee;
+        text-align: right;
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+    }
 
-// Search functionality (optional enhancement)
-function initializeSearch() {
-    const searchInput = document.createElement('input');
-    searchInput.type = 'text';
-    searchInput.placeholder = 'Search orders...';
-    searchInput.className = 'orders-search';
-    searchInput.style.cssText = `
-        padding: 10px 15px;
+    /* Cancellation Info Styles */
+    .cancellation-info {
+        margin-bottom: 20px;
+        padding: 15px;
+        background: #fff5f5;
+        border: 1px solid #fed7d7;
+        border-radius: 8px;
+    }
+    
+    .cancellation-info h4 {
+        margin: 0 0 15px 0;
+        color: #c53030;
+        font-family: 'Poppins', sans-serif;
+    }
+    
+    .decline-reason .decline-reason-text {
+        color: #c53030;
+        font-style: italic;
+        font-weight: 500;
+    }
+    
+    .cancel-reason .cancel-reason-text {
+        color: #d69e2e;
+        font-style: italic;
+        font-weight: 500;
+    }
+    
+    /* Mini Date Picker Styles */
+    .mini-date-picker {
+        position: relative;
+        background: white;
         border: 1px solid #ddd;
         border-radius: 8px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+        width: 180px;
         font-family: 'Poppins', sans-serif;
-        width: 250px;
+        z-index: 1001;
+        display: none;
+    }
+    
+    .date-picker-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0px;
+        background: #f8f9fa;
+        border-bottom: 1px solid #eee;
+        border-radius: 8px 8px 0 0;
+    }
+    
+    .nav-btn {
+        background: none;
+        border: none;
+        font-size: 13px;
+        cursor: pointer;
+        padding: 0px;
+        border-radius: 0px;
+        transition: background 0.2s;
+        color: #666;
+        font-weight: bold;
+    }
+    
+    .nav-btn:hover {
+        background: #e9ecef;
+        color: #333;
+    }
+    
+    .current-month-year {
+        font-size: 11px;
+        font-weight: 600;
+        color: #333;
+    }
+    
+    .date-picker-calendar {
+        padding: 8px;
+        height: 139px;
+    }
+    
+    .day-headers {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 2px;
+        margin-bottom: 5px;
+    }
+    
+    .day-header {
+        text-align: center;
+        font-size: 10px;
+        font-weight: 600;
+        color: #666;
+        padding: 4px;
+    }
+    
+    .days-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0px;
+    }
+    
+    .picker-day {
+        aspect-ratio: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        border-radius: 4px;
+        font-size: 10px;
+        transition: all 0.2s;
+        position: relative;
+    }
+    
+    .picker-day:not(.empty):not(.disabled):hover {
+        background: #e3f2fd;
+        color: #1976d2;
+    }
+    
+    .picker-day.today {
+        background: #1976d2;
+        color: white;
+        font-weight: 600;
+    }
+    
+    .picker-day.today:hover {
+        background: #1565c0;
+    }
+    
+    .picker-day.disabled {
+        color: #ccc;
+        cursor: not-allowed;
+    }
+    
+    .picker-day.empty {
+        cursor: default;
+    }
+    
+    .date-picker-actions {
+        padding: 12px;
+        border-top: 0px solid #eee;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    
+    .btn-cancel, .btn-today {
+        padding: 3px 9px;
+        border: 1px solid #f5f5f5;
+        border-radius: 4px;
+        background: white;
+        cursor: pointer;
+        font-size: 10px;
+        transition: all 0.2s;
+        font-family: inherit;
+    }
+    
+    .btn-cancel:hover {
+        background: #f5f5f5;
+        border-color: #f5f5f5;
+    }
+    
+    .btn-today {
+        background: #007bff;
+        color: white;
+        border-color: #007bff;
+    }
+    
+    .btn-today:hover {
+        background: #0056b3;
+        border-color: #0056b3;
+    }
+    
+    /* Order Modal Specific Styles */
+    .order-info-section {
         margin-bottom: 20px;
-    `;
+    }
     
-    searchInput.addEventListener('input', function() {
-        const searchTerm = this.value.toLowerCase();
-        const activeTable = document.querySelector('.tab-content.active .orders-table tbody');
-        const rows = activeTable.querySelectorAll('tr');
+    .buyer-info, .delivery-info {
+        margin-bottom: 5px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    
+    .buyer-info h4, .delivery-info h4 {
+        margin: 0 0 15px 0;
+        color: #b88c58;
+        font-family: 'Poppins', sans-serif;
+    }
+    
+    .info-grid {
+        display: grid;
+        gap: 10px;
+    }
+    
+    .info-item {
+        display: flex;
+        align-items: center;
+    }
+    
+    .info-label {
+        font-weight: 600;
+        min-width: 157px;
+        color: #555;
+    }
+    
+    .info-value {
+        color: #333;
+        position: relative;
+    }
+    
+    /* payMethod Date Styling */
+    .payMethod-date-section .info-value {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .payMethod-date-display {
+        font-weight: 500;
+        color: #302e2dff;
+    }
+    
+    .edit-date-btn {
+        background: none;
+        border: 1px solid #ddd;
+        color: #424140ff;
+        padding: 4px 8px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        transition: all 0.2s;
+    }
+    
+    .edit-date-btn:hover {
+        background: #b88c58;
+        color: white;
+        border-color: #b88c58;
+    }
+    
+    .order-items-section h4 {
+        margin: 0 0 15px 0;
+        margin-left: 17px;
+        color: #b88c58;
+        font-family: 'Poppins', sans-serif;
+    }
+    
+    .items-list {
+        border: 1px solid #eee;
+        border-radius: 8px;
+        overflow-y: auto;
+        width: 100%;
+    }
+    
+    .order-item {
+        display: grid;
+        grid-template-columns: 200px 200px 300px;
+        align-items: center;
+        padding: 7px;
+        border-bottom: 1px solid #eee;
+        gap: 0px;
+    }
+    
+    .order-item:last-child {
+        border-bottom: none;
+    }
+    
+    .item-image {
+        flex-shrink: 0;
+        width: 100px;
+        height:100px;
+    }
+    
+    .item-image img {
+        width: 100px;
+        height:100px;
+        object-fit: cover;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+    }
+    
+    .item-details {
+        flex-grow: 1;
+        flex-direction: column;
+        gap: 0px;
+        width: 300px;
+        align-items: left;
+        text-align: left;
+        box-sizing: border-box;
+    }
+    
+    .item-name {
+        margin: 0 0 5px 0;
+        font-family: 'Poppins', sans-serif;
+        font-weight: 600;
+        color: #333;
+        font-size: 14px;
+        min-width: 100px;
+    }
+    
+    .item-spec, .item-quantity{
+        font-size: 13px;
+        color: #666;
+        align-items: left;
+        margin: 0 0 5px 0;
+    }
+    
+    .item-price {
+        flex-shrink: 0;
+        text-align: right;
+    }
+    
+    .price {
+        display: block;
+        font-weight: 600;
+        color: #b88c58;
+        font-size: 16px;
+    }
+    
+    .order-summary {
+        margin-top: 0px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    
+    .summary-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 8px;
+    }
+    
+    .summary-row:last-child {
+        margin-bottom: 0;
+    }
+    
+    .total-row {
+        border-top: 1px solid #ddd;
+        padding-top: 8px;
+        font-weight: 600;
+        font-size: 18px;
+        color: #b88c58;
+    }
+    
+    .no-items {
+        padding: 20px;
+        text-align: center;
+        color: #888;
+        font-style: italic;
+    }
+    
+    .loading, .error-message {
+        padding: 20px;
+        text-align: center;
+        color: #666;
+    }
+    
+    .error-message {
+        color: #dc3545;
+    }
+    
+    /* Button Styles */
+    .btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-family: 'Poppins', sans-serif;
+        font-weight: 500;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        transition: all 0.2s;
+    }
+    
+    .btn-success {
+        background: #28a745;
+        color: white;
+    }
+    
+    .btn-success:hover:not(:disabled) {
+        background: #218838;
+    }
+    
+    .btn-danger {
+        background: #dc3545;
+        color: white;
+    }
+    
+    .btn-danger:hover:not(:disabled) {
+        background: #c82333;
+    }
+    
+    .btn-primary {
+        background: #007bff;
+        color: white;
+    }
+    
+    .btn-primary:hover:not(:disabled) {
+        background: #0056b3;
+    }
+    
+    .btn-secondary {
+        background: #6c757d;
+        color: white;
+    }
+    
+    .btn-secondary:hover:not(:disabled) {
+        background: #545b62;
+    }
+    
+    .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+    
+    /* Responsive Modal and Date Picker */
+    @media (max-width: 768px) {
+        .modal-content {
+            width: 95%;
+            margin: 10px auto;
+            max-height: 90vh;
+        }
         
-        rows.forEach(row => {
-            const text = row.textContent.toLowerCase();
-            if (text.includes(searchTerm) || searchTerm === '') {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
-        });
-    });
-    
-    // Add search input to the page (uncomment to enable)
-    // const ordersContainer = document.querySelector('.orders-container');
-    // ordersContainer.insertBefore(searchInput, ordersContainer.firstChild);
-}
-
-// Keyboard shortcuts
-document.addEventListener('keydown', function(e) {
-    // Alt + 1-4 for tab switching
-    if (e.altKey && e.key >= '1' && e.key <= '4') {
-        e.preventDefault();
-        const tabIndex = parseInt(e.key) - 1;
-        const tabs = document.querySelectorAll('.tab-btn');
-        if (tabs[tabIndex]) {
-            tabs[tabIndex].click();
+        .order-item {
+            grid-template-columns: 1fr;
+            text-align: center;
+            gap: 10px;
+        }
+        
+        .item-image {
+            justify-self: center;
+        }
+        
+        .item-price {
+            justify-self: center;
+            text-align: center;
+        }
+        
+        .info-item {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        
+        .info-label {
+            min-width: auto;
+            margin-bottom: 5px;
+        }
+        
+        .modal-actions {
+            flex-direction: column;
+        }
+        
+        .btn {
+            width: 100%;
+            justify-content: center;
+        }
+        
+        .payMethod-date-section .info-value {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 5px;
+        }
+        
+        .mini-date-picker {
+            width: calc(100vw - 20px);
+            left: 10px !important;
+            right: 10px;
         }
     }
-    
-    // Escape to close notifications
-    if (e.key === 'Escape') {
-        const notification = document.querySelector('.notification');
-        if (notification) {
-            closeNotification(notification.querySelector('.notification-close'));
-        }
-    }
-});
-
-// Add hover effects for table rows
-document.addEventListener('DOMContentLoaded', function() {
-    const tables = document.querySelectorAll('.orders-table tbody tr');
-    tables.forEach(row => {
-        if (!row.querySelector('.empty-state')) {
-            row.addEventListener('mouseenter', function() {
-                this.style.transform = 'scale(1.02)';
-                this.style.transition = 'transform 0.2s ease';
-            });
-            
-            row.addEventListener('mouseleave', function() {
-                this.style.transform = 'scale(1)';
-            });
-        }
-    });
-});
-
-// Auto-refresh functionality (optional)
-function startAutoRefresh() {
-    setInterval(() => {
-        // Only refresh if no notifications are showing
-        if (!document.querySelector('.notification')) {
-            location.reload();
-        }
-    }, 30000); // Refresh every 30 seconds
-}
-
-// Uncomment to enable auto-refresh
-// startAutoRefresh();
+`;
+document.head.appendChild(style);
