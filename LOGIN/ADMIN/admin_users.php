@@ -19,6 +19,8 @@ if (!isset($_SESSION['user_id'])) {
 
 <body>
     <?php include './sidebar.php'; ?>
+    <?php include './admin_account.php'; ?>
+
     <div class="bar-home">
         <h1>Users</h1>
         <div class="search-box">
@@ -27,11 +29,11 @@ if (!isset($_SESSION['user_id'])) {
         </div>
         <div class="admin-profile">
             <i class="fa fa-user-circle-o"></i>
-            <span>Admin</span>
+            <span><?php echo htmlspecialchars($admin_username); ?></span>
         </div>
     </div>
 
-    <div class="main-content">
+    <div class=" main-content">
         <div class="content-header">
             <div class="filter-tabs">
                 <a href="?type=seller<?php echo isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : ''; ?>"
@@ -184,7 +186,7 @@ if (!isset($_SESSION['user_id'])) {
                 // Profile column
                 echo "<td class='profile-cell'>";
                 echo "<div class='profile-avatar'>";
-                echo "<img src='" . htmlspecialchars($image) . "' alt='Profile' onerror=\"this.src='images/default-avatar.png'\">";
+                echo "<img src='" . htmlspecialchars($image) . "' alt='Profile' onerror=\"this.src='images/default-avatar.jpg'\">";
                 if ($type === 'seller' && $verified === 1) {
                     echo "<div class='verified-badge'><i class='fa fa-check-circle'></i></div>";
                 }
