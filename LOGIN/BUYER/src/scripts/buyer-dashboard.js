@@ -795,11 +795,20 @@ function addToCart() {
     const customizationText = customBox?.value.trim() || '';
     
     // Calculate final price
-    let finalPrice = parseFloat(currentProductData.shoe_price) || 0;
+    // Calculate final price with wholesale discount
+    const originalPrice = parseFloat(currentProductData.shoe_price) || 0;
     const salePercentage = parseFloat(currentProductData.shoe_sale) || 0;
+
+    // Step 1: Apply sale discount first
+    let priceAfterSale = originalPrice;
     if (salePercentage > 0) {
-        finalPrice = finalPrice * (1 - salePercentage / 100);
+        priceAfterSale = originalPrice * (1 - salePercentage / 100);
     }
+
+    // Step 2: Apply wholesale discount on the price after sale
+    const wholesaleTiers = currentProductData.wholesale_tiers || '';
+    const wholesaleInfo = calculateWholesaleDiscount(quantity, priceAfterSale, wholesaleTiers);
+    const finalPrice = wholesaleInfo.finalPrice;
     
     const cartRequestData = {
         action: 'add_to_cart',
@@ -878,16 +887,18 @@ function buyNow() {
     const customizationText = customBox?.value.trim() || '';
     
     // Calculate final price with wholesale discount
-    let finalPrice = parseFloat(currentProductData.shoe_price) || 0;
+    const originalPrice = parseFloat(currentProductData.shoe_price) || 0;
     const salePercentage = parseFloat(currentProductData.shoe_sale) || 0;
     
+    let priceAfterSale = originalPrice;
     if (salePercentage > 0) {
-        finalPrice = finalPrice * (1 - salePercentage / 100);
+        priceAfterSale = originalPrice * (1 - salePercentage / 100);
     }
     
     // Apply wholesale discount if applicable
-    const wholesaleInfo = calculateWholesaleDiscount(quantity, finalPrice);
-    finalPrice = wholesaleInfo.finalPrice;
+    const wholesaleTiers = currentProductData.wholesale_tiers || '';
+    const wholesaleInfo = calculateWholesaleDiscount(quantity, priceAfterSale, wholesaleTiers);
+    const finalPrice = wholesaleInfo.finalPrice;
     
     // Create checkout item
     const buyNowItem = {
@@ -896,7 +907,8 @@ function buyNow() {
         shoe_id: currentProductData.shoe_id,
         product_name: currentProductData.shoe_name,
         product_price: Math.round(finalPrice),
-        original_price: Math.round(parseFloat(currentProductData.shoe_price)),
+        original_price: Math.round(originalPrice),
+        price_after_sale: Math.round(priceAfterSale),
         product_image: productImages[0],
         selected_size: selectedSize,
         selected_color: isCustomColor ? 'Custom Color' : selectedColor,
@@ -907,7 +919,9 @@ function buyNow() {
         quantity: quantity,
         sale_discount: salePercentage,
         wholesale_discount: wholesaleInfo.discount,
-        item_subtotal: Math.round(finalPrice) * quantity
+        wholesale_tier: wholesaleInfo.tier,
+        item_subtotal: Math.round(finalPrice) * quantity,
+        original_subtotal: Math.round(originalPrice) * quantity
     };
     
     window.checkoutItems = [buyNowItem];
@@ -923,32 +937,112 @@ function buyNow() {
 }
 
 // Wholesale discount calculator
-function calculateWholesaleDiscount(quantity, basePrice) {
+/**
+ * Calculate wholesale discount based on quantity and product's wholesale tiers
+ * @param {number} quantity - Quantity being purchased
+ * @param {number} basePrice - Base price per item (after sale discount if applicable)
+ * @param {string} wholesaleTiers - Wholesale tiers string from database (format: "10-19:5|20-49:10|50-99:15")
+ * @returns {object} Object containing discount percentage, final price, and savings
+ */
+function calculateWholesaleDiscount(quantity, basePrice, wholesaleTiers) {
+    console.log('Calculating wholesale discount:', { quantity, basePrice, wholesaleTiers });
+    
     let discountPercent = 0;
+    let applicableTier = null;
     
-    const discountTiers = [
-        { minQty: 50, discount: 25 },
-        { minQty: 30, discount: 15 },
-        { minQty: 20, discount: 10 },
-        { minQty: 10, discount: 5 }
-    ];
-    
-    for (const tier of discountTiers) {
-        if (quantity >= tier.minQty) {
-            discountPercent = tier.discount;
-            break;
+    // Parse wholesale tiers from the database format
+    // Format example: "10-19:5|20-49:10|50-99:15"
+    // This means: 10-19 items = 5% off, 20-49 items = 10% off, 50-99 items = 15% off
+    if (wholesaleTiers && typeof wholesaleTiers === 'string' && wholesaleTiers.trim() !== '') {
+        const tiers = wholesaleTiers.split('|');
+        
+        for (const tier of tiers) {
+            // Split each tier into range and discount
+            const parts = tier.split(':');
+            if (parts.length !== 2) continue;
+            
+            const [range, discount] = parts;
+            const rangeParts = range.split('-');
+            if (rangeParts.length !== 2) continue;
+            
+            const minQty = parseInt(rangeParts[0]);
+            const maxQty = parseInt(rangeParts[1]);
+            const discountValue = parseFloat(discount);
+            
+            // Check if quantity falls within this tier's range
+            if (quantity >= minQty && quantity <= maxQty) {
+                discountPercent = discountValue;
+                applicableTier = {
+                    minQty: minQty,
+                    maxQty: maxQty,
+                    discount: discountValue
+                };
+                console.log('Applicable tier found:', applicableTier);
+                break;
+            }
         }
     }
     
-    const finalPrice = discountPercent > 0 ? basePrice * (1 - discountPercent / 100) : basePrice;
+    // Calculate final price with discount applied
+    const finalPrice = discountPercent > 0 
+        ? basePrice * (1 - discountPercent / 100) 
+        : basePrice;
+    
+    const savings = basePrice - finalPrice;
+    
+    const result = {
+        discount: discountPercent,
+        finalPrice: Math.round(finalPrice),
+        originalPrice: Math.round(basePrice),
+        savings: Math.round(savings),
+        tier: applicableTier
+    };
+    
+    console.log('Wholesale discount calculation result:', result);
+    
+    return result;
+}
+
+/**
+ * Calculate the complete final price including both sale and wholesale discounts
+ * @param {number} originalPrice - Original product price
+ * @param {number} salePercentage - Sale discount percentage
+ * @param {number} quantity - Quantity being purchased
+ * @param {string} wholesaleTiers - Wholesale tiers from database
+ * @returns {object} Complete price breakdown
+ */
+function calculateCompletePricing(originalPrice, salePercentage, quantity, wholesaleTiers) {
+    console.log('Calculating complete pricing:', { 
+        originalPrice, 
+        salePercentage, 
+        quantity, 
+        wholesaleTiers 
+    });
+    
+    let priceAfterSale = originalPrice;
+    
+    // Step 1: Apply sale discount first (if any)
+    if (salePercentage > 0) {
+        priceAfterSale = originalPrice * (1 - salePercentage / 100);
+    }
+    
+    // Step 2: Apply wholesale discount on the sale price
+    const wholesaleInfo = calculateWholesaleDiscount(quantity, priceAfterSale, wholesaleTiers);
     
     return {
-        discount: discountPercent,
-        finalPrice: finalPrice,
-        originalPrice: basePrice,
-        savings: basePrice - finalPrice
+        originalPrice: Math.round(originalPrice),
+        priceAfterSale: Math.round(priceAfterSale),
+        finalPrice: wholesaleInfo.finalPrice,
+        saleDiscount: salePercentage,
+        wholesaleDiscount: wholesaleInfo.discount,
+        totalSavingsPerItem: Math.round(originalPrice - wholesaleInfo.finalPrice),
+        totalSubtotal: wholesaleInfo.finalPrice * quantity,
+        wholesaleTier: wholesaleInfo.tier
     };
 }
+
+// Make functions globally available
+window.calculateCompletePricing = calculateCompletePricing;
 
 // =====================================================
 // CART SYSTEM
@@ -1110,28 +1204,16 @@ function displayCartItems(items) {
                 </div>`;
         }
 
-        let discountMessage = '';
-        if (item.wholesale_discount > 0) {
-            discountMessage = `
-                <div style="background: #e6f3ff; color: #3498db; font-size: 12px; font-weight: bold; padding: 4px 8px; border-radius: 4px; margin-bottom: 6px;">
-                    Bulk discount: ${item.wholesale_discount}% OFF
-                </div>
-            `;
-        }
+        const originalPrice = Math.round(parseFloat(item.original_price || item.product_price));
 
-        let priceDisplay;
+        let discountBadges = '';
+        if (item.sale_discount > 0) {
+            const saleDiscount = Math.round(parseFloat(item.sale_discount));
+            discountBadges += `<span style="background: #ff6b6b; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; margin-right: 4px; font-weight: 600;">Sale -${saleDiscount}%</span>`;
+        }
         if (item.wholesale_discount > 0) {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(item.product_price)}
-                </div>
-            `;
-        } else {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(item.product_price)}
-                </div>
-            `;
+            const bulkDiscount = Math.round(parseFloat(item.wholesale_discount));
+            discountBadges += `<span style="background: #4caf50; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;">Bulk -${bulkDiscount}%</span>`;
         }
 
         html += `
@@ -1157,14 +1239,13 @@ function displayCartItems(items) {
                             ${colorText}
                         </span>
                     </div>
+                    ${discountBadges ? `<div style="margin-bottom: 8px;">${discountBadges}</div>` : ''}
                     ${specialRequest}
-                    ${discountMessage}
-                    ${priceDisplay}
-                    <div class="cart-item-controls" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div class="cart-item-controls" style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px;">
                         <div class="quantity-control" style="display: flex; align-items: center; gap: 8px; background: #f5f5f5; border-radius: 6px; padding: 2px;">
                             <button onclick="updateItemQuantity(${item.cart_item_id}, ${item.quantity - 1})"
                                 ${item.quantity <= 1 ? 'disabled' : ''}
-                                style="width: 28px; height: 28px; border: none; background: ${item.quantity <= 1 ? '#ccc' : '#654321'}; color: white; border-radius: 4px;">
+                                style="width: 28px; height: 28px; border: none; background: ${item.quantity <= 1 ? '#ccc' : '#654321'}; color: white; border-radius: 4px; cursor: ${item.quantity <= 1 ? 'not-allowed' : 'pointer'};">
                                 -
                             </button>
                             <input type="number" value="${item.quantity}" min="1" max="${item.stock_available}"
@@ -1172,14 +1253,19 @@ function displayCartItems(items) {
                                 style="width: 50px; text-align: center; border: 1px solid #ddd; border-radius: 4px; padding: 4px;">
                             <button onclick="updateItemQuantity(${item.cart_item_id}, ${item.quantity + 1})"
                                 ${item.quantity >= item.stock_available ? 'disabled' : ''}
-                                style="width: 28px; height: 28px; border: none; background: ${item.quantity >= item.stock_available ? '#ccc' : '#654321'}; color: white; border-radius: 4px;">
+                                style="width: 28px; height: 28px; border: none; background: ${item.quantity >= item.stock_available ? '#ccc' : '#654321'}; color: white; border-radius: 4px; cursor: ${item.quantity >= item.stock_available ? 'not-allowed' : 'pointer'};">
                                 +
                             </button>
                         </div>
-                        <button onclick="removeCartItem(${item.cart_item_id})" 
-                            style="background: #dc3545; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">
-                           🗑️ Remove
-                        </button>
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+                            <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321;">
+                                ₱${Math.round(originalPrice).toLocaleString()}
+                            </div>
+                            <button onclick="removeCartItem(${item.cart_item_id})" 
+                                style="background: #dc3545; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                                Remove
+                            </button>
+                        </div>
                     </div>
                     <div style="font-size: 10px; color: #666; margin-top: 4px;">
                         ${item.stock_available} pcs available
@@ -1223,9 +1309,185 @@ function updateItemQuantity(cartItemId, newQuantity) {
     });
 }
 
-function removeCartItem(cartItemId) {
-    if (!confirm('Remove this item from your cart?')) return;
+// Global variable to track item to remove
+let itemToRemove = null;
+
+/**
+ * Initialize remove modal when DOM is ready
+ */
+document.addEventListener('DOMContentLoaded', function() {
+    // Add click outside modal to close
+    const modal = document.getElementById('removeItemModal');
+    if (modal) {
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                closeRemoveModal();
+            }
+        });
+    }
     
+    // Add ESC key to close modal
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && itemToRemove !== null) {
+            closeRemoveModal();
+        }
+    });
+});
+
+/**
+ * Trigger remove modal for a specific cart item
+ * @param {number} cartItemId - The cart item ID to remove
+ */
+function removeCartItem(cartItemId) {
+    console.log('Remove cart item triggered for ID:', cartItemId);
+    
+    // Convert to number and validate
+    const itemId = parseInt(cartItemId);
+    
+    if (!itemId || itemId <= 0 || isNaN(itemId)) {
+        console.error('Invalid cart item ID:', cartItemId);
+        if (typeof showToast === 'function') {
+            showToast('Invalid item selected', 'error');
+        }
+        return;
+    }
+    
+    itemToRemove = itemId;
+    openRemoveModal();
+}
+
+/**
+ * Open the remove confirmation modal with animation
+ */
+function openRemoveModal() {
+    console.log('Opening remove confirmation modal');
+    
+    const modal = document.getElementById('removeItemModal');
+    if (!modal) {
+        console.error('Remove modal element not found');
+        return;
+    }
+    
+    // Hide the cart modal but keep it in memory
+    const cartModal = document.getElementById('cartViewModal');
+    if (cartModal) {
+        cartModal.style.visibility = 'hidden';
+        cartModal.style.opacity = '0';
+        console.log('Cart modal hidden');
+    }
+    
+    // Keep body scroll locked
+    document.body.style.overflow = 'hidden';
+    
+    // Display remove modal with animation
+    modal.style.display = 'flex';
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '0';
+    
+    // Trigger animation
+    requestAnimationFrame(() => {
+        modal.style.opacity = '1';
+        const container = modal.querySelector('.remove-modal-container');
+        if (container) {
+            container.style.transform = 'scale(1)';
+            container.style.opacity = '1';
+        }
+    });
+    
+    console.log('Remove modal opened');
+}
+
+/**
+ * Close the remove confirmation modal and show cart modal again
+ */
+function closeRemoveModal() {
+    console.log('Closing remove confirmation modal');
+    
+    const modal = document.getElementById('removeItemModal');
+    if (!modal) return;
+    
+    // Animate out
+    modal.style.opacity = '0';
+    const container = modal.querySelector('.remove-modal-container');
+    if (container) {
+        container.style.transform = 'scale(0.9)';
+        container.style.opacity = '0';
+    }
+    
+    // Hide after animation completes
+    setTimeout(() => {
+        modal.style.display = 'none';
+        modal.style.visibility = 'hidden';
+        itemToRemove = null;
+        
+        // Show the cart modal again
+        const cartModal = document.getElementById('cartViewModal');
+        if (cartModal) {
+            cartModal.style.display = 'flex';
+            cartModal.style.visibility = 'visible';
+            cartModal.style.opacity = '1';
+            console.log('Cart modal restored');
+        }
+        
+        // Keep body scroll hidden since cart modal is now visible
+        document.body.style.overflow = 'hidden';
+    }, 300);
+    
+    console.log('Remove modal closed');
+}
+
+/**
+ * Confirm and execute item removal
+ */
+function confirmRemoveItem() {
+    console.log('Confirming item removal for ID:', itemToRemove);
+    
+    if (!itemToRemove) {
+        console.error('No item selected for removal');
+        closeRemoveModal();
+        return;
+    }
+    
+    const cartItemId = itemToRemove;
+    
+    // Close remove modal with animation
+    const removeModal = document.getElementById('removeItemModal');
+    if (removeModal) {
+        removeModal.style.opacity = '0';
+        const container = removeModal.querySelector('.remove-modal-container');
+        if (container) {
+            container.style.transform = 'scale(0.9)';
+            container.style.opacity = '0';
+        }
+        
+        setTimeout(() => {
+            removeModal.style.display = 'none';
+            removeModal.style.visibility = 'hidden';
+        }, 300);
+    }
+    
+    // Show cart modal immediately with loading state
+    const cartModal = document.getElementById('cartViewModal');
+    if (cartModal) {
+        cartModal.style.display = 'flex';
+        cartModal.style.visibility = 'visible';
+        cartModal.style.opacity = '1';
+    }
+    
+    // Show loading state in cart
+    if (typeof showCartState === 'function') {
+        showCartState('loading');
+    }
+    
+    // Reset item to remove
+    itemToRemove = null;
+    
+    // Show loading toast
+    if (typeof showToast === 'function') {
+        showToast('Removing item...', 'info');
+    }
+    
+    // Send remove request to backend
     fetch('./Backend/add-to-cart-process.php', {
         method: 'POST',
         headers: {
@@ -1236,24 +1498,88 @@ function removeCartItem(cartItemId) {
             cart_item_id: cartItemId
         })
     })
-    .then(response => response.json())
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
     .then(data => {
         if (data.success) {
+            console.log('Item removed successfully');
+            
+            // Remove from selected items if selection feature exists
             if (window.cartData && window.cartData.selectedItems) {
                 window.cartData.selectedItems.delete(cartItemId);
             }
-            loadCartItems();
-            loadCartCount();
-            showToast('Item removed', 'success');
+            
+            // Show success message
+            if (typeof showToast === 'function') {
+                showToast(data.message || 'Item removed from cart', 'success');
+            }
+            
+            // Reload cart items to show updated list
+            if (typeof loadCartItems === 'function') {
+                setTimeout(() => {
+                    loadCartItems();
+                }, 300);
+            }
+            
+            // Update cart count in header/badge
+            if (typeof loadCartCount === 'function') {
+                loadCartCount();
+            } else if (data.cart_count !== undefined && typeof updateCartCountBadge === 'function') {
+                updateCartCountBadge(data.cart_count);
+            }
+            
+            // Ensure cart modal stays visible
+            const cartModal = document.getElementById('cartViewModal');
+            if (cartModal) {
+                cartModal.style.display = 'flex';
+                cartModal.style.visibility = 'visible';
+                cartModal.style.opacity = '1';
+                document.body.style.overflow = 'hidden';
+            }
         } else {
-            throw new Error(data.message);
+            throw new Error(data.message || 'Failed to remove item');
         }
     })
     .catch(error => {
         console.error('Remove item error:', error);
-        showToast(error.message, 'error');
+        if (typeof showToast === 'function') {
+            showToast(error.message || 'Failed to remove item. Please try again.', 'error');
+        }
+        
+        // Ensure cart modal is visible on error
+        const cartModal = document.getElementById('cartViewModal');
+        if (cartModal) {
+            cartModal.style.display = 'flex';
+            cartModal.style.visibility = 'visible';
+            cartModal.style.opacity = '1';
+            document.body.style.overflow = 'hidden';
+        }
+        
+        // Reload cart to ensure consistency
+        if (typeof loadCartItems === 'function') {
+            loadCartItems();
+        }
     });
 }
+
+/**
+ * Update cart count badge in navigation
+ * @param {number} count - New cart count
+ */
+function updateCartCountBadge(count) {
+    const badge = document.querySelector('.cart-count-badge');
+    if (badge) {
+        badge.textContent = count;
+        badge.style.display = count > 0 ? 'flex' : 'none';
+    }
+}
+
+
+
 
 function toggleSelectAll() {
     const selectAllCheckbox = document.getElementById('selectAllCart');
@@ -1311,6 +1637,41 @@ function toggleItemSelection(itemId) {
     renderCartSummary(window.cartData.totals);
 }
 
+// function renderCartSummary(totals) {
+//     const subtotalEl = document.getElementById('cartSubtotal');
+//     const totalEl = document.getElementById('cartTotal');
+//     const footer = document.getElementById('cartFooter');
+//     const checkoutBtn = document.getElementById('btnCheckout');
+
+//     let subtotal = 0;
+//     let itemsCount = 0;
+    
+//     if (window.cartData && window.cartData.selectedItems && window.cartData.items) {
+//         const selectedIds = Array.from(window.cartData.selectedItems);
+        
+//         window.cartData.items.forEach(item => {
+//             if (selectedIds.includes(item.cart_item_id)) {
+//                 // Calculate subtotal using original price (no discounts in cart view)
+//                 const originalPrice = parseFloat(item.original_price || item.product_price);
+//                 const quantity = parseInt(item.quantity) || 1;
+//                 subtotal += Math.round(originalPrice * quantity);
+//                 itemsCount++;
+//             }
+//         });
+//     }
+
+//     if (subtotalEl) subtotalEl.textContent = `₱${subtotal.toLocaleString()}`;
+//     if (totalEl) totalEl.textContent = `₱${subtotal.toLocaleString()}`;
+    
+//     if (footer) footer.style.display = 'block';
+//     if (checkoutBtn) {
+//         checkoutBtn.disabled = itemsCount === 0;
+//         checkoutBtn.innerHTML = itemsCount > 0 ?
+//             `Checkout (${itemsCount})` :
+//             'Select items to checkout';
+//     }
+// }
+
 function renderCartSummary(totals) {
     const subtotalEl = document.getElementById('cartSubtotal');
     const totalEl = document.getElementById('cartTotal');
@@ -1325,14 +1686,34 @@ function renderCartSummary(totals) {
         
         window.cartData.items.forEach(item => {
             if (selectedIds.includes(item.cart_item_id)) {
-                subtotal += parseFloat(item.item_subtotal) || 0;
+                // Get the original price
+                const originalPrice = Math.round(parseFloat(item.original_price || item.product_price));
+                const quantity = parseInt(item.quantity) || 1;
+                const saleDiscount = Math.round(parseFloat(item.sale_discount) || 0);
+                const wholesaleDiscount = Math.round(parseFloat(item.wholesale_discount) || 0);
+                
+                // Step 1: Apply sale discount
+                let priceAfterSale = originalPrice;
+                if (saleDiscount > 0) {
+                    priceAfterSale = Math.round(originalPrice * (1 - saleDiscount / 100));
+                }
+                
+                // Step 2: Apply wholesale discount
+                let finalPrice = priceAfterSale;
+                if (wholesaleDiscount > 0) {
+                    finalPrice = Math.round(priceAfterSale * (1 - wholesaleDiscount / 100));
+                }
+                
+                // Calculate item subtotal with final discounted price
+                const itemSubtotal = finalPrice * quantity;
+                subtotal += itemSubtotal;
                 itemsCount++;
             }
         });
     }
 
-    if (subtotalEl) subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
-    if (totalEl) totalEl.textContent = `₱${subtotal.toFixed(2)}`;
+    if (subtotalEl) subtotalEl.textContent = `₱${subtotal.toLocaleString()}`;
+    if (totalEl) totalEl.textContent = `₱${subtotal.toLocaleString()}`;
     
     if (footer) footer.style.display = 'block';
     if (checkoutBtn) {
@@ -1350,7 +1731,6 @@ function setupCheckoutButton() {
         const checkoutBtn = document.getElementById('btnCheckout');
         
         if (checkoutBtn) {
-            // Remove any existing event listeners
             const newCheckoutBtn = checkoutBtn.cloneNode(true);
             checkoutBtn.parentNode.replaceChild(newCheckoutBtn, checkoutBtn);
             
@@ -1375,23 +1755,14 @@ function setupCheckoutButton() {
                 window.checkoutItems = selectedCartItems.map(item => {
                     console.log('Converting cart item to checkout format:', item);
                     
-                    const originalSubtotal = parseFloat(item.item_subtotal) || 0;
-                    const wholesaleDiscountPercent = parseFloat(item.wholesale_discount) || 0;
-                    
-                    let originalPricePerItem = originalSubtotal / parseInt(item.quantity);
-                    let finalPricePerItem = originalPricePerItem;
-                    
-                    if (wholesaleDiscountPercent > 0) {
-                        originalPricePerItem = originalSubtotal / (parseInt(item.quantity) * (1 - wholesaleDiscountPercent / 100));
-                    }
-                    
                     return {
                         cart_item_id: item.cart_item_id,
                         product_id: item.product_id || item.shoe_id,
                         shoe_id: item.shoe_id || item.product_id,
                         product_name: item.product_name,
-                        product_price: parseFloat(item.product_price) || finalPricePerItem,
-                        original_price: originalPricePerItem,
+                        product_price: parseFloat(item.discounted_price || item.product_price),
+                        original_price: parseFloat(item.original_price || item.product_price),
+                        price_after_sale: parseFloat(item.price_after_sale || item.product_price),
                         product_image: item.product_image,
                         selected_size: item.selected_size,
                         selected_color: item.selected_color,
@@ -1400,13 +1771,11 @@ function setupCheckoutButton() {
                         general_customization: item.general_customization || '',
                         special_request: item.special_request || '',
                         quantity: parseInt(item.quantity),
-                        sale_discount: 0,
-                        wholesale_discount: wholesaleDiscountPercent,
-                        price_after_sale: originalPricePerItem,
-                        item_subtotal: originalSubtotal,
-                        original_subtotal: wholesaleDiscountPercent > 0 ? 
-                                         originalPricePerItem * parseInt(item.quantity) : originalSubtotal,
-                        formatted_subtotal: `₱${originalSubtotal.toFixed(2)}`
+                        sale_discount: parseFloat(item.sale_discount) || 0,
+                        wholesale_discount: parseFloat(item.wholesale_discount) || 0,
+                        item_subtotal: parseFloat(item.item_subtotal),
+                        original_subtotal: parseFloat(item.original_price || item.product_price) * parseInt(item.quantity),
+                        formatted_subtotal: `₱${parseFloat(item.item_subtotal).toFixed(2)}`
                     };
                 });
                 
@@ -1586,42 +1955,51 @@ function renderOrderedItems() {
                 <p>No items selected for checkout</p>
             </div>
         `;
-        updateCheckoutTotals(0);
+        updateSimplifiedCheckoutTotals(0, 0, []);
         return;
     }
     
     let html = '';
-    let subtotal = 0;
+    let originalTotal = 0;
+    let finalTotal = 0;
+    let discountDetails = [];
     
     itemsToRender.forEach((item, index) => {
         console.log(`Processing item ${index}:`, item);
         
-        const originalPrice = parseFloat(item.original_price || item.product_price) || 0;
-        const finalPrice = parseFloat(item.product_price) || 0;
+        const originalPrice = parseFloat(item.original_price) || parseFloat(item.product_price) || 0;
+        const finalPrice = parseFloat(item.product_price) || originalPrice;
         const quantity = parseInt(item.quantity) || 1;
-        const itemTotal = parseFloat(item.item_subtotal) || (finalPrice * quantity);
-        
+
+        const itemOriginalTotal = originalPrice * quantity;
+        const itemFinalTotal = finalPrice * quantity;
+
+        originalTotal += itemOriginalTotal;
+        finalTotal += itemFinalTotal;
+
         const saleDiscount = parseFloat(item.sale_discount) || 0;
         const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
+
+        // Collect discount details for summary
+        if (saleDiscount > 0 || wholesaleDiscount > 0) {
+            discountDetails.push({
+                productName: item.product_name,
+                saleDiscount: saleDiscount,
+                wholesaleDiscount: wholesaleDiscount
+            });
+        }
         
         const productName = item.product_name || 'Unknown Product';
         const selectedSize = item.selected_size || 'N/A';
         const productImage = item.product_image || './images/placeholder.jpg';
         
-        let colorText = 'Unknown Color';
-        if (item.is_custom_color) {
-            colorText = 'Custom Color';
-        } else if (item.selected_color) {
-            colorText = item.selected_color;
-        }
-        
-        subtotal += itemTotal;
+        let colorText = item.is_custom_color ? 'Custom Color' : (item.selected_color || 'Unknown Color');
         
         const requestText = item.custom_color_details || item.general_customization || item.special_request || '';
         let specialRequest = '';
         if (requestText) {
-            const bgColor = item.is_custom_color ? '#fff3e0' : '#f9f7f4';
-            const textColor = item.is_custom_color ? '#f57c00' : '#8B4513';
+            const bgColor = item.is_custom_color ? '#f5e6d3' : '#f9f7f4';
+            const textColor = '#8B4513';
             const label = item.is_custom_color ? 'Custom Color' : 'Special Request';
             
             specialRequest = `
@@ -1632,87 +2010,117 @@ function renderOrderedItems() {
             `;
         }
         
-        let discountInfo = '';
-        if (saleDiscount > 0 || wholesaleDiscount > 0) {
-            let discountText = '';
-            
-            if (saleDiscount > 0 && wholesaleDiscount > 0) {
-                discountText = `Sale: ${saleDiscount}% + Bulk: ${wholesaleDiscount}%`;
-            } else if (saleDiscount > 0) {
-                discountText = `Sale: ${saleDiscount}% OFF`;
-            } else if (wholesaleDiscount > 0) {
-                discountText = `Bulk: ${wholesaleDiscount}% OFF`;
-            }
-            
-            discountInfo = `
-                <div style="background: #e8f5e8; border-left: 3px solid #28a745; 
-                           padding: 6px 8px; margin: 6px 0; border-radius: 4px;">
-                    <div style="color: #28a745; font-weight: bold; font-size: 11px;">
-                        ${discountText}
-                    </div>
-                </div>
-            `;
-        }
-        
-        let priceDisplay;
-        if (wholesaleDiscount > 0) {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(finalPrice)}
-                </div>
-    
-            `;
-        } else {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(finalPrice)}
-                </div>
-            `;
-        }
-        
         html += `
-            <div class="ordered-product-item" style="display: flex; padding: 16px; border-bottom: 1px solid #eee; 
-                                                        align-items: flex-start; gap: 12px; background: #f9f9f9; margin-bottom: 8px;">
+            <div class="ordered-product-item" style="display: flex; padding: 16px; border-bottom: 1px solid #e0d0b8; 
+                                                        align-items: flex-start; gap: 12px; background: #faf8f5; margin-bottom: 8px; border-radius: 4px;">
                 <img class="ordered-product-img" 
                      src="${escapeHtml(productImage)}" 
                      alt="${escapeHtml(productName)}"
-                     style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd;"
+                     style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 2px solid #d4a574;"
                      onerror="this.src='./images/placeholder.jpg'">
                 <div class="ordered-product-info" style="flex: 1; min-width: 0;">
-                    <div class="ordered-product-name" style="font-weight: 600; margin-bottom: 6px; color: #333; font-size: 14px;">
+                    <div class="ordered-product-name" style="font-weight: 600; margin-bottom: 6px; color: #5d4037; font-size: 14px;">
                         ${escapeHtml(productName)}
                     </div>
-                    <div class="ordered-product-variant" style="font-size: 12px; color: #666; margin-bottom: 4px;">
-                        <span style="background: #e3f2fd; color: #1976d2; padding: 2px 6px; border-radius: 10px; margin-right: 6px;">
+                    <div class="ordered-product-variant" style="font-size: 11px; color: #8B4513; margin-bottom: 4px;">
+                        <span style="background: #d4a574; color: white; padding: 2px 6px; border-radius: 10px; margin-right: 4px;">
                             Size: ${escapeHtml(selectedSize)}
                         </span>
-                        <span style="background: #f3e5f5; color: #7b1fa2; padding: 2px 6px; border-radius: 10px;">
-                            Color: ${escapeHtml(colorText)}
+                        <span style="background: #8B4513; color: white; padding: 2px 6px; border-radius: 10px;">
+                            ${escapeHtml(colorText)}
                         </span>
                     </div>
-                    <div class="ordered-product-qty" style="font-size: 13px; color: #333; margin-bottom: 6px;">
+                    <div class="ordered-product-qty" style="font-size: 12px; color: #5d4037;">
                         <strong>Quantity:</strong> ${quantity}
                     </div>
-                    ${discountInfo}
                     ${specialRequest}
                 </div>
-                ${priceDisplay}
+                <div style="font-weight: 700; font-size: 16px; color: #8B4513; text-align: right;">
+                    ₱${Math.round(originalPrice).toLocaleString()}
+                </div>
             </div>
         `;
     });
     
-    console.log('Final subtotal:', subtotal);
-    
     container.innerHTML = html;
-    updateCheckoutTotals(subtotal);
+    updateSimplifiedCheckoutTotals(originalTotal, finalTotal, discountDetails);
 }
 
-function updateCheckoutTotals(subtotal) {
+function updateSimplifiedCheckoutTotals(originalTotal, finalTotal, discountDetails = []) {
     const subtotalEl = document.getElementById('checkoutSubtotal');
     const totalEl = document.getElementById('checkoutTotal');
+    const discountContainer = document.getElementById('discountBreakdown');
     
-    if (subtotalEl) subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
-    if (totalEl) totalEl.textContent = `₱${subtotal.toFixed(2)}`;
+    const totalSavings = Math.round(originalTotal - finalTotal);
+    const hasDiscount = totalSavings > 0;
+    
+    // Update subtotal (original prices) - whole number
+    if (subtotalEl) {
+        subtotalEl.textContent = `₱${Math.round(originalTotal).toLocaleString()}`;
+        subtotalEl.style.color = '#8B4513';
+        subtotalEl.style.fontWeight = '600';
+    }
+    
+    // Show discount details as plain text - all whole numbers
+    if (hasDiscount && discountContainer) {
+        let discountHTML = '';
+        
+        // Group discounts by type
+        const saleDiscounts = discountDetails.filter(d => d.saleDiscount > 0);
+        const bulkDiscounts = discountDetails.filter(d => d.wholesaleDiscount > 0);
+        
+        // Show sale discounts FIRST - round percentages
+        if (saleDiscounts.length > 0) {
+            saleDiscounts.forEach(item => {
+                const roundedSaleDiscount = Math.round(parseFloat(item.saleDiscount));
+                discountHTML += `
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
+                        <span style="color: #5d4037; font-size: 13px;">Discount Sale (${item.productName}):</span>
+                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">-${roundedSaleDiscount}%</span>
+                    </div>
+                `;
+            });
+        }
+        
+        // Show bulk discounts SECOND - round percentages
+        if (bulkDiscounts.length > 0) {
+            bulkDiscounts.forEach(item => {
+                const roundedBulkDiscount = Math.round(parseFloat(item.wholesaleDiscount));
+                discountHTML += `
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
+                        <span style="color: #5d4037; font-size: 13px;">Discount Bulk (${item.productName}):</span>
+                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">-${roundedBulkDiscount}%</span>
+                    </div>
+                `;
+            });
+        }
+        
+        // Show total savings - whole number
+        discountHTML += `
+            <div style="display: flex; justify-content: space-between; padding: 4px 0; margin-top: 4px; border-top: 1px solid #e0d0b8;">
+                <span style="color: #8B4513; font-size: 14px; font-weight: 600;">Total Savings:</span>
+                <span style="color: #8B4513; font-size: 14px; font-weight: 700;">-₱${totalSavings.toLocaleString()}</span>
+            </div>
+        `;
+        
+        discountContainer.innerHTML = discountHTML;
+        discountContainer.style.display = 'block';
+        discountContainer.style.margin = '8px 0';
+        discountContainer.style.padding = '0';
+        discountContainer.style.background = 'transparent';
+        discountContainer.style.border = 'none';
+        discountContainer.style.borderRadius = '0';
+    } else if (discountContainer) {
+        discountContainer.style.display = 'none';
+    }
+    
+    // Update final total - whole number
+    if (totalEl) {
+        totalEl.textContent = `₱${Math.round(finalTotal).toLocaleString()}`;
+        totalEl.style.color = '#8B4513';
+        totalEl.style.fontWeight = 'bold';
+        totalEl.style.fontSize = '20px';
+    }
 }
 
 function placeOrder() {
@@ -2345,12 +2753,16 @@ window.loadCartItems = loadCartItems;
 window.displayCartItems = displayCartItems;
 window.updateItemQuantity = updateItemQuantity;
 window.removeCartItem = removeCartItem;
+window.openRemoveModal = openRemoveModal;
+window.closeRemoveModal = closeRemoveModal;
+window.confirmRemoveItem = confirmRemoveItem;
+window.updateCartCountBadge = updateCartCountBadge;
 window.toggleSelectAll = toggleSelectAll;
 window.toggleItemSelection = toggleItemSelection;
 window.openCheckoutModal = openCheckoutModal;
 window.closeCheckoutModal = closeCheckoutModal;
 window.renderOrderedItems = renderOrderedItems;
-window.updateCheckoutTotals = updateCheckoutTotals;
+window.updateSimplifiedCheckoutTotals = updateSimplifiedCheckoutTotals
 window.placeOrder = placeOrder;
 window.saveAddress = saveAddress;
 window.loadSavedAddress = loadSavedAddress;
