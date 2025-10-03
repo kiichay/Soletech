@@ -1646,6 +1646,7 @@ select:active {
 
 /* PARA SA CHECKOUT DAPIT */
 
+
 /* Modal Overlay */
 .checkout-modal-overlay {
   position: fixed;
@@ -1836,7 +1837,8 @@ select:active {
 select[name="region"],
 select[name="province"],
 select[name="city"],
-select[name="barangay"] {
+select[name="barangay"],
+#paymentMethod {
   cursor: pointer;
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238B4513' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") !important;
   background-repeat: no-repeat !important;
@@ -1854,7 +1856,8 @@ select[name="barangay"] {
 select[name="region"]:focus,
 select[name="province"]:focus,
 select[name="city"]:focus,
-select[name="barangay"]:focus {
+select[name="barangay"]:focus,
+#paymentMethod:focus {
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23654321' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") !important;
 }
 
@@ -1965,34 +1968,94 @@ select[name="barangay"]:focus {
   box-shadow: none;
 }
 
-/* Enhanced Payment Method */
-.checkout-section label:has(input[type="radio"]) {
-  display: block;
-  margin: 12px 0;
-  font-size: 14px;
-  cursor: pointer;
-  padding: 12px 16px;
-  background: #faf8f6;
-  border: 2px solid #f0ebe5;
-  border-radius: 8px;
-  transition: all 0.2s ease;
-  font-weight: 500;
+/* Payment Dropdown Field Styling */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.checkout-section label:has(input[type="radio"]):hover {
-  background: #f5f3f0;
-  border-color: #e8ddd4;
-}
-
-.checkout-section label:has(input[type="radio"]:checked) {
-  background: rgba(139, 69, 19, 0.05);
-  border-color: #8B4513;
+.form-field label {
+  font-size: 13px;
+  font-weight: 600;
   color: #8B4513;
+  margin-bottom: 4px;
 }
 
-.checkout-section input[type="radio"] {
-  margin-right: 12px;
-  accent-color: #8B4513;
+.form-field select {
+  padding: 12px 16px;
+  border: 2px solid #e8ddd4;
+  border-radius: 8px;
+  font-size: 14px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #2d1810;
+  font-family: inherit;
+  font-weight: 400;
+}
+
+.form-field select:focus {
+  outline: none;
+  border-color: #8B4513;
+  box-shadow: 0 0 0 3px rgba(139, 69, 19, 0.1);
+  background: #fefefe;
+}
+
+.form-field select option {
+  padding: 10px;
+  font-size: 14px;
+}
+
+.form-field select option:hover {
+  background: #f5f3f0;
+}
+
+/* Style for empty option */
+.form-field select option[value=""] {
+  color: #a1887f;
+}
+
+/* Address Section Toggle Animation */
+#addressForm {
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+#addressForm[style*="display: none"] {
+  opacity: 0;
+  max-height: 0;
+  padding: 0;
+  margin: 0;
+}
+
+#addressForm[style*="display: block"] {
+  opacity: 1;
+  max-height: 2000px;
+}
+
+/* Pickup Location Info Styling */
+#pickupLocationInfo {
+  margin-top: 0 !important;
+  margin-bottom: 24px !important;
+  padding: 20px;
+  background: #fff8f3;
+  border: 2px solid #8B4513;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(139, 69, 19, 0.1);
+}
+
+#pickupLocationInfo h3 {
+  color: #8B4513;
+  margin: 0 0 16px 0;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+
+#pickupLocationInfo h3::before {
+  content: none;
 }
 
 /* Enhanced Products Ordered Section */
@@ -2022,12 +2085,12 @@ select[name="barangay"]:focus {
 }
 
 .ordered-product-img {
-  width: 60px;
-  height: 60px;
+  width: 70px;
+  height: 70px;
   object-fit: cover;
   border-radius: 8px;
   background: #f0ebe5;
-  border: 1px solid #e8ddd4;
+  border: 2px solid #d4a574;
   flex-shrink: 0;
 }
 
@@ -2037,15 +2100,15 @@ select[name="barangay"]:focus {
 }
 
 .ordered-product-name {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  color: #2d1810;
+  color: #5d4037;
   margin-bottom: 6px;
   line-height: 1.3;
 }
 
 .ordered-product-variant {
-  font-size: 12px;
+  font-size: 11px;
   color: #8B4513;
   margin-bottom: 4px;
   display: flex;
@@ -2054,15 +2117,14 @@ select[name="barangay"]:focus {
 }
 
 .ordered-product-variant span {
-  background: rgba(139, 69, 19, 0.1);
-  padding: 2px 8px;
-  border-radius: 12px;
+  padding: 2px 6px;
+  border-radius: 10px;
   font-weight: 500;
 }
 
 .ordered-product-qty {
-  font-size: 13px;
-  color: #654321;
+  font-size: 12px;
+  color: #5d4037;
   font-weight: 500;
 }
 
@@ -2072,6 +2134,7 @@ select[name="barangay"]:focus {
   font-weight: 700;
   flex-shrink: 0;
   margin-left: 16px;
+  text-align: right;
 }
 
 /* Enhanced Order Summary */
@@ -2086,7 +2149,7 @@ select[name="barangay"]:focus {
 
 .summary-row.total {
   font-weight: 700;
-  font-size: 18px;
+  font-size: 20px;
   margin-top: 12px;
   padding: 16px 20px;
   border-top: 2px solid #8B4513;
@@ -2094,6 +2157,18 @@ select[name="barangay"]:focus {
   background: linear-gradient(135deg, #fff8f3, #faf8f6);
   border-radius: 8px;
   margin: 16px -4px 0 -4px;
+}
+
+/* Discount Breakdown Styling */
+#discountBreakdown {
+  margin: 8px 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+#discountBreakdown > div {
+  padding: 4px 0;
 }
 
 /* Loading States */
@@ -2112,6 +2187,41 @@ select[name="barangay"]:focus {
 
 .form-field-error {
   border-color: #e74c3c !important;
+}
+
+/* Animation for form validation */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+.form-field-error {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* Smooth transitions for all interactive elements */
+.checkout-modal-container *:focus {
+  transition: all 0.2s ease;
+}
+
+/* Enhanced visual hierarchy */
+.checkout-section:first-of-type {
+  border-top: none;
+}
+
+.checkout-section:last-of-type {
+  border-bottom: none;
+}
+
+/* Payment Method Section Spacing */
+.checkout-section:has(#paymentMethod) {
+  padding-bottom: 10px !important;
+}
+
+/* Add spacing between form elements in payment section */
+.form-field {
+  margin-bottom: 0;
 }
 
 /* Mobile Responsiveness */
@@ -2180,29 +2290,9 @@ select[name="barangay"]:focus {
     width: 32px;
     height: 32px;
   }
-}
 
-/* Animation for form validation */
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-5px); }
-  75% { transform: translateX(5px); }
-}
-
-.form-field-error {
-  animation: shake 0.5s ease-in-out;
-}
-
-/* Smooth transitions for all interactive elements */
-.checkout-modal-container *:focus {
-  transition: all 0.2s ease;
-}
-
-/* Enhanced visual hierarchy */
-.checkout-section:first-of-type {
-  border-top: none;
-}
-
-.checkout-section:last-of-type {
-  border-bottom: none;
+  .ordered-product-img {
+    width: 60px;
+    height: 60px;
+  }
 }

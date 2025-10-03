@@ -270,6 +270,39 @@ function initializeAddressSystem() {
 
 function setupAddressForm() {
     const addressForm = document.getElementById('addressForm');
+    const phoneInput = document.getElementById('phoneNumber');
+    
+    // Add real-time phone number formatting and validation
+    if (phoneInput) {
+        phoneInput.addEventListener('input', function(e) {
+            // Remove all non-digit characters
+            let value = e.target.value.replace(/\D/g, '');
+            
+            // Limit to 11 digits
+            if (value.length > 11) {
+                value = value.slice(0, 11);
+            }
+            
+            e.target.value = value;
+            
+            // Visual feedback
+            if (value.length > 0 && value.length < 11) {
+                e.target.style.borderColor = '#ffc107';
+            } else if (value.length === 11 && isValidPhilippineNumber(value)) {
+                e.target.style.borderColor = '#28a745';
+            } else if (value.length === 11) {
+                e.target.style.borderColor = '#dc3545';
+            } else {
+                e.target.style.borderColor = '#e9ecef';
+            }
+        });
+        
+        // Set input attributes
+        phoneInput.setAttribute('maxlength', '11');
+        phoneInput.setAttribute('pattern', '[0-9]{11}');
+        phoneInput.setAttribute('placeholder', '09XXXXXXXXX');
+    }
+    
     if (addressForm) {
         addressForm.onsubmit = function(e) {
             e.preventDefault();
@@ -297,6 +330,26 @@ function setupAddressForm() {
                 showToast(`Please fill in: ${missingFields.join(', ')}`, 'warning');
                 return false;
             }
+            
+            // Validate phone number length first
+            if (phoneNumber.length !== 11) {
+                showToast('Phone number must be exactly 11 digits', 'error');
+                if (phoneInput) {
+                    phoneInput.focus();
+                    phoneInput.style.borderColor = '#dc3545';
+                }
+                return false;
+            }
+            
+            // Validate Philippine phone number format
+            if (!isValidPhilippineNumber(phoneNumber)) {
+                showToast('Invalid phone number. Must start with 09 and match a valid network prefix.', 'error');
+                if (phoneInput) {
+                    phoneInput.focus();
+                    phoneInput.style.borderColor = '#dc3545';
+                }
+                return false;
+            }
 
             const savedAddress = saveAddress();
             console.log('Address submitted and saved:', savedAddress);
@@ -305,6 +358,38 @@ function setupAddressForm() {
             return false;
         };
     }
+}
+
+/**
+ * Validate if a phone number is a valid Philippine mobile number
+ * @param {string} phoneNumber - Phone number to validate
+ * @returns {boolean} True if valid Philippine number
+ */
+function isValidPhilippineNumber(phoneNumber) {
+    // Remove all non-digit characters
+    const cleaned = phoneNumber.replace(/\D/g, '');
+    
+    // Must be exactly 11 digits
+    if (cleaned.length !== 11) {
+        return false;
+    }
+    
+    // Must start with 09
+    if (!cleaned.startsWith('09')) {
+        return false;
+    }
+    
+    // Valid Philippine mobile prefixes (Globe, Smart, Sun, DITO, TNT, etc.)
+    const validPrefixes = [
+        '0813', '0817', '0905', '0906', '0915', '0916', '0917', '0926', '0927', '0935', '0936', '0945', '0953', '0954', '0955', '0956', '0965', '0966', '0967', '0975', '0976', '0977', '0978', '0979', '0995', '0996', '0997', // Globe
+        '0908', '0909', '0910', '0912', '0918', '0919', '0920', '0921', '0928', '0929', '0930', '0938', '0939', '0946', '0947', '0948', '0949', '0950', '0951', '0961', '0962', '0963', '0964', '0968', '0969', '0970', '0971', '0980', '0981', '0989', '0992', '0993', '0994', '0998', '0999', // Smart
+        '0922', '0923', '0924', '0925', '0931', '0932', '0933', '0934', '0940', '0941', '0942', '0943', // Sun
+        '0895', '0896', '0897', '0898', '0991' // DITO
+    ];
+    
+    // Check if the first 4 digits match any valid prefix
+    const prefix = cleaned.substring(0, 4);
+    return validPrefixes.includes(prefix);
 }
 
 // ====== PRODUCT MODAL FUNCTIONS ======
@@ -1898,8 +1983,57 @@ function openCheckoutModal() {
         loadSavedAddress();
     }, 100);
     
+    // Initialize payment options display
+    setTimeout(() => {
+        togglePaymentOptions();
+    }, 150);
+    
     console.log('Checkout modal opened successfully');
 }
+
+function togglePaymentOptions() {
+    const paymentMethod = document.querySelector('input[name="payment_method"]:checked');
+    const deliveryOptionsDiv = document.getElementById('deliveryOptions');
+    
+    if (!paymentMethod || !deliveryOptionsDiv) return;
+    
+    // Show delivery options for all payment methods
+    deliveryOptionsDiv.style.display = 'flex';
+    
+    // Auto-select delivery if none selected
+    const deliveryRadios = document.querySelectorAll('input[name="delivery_option"]');
+    const hasSelected = Array.from(deliveryRadios).some(radio => radio.checked);
+    if (!hasSelected && deliveryRadios.length > 0) {
+        deliveryRadios[0].checked = true;
+    }
+    
+    // Toggle address section based on delivery selection
+    toggleAddressSection();
+}
+
+function toggleAddressSection() {
+    const paymentSelect = document.getElementById('paymentMethod');
+    const addressSection = document.getElementById('addressForm');
+    
+    if (!addressSection || !paymentSelect) return;
+    
+    const selectedValue = paymentSelect.value;
+    
+    // Show address only for delivery options
+    if (selectedValue.includes('delivery')) {
+        addressSection.style.display = 'block';
+        hidePickupAddress();
+    } else if (selectedValue.includes('pickup')) {
+        addressSection.style.display = 'none';
+        // Display pickup address when pickup is selected
+        displayPickupAddress();
+    } else {
+        // No selection yet - hide both
+        addressSection.style.display = 'none';
+        hidePickupAddress();
+    }
+}
+
 
 function closeCheckoutModal() {
     console.log('Closing checkout modal with cleanup...');
@@ -1931,7 +2065,6 @@ function closeCheckoutModal() {
         radio.checked = false;
     });
     
-    // Reset to default payment method
     const defaultPayment = document.querySelector('input[name="payment_method"][value="gcash"]');
     if (defaultPayment) defaultPayment.checked = true;
     
@@ -2133,51 +2266,83 @@ function placeOrder() {
         return;
     }
 
-    console.log('Items to order:', itemsToOrder);
-
-    const paymentMethod = document.querySelector('input[name="payment_method"]:checked');
-    if (!paymentMethod) {
-        showToast('Please select a payment method', 'warning');
+    // Get payment method from dropdown
+    const paymentSelect = document.getElementById('paymentMethod');
+    const finalPaymentMethod = paymentSelect?.value;
+    
+    if (!finalPaymentMethod) {
+        showToast('Please select a payment and delivery method', 'warning');
+        paymentSelect?.focus();
         return;
     }
 
     // Get buyer_id
     const buyerId = window.currentBuyerId || window.currentUserId || window.buyerId || '1';
 
-    // Get form values
-    const fullName = document.getElementById('fullName')?.value?.trim();
-    const phoneNumber = document.getElementById('phoneNumber')?.value?.trim();
+    // Check if address is required (only for delivery)
+    const isDelivery = finalPaymentMethod.includes('delivery');
+    const isPickup = finalPaymentMethod.includes('pickup');
+    
+    // Initialize address variables
+    let fullName = '';
+    let phoneNumber = '';
+    let region = '';
+    let province = '';
+    let city = '';
+    let barangay = '';
+    let postalCode = '';
+    let streetAddress = '';
+    let addressLabel = 'Home';
 
-    const regionSelect = document.getElementById('region');
-    const provinceSelect = document.getElementById('province');
-    const citySelect = document.getElementById('city');
-    const barangaySelect = document.getElementById('barangay');
-    const postalCodeInput = document.querySelector('input[name="postal_code"]');
-    const streetAddressInput = document.querySelector('input[name="street_address"]');
-    const addressLabelInput = document.querySelector('input[name="address_label"]:checked');
+    // Only validate and collect address for delivery orders
+    if (isDelivery) {
+        fullName = document.getElementById('fullName')?.value?.trim();
+        phoneNumber = document.getElementById('phoneNumber')?.value?.trim();
 
-    const region = regionSelect?.options[regionSelect.selectedIndex]?.text?.trim();
-    const province = provinceSelect?.options[provinceSelect.selectedIndex]?.text?.trim();
-    const city = citySelect?.options[citySelect.selectedIndex]?.text?.trim();
-    const barangay = barangaySelect?.options[barangaySelect.selectedIndex]?.text?.trim();
-    const postalCode = postalCodeInput?.value?.trim();
-    const streetAddress = streetAddressInput?.value?.trim();
-    const addressLabel = addressLabelInput?.value || 'Home';
+        const regionSelect = document.getElementById('region');
+        const provinceSelect = document.getElementById('province');
+        const citySelect = document.getElementById('city');
+        const barangaySelect = document.getElementById('barangay');
+        const postalCodeInput = document.querySelector('input[name="postal_code"]');
+        const streetAddressInput = document.querySelector('input[name="street_address"]');
+        const addressLabelInput = document.querySelector('input[name="address_label"]:checked');
 
-    // Validate required fields
-    const missingFields = [];
-    if (!fullName) missingFields.push('Full Name');
-    if (!phoneNumber) missingFields.push('Phone Number');
-    if (!region || region === 'Select Region') missingFields.push('Region');
-    if (!province || province === 'Select Province') missingFields.push('Province');
-    if (!city || city === 'Select City') missingFields.push('City');
-    if (!barangay || barangay === 'Select Barangay') missingFields.push('Barangay');
-    if (!postalCode) missingFields.push('Postal Code');
-    if (!streetAddress) missingFields.push('Street Address');
+        region = regionSelect?.options[regionSelect.selectedIndex]?.text?.trim();
+        province = provinceSelect?.options[provinceSelect.selectedIndex]?.text?.trim();
+        city = citySelect?.options[citySelect.selectedIndex]?.text?.trim();
+        barangay = barangaySelect?.options[barangaySelect.selectedIndex]?.text?.trim();
+        postalCode = postalCodeInput?.value?.trim();
+        streetAddress = streetAddressInput?.value?.trim();
+        addressLabel = addressLabelInput?.value || 'Home';
 
-    if (missingFields.length > 0) {
-        showToast(`Please fill in all required fields: ${missingFields.join(', ')}`, 'warning');
-        return;
+        // Validate required fields for delivery
+        const missingFields = [];
+        if (!fullName) missingFields.push('Full Name');
+        if (!phoneNumber) missingFields.push('Phone Number');
+        if (!region || region === 'Select Region') missingFields.push('Region');
+        if (!province || province === 'Select Province') missingFields.push('Province');
+        if (!city || city === 'Select City') missingFields.push('City');
+        if (!barangay || barangay === 'Select Barangay') missingFields.push('Barangay');
+        if (!postalCode) missingFields.push('Postal Code');
+        if (!streetAddress) missingFields.push('Street Address');
+
+        if (missingFields.length > 0) {
+            showToast(`Please fill in: ${missingFields.join(', ')}`, 'warning');
+            return;
+        }
+
+        // Validate phone number for delivery
+        if (phoneNumber.length !== 11) {
+            showToast('Phone number must be exactly 11 digits', 'error');
+            document.getElementById('phoneNumber')?.focus();
+            return;
+        }
+
+        if (!isValidPhilippineNumber(phoneNumber)) {
+            showToast('Invalid Philippine phone number', 'error');
+            document.getElementById('phoneNumber')?.focus();
+            return;
+        }
     }
 
     // Calculate totals
@@ -2188,32 +2353,20 @@ function placeOrder() {
     const total = subtotal;
 
     // Prepare order items
-    const orderItems = itemsToOrder.map((item, index) => {
-        console.log(`Preparing order item ${index}:`, {
-            cart_item_id: item.cart_item_id,
-            product_id: item.product_id,
-            shoe_id: item.shoe_id,
-            selected_color: item.selected_color,
-            is_custom_color: item.is_custom_color
-        });
-
+    const orderItems = itemsToOrder.map(item => {
         const productId = parseInt(item.product_id || item.shoe_id) || 0;
-        
-        if (productId === 0) {
-            console.error('Invalid product ID for item:', item);
-        }
 
         return {
             product_id: productId,
             shoe_id: productId,
             product_name: item.product_name || '',
-            product_price: parseFloat(item.product_price || (item.item_subtotal / item.quantity) || 0),
+            product_price: parseFloat(item.product_price || 0),
             quantity: parseInt(item.quantity) || 1,
             selected_size: item.selected_size || '',
             selected_color: item.selected_color || '',
             is_custom_color: item.is_custom_color ? 1 : 0,
             custom_color_details: item.custom_color_details || '',
-            general_customization: item.general_customization || item.special_request || '',
+            general_customization: item.general_customization || '',
             item_subtotal: parseFloat(item.item_subtotal || 0),
             cart_item_id: item.cart_item_id && !item.cart_item_id.toString().startsWith('buynow_') 
                          ? parseInt(item.cart_item_id) 
@@ -2221,79 +2374,67 @@ function placeOrder() {
         };
     });
 
-    console.log('Processed order items:', orderItems);
+    // Save address only if delivery
+    if (isDelivery) {
+        saveAddress();
+    }
 
-    // Save address before placing order
-    saveAddress();
-
-    // Prepare order data
+    // Prepare order data - include all fields but they'll be null for pickup
     const orderData = {
         action: 'place_order',
         buyer_id: String(buyerId),
-        full_name: fullName,
-        phone_number: phoneNumber,
-        region: region,
-        province: province,
-        city: city,
-        barangay: barangay,
-        postal_code: postalCode,
-        street_address: streetAddress,
-        address_label: addressLabel,
-        payment_method: paymentMethod.value.toLowerCase(),
+        full_name: isDelivery ? fullName : '',
+        phone_number: isDelivery ? phoneNumber : '',
+        region: isDelivery ? region : '',
+        province: isDelivery ? province : '',
+        city: isDelivery ? city : '',
+        barangay: isDelivery ? barangay : '',
+        postal_code: isDelivery ? postalCode : '',
+        street_address: isDelivery ? streetAddress : '',
+        address_label: isDelivery ? addressLabel : '',
+        payment_method: finalPaymentMethod,
         subtotal: subtotal,
         total: total,
         order_items: orderItems
     };
 
-    console.log('Final order data being sent:', orderData);
-    console.log('Order items count:', orderData.order_items.length);
+    console.log('Order data:', orderData);
+    console.log('Order type:', isPickup ? 'PICKUP' : 'DELIVERY');
 
-    // Show loading state
     const placeOrderBtn = document.getElementById('btnPlaceOrder');
-    const originalText = placeOrderBtn ? placeOrderBtn.textContent : '';
+    const originalText = placeOrderBtn?.textContent || '';
     if (placeOrderBtn) {
         placeOrderBtn.disabled = true;
-        placeOrderBtn.textContent = 'Placing Order...';
+        placeOrderBtn.textContent = isPickup ? 'Placing Pickup Order...' : 'Placing Delivery Order...';
     }
 
-    // Send order to backend
     fetch('./Backend/checkout-process.php', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(orderData)
     })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return response.json();
-    })
+    .then(response => response.json())
     .then(data => {
-        console.log('Server response:', data);
-
         if (data.success) {
             showToast('Order placed successfully!', 'success');
+            // const orderType = data.order_type || (isPickup ? 'pickup' : 'delivery');
+            // showToast(`${orderType.charAt(0).toUpperCase() + orderType.slice(1)} order placed successfully!`, 'success');
             closeCheckoutModal();
-
-            if (window.cartData && window.cartData.selectedItems) {
+            
+            if (window.cartData?.selectedItems) {
                 window.cartData.selectedItems.clear();
             }
-
+            
             window.checkoutItems = [];
             checkoutItems = [];
-
-            setTimeout(() => {
-                window.location.reload();
-            }, 1000);
-
+            
+            setTimeout(() => window.location.reload(), 1000);
         } else {
             throw new Error(data.message || 'Failed to place order');
         }
     })
     .catch(error => {
-        console.error('Order placement error:', error);
+        console.error('Order error:', error);
         showToast('Error: ' + error.message, 'error');
     })
     .finally(() => {
@@ -2559,6 +2700,165 @@ async function loadLocationCascade(addressData) {
     }
 }
 
+// =====================================================
+// fectching address for checkout modal
+// =====================================================
+
+async function displayPickupAddress() {
+    const paymentSelect = document.getElementById('paymentMethod');
+    const selectedValue = paymentSelect?.value;
+    
+    // Check if it's a pickup option
+    if (selectedValue && selectedValue.includes('pickup')) {
+        // Get the product_id from checkout items
+        if (!window.checkoutItems || window.checkoutItems.length === 0) {
+            console.error('No checkout items available');
+            hidePickupAddress();
+            return;
+        }
+        
+        // Get product_id from first item (assuming all items are from same seller)
+        const firstItem = window.checkoutItems[0];
+        const productId = firstItem.product_id || firstItem.shoe_id;
+        
+        if (!productId) {
+            console.error('No product ID found');
+            hidePickupAddress();
+            return;
+        }
+        
+        try {
+            // Show loading state
+            showPickupAddress({
+                seller_username: 'Loading',
+                seller_fullname: '',
+                seller_address: 'Fetching pickup location...',
+                seller_contact: ''
+            });
+            
+            // Fetch seller address
+            const response = await fetch(`./Backend/get-seller-address.php?product_id=${productId}`);
+            const data = await response.json();
+            
+            if (data.success) {
+                showPickupAddress(data);
+            } else {
+                showPickupAddress({ 
+                    seller_username: 'Seller',
+                    seller_fullname: '',
+                    seller_address: 'Seller address not available. Please contact the seller.',
+                    seller_contact: ''
+                });
+            }
+        } catch (error) {
+            console.error('Error fetching seller address:', error);
+            showPickupAddress({ 
+                seller_username: 'Error',
+                seller_fullname: '',
+                seller_address: 'Unable to load pickup location. Please try again.',
+                seller_contact: ''
+            });
+        }
+    } else {
+        // Hide pickup address when switching to delivery
+        hidePickupAddress();
+    }
+}
+
+
+function showPickupAddress(sellerData) {
+    // Remove existing pickup info first
+    hidePickupAddress();
+    
+    // Find the payment method section container
+    const paymentMethodContainer = document.querySelector('#paymentMethod')?.closest('.checkout-section');
+    
+    if (!paymentMethodContainer) {
+        console.error('Payment method section not found');
+        return;
+    }
+    
+    // Create pickup info container
+    const pickupInfo = document.createElement('div');
+    pickupInfo.id = 'pickupLocationInfo';
+    pickupInfo.style.cssText = `
+        padding: 20px;
+        background: #fff8f3;
+        border: 2px solid #8B4513;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(139, 69, 19, 0.1);
+    `;
+
+    //  margin-top: 10px;
+    
+    // Build seller name display
+    let sellerNameHTML = '';
+    const shopName = sellerData.seller_username || sellerData.seller_name || 'Seller';
+    const fullName = sellerData.seller_fullname || '';
+    
+    if (fullName && fullName.trim() !== '') {
+        sellerNameHTML = `
+            <div style="margin-bottom: 12px;">
+                <p style="margin: 0 0 4px 0; font-weight: 700; color: #2d1810; font-size: 16px;">
+                    ${shopName}'s Shop
+                </p>
+                <p style="margin: 0; font-size: 13px; color: #666; font-style: italic;">
+                   Seller Name: ${fullName}
+                </p>
+            </div>
+        `;
+    } else {
+        sellerNameHTML = `
+            <p style="margin: 0 0 12px 0; font-weight: 700; color: #2d1810; font-size: 16px;">
+                ${shopName}'s Shop
+            </p>
+        `;
+    }
+    
+    // Build contact HTML
+    let contactHTML = '';
+    if (sellerData.seller_contact) {
+        contactHTML = `
+            <p style="margin: 8px 0 0 0; color: #8B4513; font-size: 14px; display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 16px;"></span> 
+                <strong>Contact:</strong> ${sellerData.seller_contact}
+            </p>
+        `;
+    }
+    
+    // Set the HTML content
+    pickupInfo.innerHTML = `
+        <h3 style="color: #8B4513; margin: 0 0 16px 0; font-size: 18px; display: flex; align-items: center; font-weight: 700;">
+            <span style="margin-right: 8px; font-size: 22px;">📍</span> Pickup Location
+        </h3>
+        <div style="background: white; padding: 18px; border-radius: 8px; border: 1px solid #e8ddd4;">
+            ${sellerNameHTML}
+            <p style="margin: 0 0 8px 0; color: #5d4037; line-height: 1.6; font-size: 14px;">
+                <strong>Address:</strong> ${sellerData.seller_address}
+            </p>
+            ${contactHTML}
+        </div>
+        <p style="margin: 16px 0 0 0; font-size: 12px; color: #666; font-style: italic; display: flex; align-items: start; gap: 6px;">
+            <span style="margin-top: 2px;">ℹ️</span> 
+            <span>Please coordinate with the seller for pickup schedule and payment details.</span>
+        </p>
+    `;
+    
+    // Insert the pickup info right after the payment method section
+    paymentMethodContainer.insertAdjacentElement('afterend', pickupInfo);
+    
+    console.log('Pickup location displayed successfully');
+}
+
+// Remove pickup address display when switching to delivery
+function hidePickupAddress() {
+    const pickupInfo = document.getElementById('pickupLocationInfo');
+    if (pickupInfo) {
+        pickupInfo.remove();
+        console.log('Pickup location hidden');
+    }
+}
+
 
 // =====================================================
 // SELLER INFO SYSTEM
@@ -2764,6 +3064,11 @@ window.closeCheckoutModal = closeCheckoutModal;
 window.renderOrderedItems = renderOrderedItems;
 window.updateSimplifiedCheckoutTotals = updateSimplifiedCheckoutTotals
 window.placeOrder = placeOrder;
+window.togglePaymentOptions() = togglePaymentOptions;
+window.toggleAddressSection = toggleAddressSection;
+window.displayPickupAddress = displayPickupAddress;
+window.showPickupAddress = showPickupAddress;
+window.hidePickupAddress = hidePickupAddress;
 window.saveAddress = saveAddress;
 window.loadSavedAddress = loadSavedAddress;
 window.fetchRegions = fetchRegions;

@@ -674,9 +674,18 @@ function formatPriceWithSymbol($price) {
                           <span class="stock-unit">pcs</span>
                         </div>
                     </div>
+                    <!-- Special Requests -->
                     <div class="option-group">
-                        <label class="option-label">Customization<span style="color: #666; font-weight: normal;">(optional)</span></label>
-                        <textarea class="customization-input" placeholder="Any special customization requests..."></textarea>
+                        <label class="option-label">customization <span style="color: #666; font-weight: normal;">(optional)</span></label>
+                        
+                        <div style="background: #fffbf0; border: 1px solid #ffd966; padding: 10px 12px; margin-bottom: 10px; border-radius: 6px; display: flex; gap: 10px; align-items: start;">
+                            <span style="color: #ff9800; font-size: 16px; flex-shrink: 0;">💰</span>
+                            <p style="margin: 0; font-size: 12px; color: #7d5c00; line-height: 1.4;">
+                                <strong>Customization Notice:</strong> Additional fees may apply. The seller will contact you to confirm pricing and details before processing your order.
+                            </p>
+                        </div>
+                        
+                        <textarea class="customization-input" placeholder="Describe your customization request..."></textarea>
                     </div>
                     <div class="action-buttons">
                         <button class="btn btn-cart" onclick="addToCart()">🛒 ADD TO CART</button>
@@ -747,74 +756,81 @@ function formatPriceWithSymbol($price) {
     </div>
 
     <!-- Checkout Modal -->
-    <div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
-      <div class="checkout-modal-container">
+    <!-- Checkout Modal -->
+<div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
+    <div class="checkout-modal-container">
         <span class="checkout-modal-close" onclick="closeCheckoutModal()">&times;</span>
         <h2>Checkout</h2>
         <hr>
+        
+        <!-- Address Form -->
         <form id="addressForm" class="checkout-section">
-          <h3>Delivery Address</h3>
-          <div class="form-row">
-           <input type="text" id="fullName" placeholder="Full Name">
-           <input type="tel" id="phoneNumber" placeholder="Phone Number">
-          </div>
-          <div class="form-row">
-            <select name="region" id="region" required>
-              <option value="">Select Region</option>
-            </select>
-            <select name="province" id="province" required>
-              <option value="">Select Province</option>
-            </select>
-            <select name="city" id="city" required>
-              <option value="">Select City</option>
-            </select>
-            <select name="barangay" id="barangay" required>
-              <option value="">Select Barangay</option>
-            </select>
-            <input type="text" name="postal_code" placeholder="Postal Code" required>
-          </div>
-          <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
-          <div class="address-label">
-            <label>Label As:</label>
-            <input type="radio" name="address_label" value="Home" checked> Home
-            <input type="radio" name="address_label" value="Work"> Work
-          </div>
-          <div class="form-actions">
-            <button type="submit" class="btn-submit">Save Address</button>
-          </div>
+            <h3>Delivery Address</h3>
+            <div class="form-row">
+                <input type="text" id="fullName" placeholder="Full Name">
+                <input type="tel" id="phoneNumber" placeholder="Phone Number">
+            </div>
+            <div class="form-row">
+                <select name="region" id="region" required>
+                    <option value="">Select Region</option>
+                </select>
+                <select name="province" id="province" required>
+                    <option value="">Select Province</option>
+                </select>
+                <select name="city" id="city" required>
+                    <option value="">Select City</option>
+                </select>
+                <select name="barangay" id="barangay" required>
+                    <option value="">Select Barangay</option>
+                </select>
+                <input type="text" name="postal_code" placeholder="Postal Code" required>
+            </div>
+            <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
+            <div class="address-label">
+                <label>Label As:</label>
+                <input type="radio" name="address_label" value="Home" checked> Home
+                <input type="radio" name="address_label" value="Work"> Work
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn-submit">Save Address</button>
+            </div>
         </form>
         <hr>
-
+        
+        <!-- Products Ordered -->
         <div class="checkout-section" id="productsOrdered">
-          <h3>Products Ordered</h3>
-          <div id="orderedItems"></div>
+            <h3>Products Ordered</h3>
+            <div id="orderedItems"></div>
         </div>
         <hr>
         
+        <!-- Payment & Delivery Method -->
         <div class="checkout-section">
-          <h3>Payment Method</h3>
-          <label><input type="radio" name="payment_method" value="gcash" checked> GCash</label>
-          <label><input type="radio" name="payment_method" value="cod"> Cash on Delivery</label>
-          <label><input type="radio" name="payment_method" value="cop"> Cash on Pick-up</label>
+            <h3>Payment & Delivery Method</h3>
+            <div class="form-row" style="grid-template-columns: 1fr;">
+                <div class="form-field">
+                    <label for="paymentMethod">Select Payment and Delivery Option</label>
+                    <select id="paymentMethod" name="payment_method" required onchange="toggleAddressSection()">
+                        <option value="">Select Payment Method</option>
+                        <option value="gcash-delivery">GCash - Delivery</option>
+                        <option value="gcash-pickup">GCash - Pick-up</option>
+                        <option value="cash-delivery">Cash - Delivery</option>
+                        <option value="cash-pickup">Cash - Pick-up</option>
+                    </select>
+                </div>
+            </div>
         </div>
         <hr>
         
         <!-- Order Summary -->
-    <div class="checkout-section">
-      <h3>Order Summary</h3>
-      <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
-      <div id="discountBreakdown" style="display: none; margin: 10px 0; padding: 10px; background: #f0f8ff; border-radius: 6px; border-left: 3px solid #28a745;">
-        <div class="summary-row discount-row" style="color: #28a745; font-size: 13px;">
-          <span id="discountLabel"></span>
-          <span id="discountAmount"></span>
+        <div class="checkout-section">
+            <h3>Order Summary</h3>
+            <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
+            <div id="discountBreakdown" style="display: none;"></div>
+            <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
+            <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
         </div>
-      </div>
-      <div class="summary-row total" style="font-weight: bold; font-size: 18px; border-top: 2px solid #8B4513; padding-top: 10px; margin-top: 10px;">
-        <span>Total:</span><span id="checkoutTotal">₱0.00</span>
-      </div>
-      <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
-    </div>
-  </div>
+    </div> 
 </div>
 
     <!-- Toast Container -->

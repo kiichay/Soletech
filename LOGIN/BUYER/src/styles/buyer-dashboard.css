@@ -1732,9 +1732,28 @@
     }
 }
 
-/* PARA SA CHECKOUT DAPIT */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* PARA SA CHECKOUT DAPIT */
+
+/* COMPLETE CHECKOUT MODAL CSS */
 
 /* Modal Overlay */
 .checkout-modal-overlay {
@@ -1926,7 +1945,8 @@
 select[name="region"],
 select[name="province"],
 select[name="city"],
-select[name="barangay"] {
+select[name="barangay"],
+#paymentMethod {
   cursor: pointer;
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238B4513' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") !important;
   background-repeat: no-repeat !important;
@@ -1944,7 +1964,8 @@ select[name="barangay"] {
 select[name="region"]:focus,
 select[name="province"]:focus,
 select[name="city"]:focus,
-select[name="barangay"]:focus {
+select[name="barangay"]:focus,
+#paymentMethod:focus {
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23654321' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") !important;
 }
 
@@ -2055,34 +2076,133 @@ select[name="barangay"]:focus {
   box-shadow: none;
 }
 
-/* Enhanced Payment Method */
-.checkout-section label:has(input[type="radio"]) {
-  display: block;
-  margin: 12px 0;
-  font-size: 14px;
-  cursor: pointer;
-  padding: 12px 16px;
-  background: #faf8f6;
-  border: 2px solid #f0ebe5;
-  border-radius: 8px;
-  transition: all 0.2s ease;
-  font-weight: 500;
+/* Payment Dropdown Field Styling */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.checkout-section label:has(input[type="radio"]):hover {
-  background: #f5f3f0;
-  border-color: #e8ddd4;
-}
-
-.checkout-section label:has(input[type="radio"]:checked) {
-  background: rgba(139, 69, 19, 0.05);
-  border-color: #8B4513;
+.form-field label {
+  font-size: 13px;
+  font-weight: 600;
   color: #8B4513;
+  margin-bottom: 4px;
 }
 
-.checkout-section input[type="radio"] {
-  margin-right: 12px;
-  accent-color: #8B4513;
+.form-field select {
+  padding: 12px 16px;
+  border: 2px solid #e8ddd4;
+  border-radius: 8px;
+  font-size: 14px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #2d1810;
+  font-family: inherit;
+  font-weight: 400;
+}
+
+.form-field select:focus {
+  outline: none;
+  border-color: #8B4513;
+  box-shadow: 0 0 0 3px rgba(139, 69, 19, 0.1);
+  background: #fefefe;
+}
+
+.form-field select option {
+  padding: 10px;
+  font-size: 14px;
+}
+
+.form-field select option:hover {
+  background: #f5f3f0;
+}
+
+/* Style for empty option */
+.form-field select option[value=""] {
+  color: #a1887f;
+}
+
+/* Delivery Options Container */
+.delivery-options-container,
+#deliveryOptions {
+  margin-top: 16px;
+  padding: 16px;
+  background: #faf8f6;
+  border-radius: 8px;
+  border: 1px solid #e8ddd4;
+  display: flex;
+  gap: 10px;
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    max-height: 0;
+    padding: 0 16px;
+  }
+  to {
+    opacity: 1;
+    max-height: 100px;
+    padding: 16px;
+  }
+}
+
+.delivery-option-item {
+  flex: 1;
+  display: block;
+  cursor: pointer;
+  border: 2px solid #e8ddd4;
+  border-radius: 6px;
+  padding: 10px 16px;
+  background: white;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.delivery-option-item:hover {
+  border-color: #c1a584;
+  background: #fefefe;
+}
+
+.delivery-option-item input[type="radio"] {
+  display: none;
+}
+
+.delivery-option-item:has(input[type="radio"]:checked) {
+  border-color: #8B4513;
+  background: rgba(139, 69, 19, 0.08);
+}
+
+.delivery-option-text {
+  font-size: 14px;
+  color: #2d1810;
+  display: block;
+}
+
+.delivery-option-item:has(input[type="radio"]:checked) .delivery-option-text {
+  color: #8B4513;
+  font-weight: 600;
+}
+
+/* Address Section Toggle Animation */
+#addressForm {
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+#addressForm[style*="display: none"] {
+  opacity: 0;
+  max-height: 0;
+  padding: 0;
+  margin: 0;
+}
+
+#addressForm[style*="display: block"] {
+  opacity: 1;
+  max-height: 2000px;
 }
 
 /* Enhanced Products Ordered Section */
@@ -2186,6 +2306,17 @@ select[name="barangay"]:focus {
   margin: 16px -4px 0 -4px;
 }
 
+#discountBreakdown {
+  margin: 8px 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+#discountBreakdown > div {
+  padding: 4px 0;
+}
+
 /* Loading States */
 .btn-submit:disabled,
 .btn-placeorder:disabled {
@@ -2202,6 +2333,31 @@ select[name="barangay"]:focus {
 
 .form-field-error {
   border-color: #e74c3c !important;
+}
+
+/* Animation for form validation */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+.form-field-error {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* Smooth transitions for all interactive elements */
+.checkout-modal-container *:focus {
+  transition: all 0.2s ease;
+}
+
+/* Enhanced visual hierarchy */
+.checkout-section:first-of-type {
+  border-top: none;
+}
+
+.checkout-section:last-of-type {
+  border-bottom: none;
 }
 
 /* Mobile Responsiveness */
@@ -2243,6 +2399,10 @@ select[name="barangay"]:focus {
     width: 100%;
     justify-content: center;
   }
+  
+  .delivery-options-container {
+    flex-direction: column;
+  }
 }
 
 @media (max-width: 480px) {
@@ -2272,40 +2432,40 @@ select[name="barangay"]:focus {
   }
 }
 
-/* Animation for form validation */
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-5px); }
-  75% { transform: translateX(5px); }
+/* Payment Method Section Spacing */
+.checkout-section:has(#paymentMethod) {
+  padding-bottom: 10px !important;
 }
 
-.form-field-error {
-  animation: shake 0.5s ease-in-out;
+/* Pickup Location Spacing */
+#pickupLocationInfo {
+  margin-top: 0 !important;
+  margin-bottom: 24px !important;
 }
 
-/* Smooth transitions for all interactive elements */
-.checkout-modal-container *:focus {
-  transition: all 0.2s ease;
+/* Add spacing between form elements in payment section */
+.form-field {
+  margin-bottom: 0;
 }
 
-/* Enhanced visual hierarchy */
-.checkout-section:first-of-type {
-  border-top: none;
+.form-field + .delivery-options-container {
+  margin-top: 16px;
 }
 
-.checkout-section:last-of-type {
-  border-bottom: none;
-}
+
+
+
+
+
+
+
+
+
+
+
 
 
 /* ADDED SA SELLER NANI NGA PART  */
-
-
-
-
-
-
-
 
 
 .seller-info-section {
