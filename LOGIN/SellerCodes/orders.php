@@ -40,6 +40,61 @@ try {
     die("Connection failed: " . $e->getMessage());
 }
 
+// AUTO-CHECK FOR NEW PENDING ORDERS AND CREATE NOTIFICATIONS
+try {
+    // Get all pending orders for this seller
+    $checkOrdersStmt = $conn->prepare("
+        SELECT DISTINCT c.checkout_id, c.created_at,
+               COUNT(ci.checkout_id) as item_count,
+               GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') as product_names
+        FROM checkout c
+        LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
+        LEFT JOIN items i ON ci.product_id = i.shoe_id
+        WHERE c.status = 'Pending' AND i.seller_id = ?
+        GROUP BY c.checkout_id
+        ORDER BY c.created_at DESC
+    ");
+    $checkOrdersStmt->execute([$seller_Id]);
+    $pendingOrdersCheck = $checkOrdersStmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    foreach ($pendingOrdersCheck as $order) {
+        $notif_type = 'new_order';
+        $item_text = $order['item_count'] > 1 
+            ? "{$order['item_count']} items" 
+            : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
+        
+        $notif_message = "NEW ORDER: Order #{$order['checkout_id']} with {$item_text} is waiting for your review. Please accept or decline.";
+        
+        // Check if notification already exists for this order (to avoid duplicates)
+        $checkNotifStmt = $conn->prepare("
+            SELECT notif_id 
+            FROM notifications 
+            WHERE seller_id = ? 
+            AND notif_message LIKE ?
+            AND notif_type = ?
+        ");
+        $searchPattern = "%Order #{$order['checkout_id']}%";
+        $checkNotifStmt->execute([$seller_Id, $searchPattern, $notif_type]);
+        
+        // Only create notification if none exists for this order
+        if ($checkNotifStmt->rowCount() == 0) {
+            $insertNotifStmt = $conn->prepare("
+                INSERT INTO notifications 
+                (seller_id, shoe_id, notif_message, notif_type, notif_status, created_at) 
+                VALUES (?, NULL, ?, ?, 'unread', NOW())
+            ");
+            $insertNotifStmt->execute([
+                $seller_Id, 
+                $notif_message,
+                $notif_type
+            ]);
+        }
+    }
+} catch (Exception $e) {
+    // Silent fail - don't interrupt page load
+    error_log("Order notification check error: " . $e->getMessage());
+}
+
 // Handle AJAX requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     header('Content-Type: application/json');
@@ -50,9 +105,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     try {
         switch ($action) {
             case 'accept':
-                $stmt = $conn->prepare("UPDATE checkout SET status = 'To Receive' WHERE checkout_id = ?");
-                $stmt->execute([$checkout_id]);
-                echo json_encode(['success' => true, 'message' => 'Order accepted and moved to processing']);
+                // Start transaction for atomic operation
+                $conn->beginTransaction();
+                
+                try {
+                    // First, get all items in this order
+                    $stmt = $conn->prepare("
+                        SELECT ci.product_id, ci.quantity, i.shoe_stock, i.shoe_name
+                        FROM checkout_items ci
+                        JOIN items i ON ci.product_id = i.shoe_id
+                        WHERE ci.checkout_id = ? AND i.seller_id = ?
+                    ");
+                    $stmt->execute([$checkout_id, $seller_Id]);
+                    $orderItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                    
+                    if (empty($orderItems)) {
+                        throw new Exception("No items found for this order");
+                    }
+                    
+                    // Check if we have enough stock for all items
+                    foreach ($orderItems as $item) {
+                        if ($item['shoe_stock'] < $item['quantity']) {
+                            throw new Exception("Insufficient stock for " . $item['shoe_name'] . ". Available: " . $item['shoe_stock'] . ", Required: " . $item['quantity']);
+                        }
+                    }
+                    
+                    // Update stock for each item and record stock out
+                    foreach ($orderItems as $item) {
+                        // Reduce stock in items table
+                        $updateStmt = $conn->prepare("
+                            UPDATE items 
+                            SET shoe_stock = shoe_stock - ? 
+                            WHERE shoe_id = ? AND seller_id = ?
+                        ");
+                        $updateStmt->execute([$item['quantity'], $item['product_id'], $seller_Id]);
+                        
+                        // Record stock out in stock_in_out table
+                        $stockOutStmt = $conn->prepare("
+                            INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at) 
+                            VALUES (?, ?, 'OUT', ?, NOW())
+                        ");
+                        $stockOutStmt->execute([$item['product_id'], $seller_Id, $item['quantity']]);
+                    }
+                    
+                    // Update order status to accepted
+                    $statusStmt = $conn->prepare("UPDATE checkout SET status = 'To Receive' WHERE checkout_id = ?");
+                    $statusStmt->execute([$checkout_id]);
+                    
+                    // Commit transaction
+                    $conn->commit();
+
+                    // MARK NOTIFICATION AS READ
+                    try {
+                        $updateOrderNotifStmt = $conn->prepare("
+                            UPDATE notifications 
+                            SET notif_status = 'read' 
+                            WHERE seller_id = ? 
+                            AND notif_type = 'new_order'
+                            AND notif_message LIKE ?
+                            AND notif_status = 'unread'
+                        ");
+                        $orderSearchPattern = "%Order #{$checkout_id}%";
+                        $updateOrderNotifStmt->execute([$seller_Id, $orderSearchPattern]);
+                    } catch (Exception $e) {
+                        error_log("Order notification update error: " . $e->getMessage());
+                    }
+                    
+                    echo json_encode(['success' => true, 'message' => 'Order accepted and inventory updated']);
+                } catch (Exception $e) {
+                    // Rollback transaction on error
+                    $conn->rollback();
+                    throw $e;
+                }
                 break;
                 
             case 'decline':
@@ -312,7 +436,8 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
                                     <?php foreach ($pendingOrders as $order): ?>
                                         <tr>
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
-                                            <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td>
+                                            <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
+                                            <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
                                             <td>
                                                 <?php if (($order['item_count'] ?? 0) > 1): ?>
                                                     <?= $order['item_count'] ?> items
@@ -365,7 +490,8 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
                                     <?php foreach ($processingOrders as $order): ?>
                                         <tr>
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
-                                            <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td>
+                                            <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
+                                            <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
                                             <td>
                                                 <?php if (($order['item_count'] ?? 0) > 1): ?>
                                                     <?= $order['item_count'] ?> items
@@ -418,7 +544,8 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
                                     <?php foreach ($completedOrders as $order): ?>
                                         <tr>
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
-                                            <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td>
+                                            <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
+                                            <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
                                             <td>
                                                 <?php if (($order['item_count'] ?? 0) > 1): ?>
                                                     <?= $order['item_count'] ?> items
@@ -467,7 +594,8 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
                                     <?php foreach ($cancelledOrders as $order): ?>
                                         <tr>
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
-                                            <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td>
+                                            <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
+                                            <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
                                             <td>
                                                 <?php if (($order['item_count'] ?? 0) > 1): ?>
                                                     <?= $order['item_count'] ?> items
