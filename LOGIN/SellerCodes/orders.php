@@ -151,7 +151,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     // Update order status to accepted
                     $statusStmt = $conn->prepare("UPDATE checkout SET status = 'To Receive' WHERE checkout_id = ?");
                     $statusStmt->execute([$checkout_id]);
-                    
+
+                    //Insert to the delivery
+                    $delivery = $conn->prepare("
+                        INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee)
+                        VALUES (?, ?, ?, ?, ?)
+                    ");
+                    $delivery->execute([$checkout_id, $seller_Id, NULL, 'Pending', NULL]);
+
+
                     // Commit transaction
                     $conn->commit();
 
