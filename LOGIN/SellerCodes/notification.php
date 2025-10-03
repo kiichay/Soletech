@@ -2,7 +2,7 @@
 session_start();
 
  if (!isset($_SESSION['user_id'])) {
-    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    header("Location: /LOGIN/login.php");
     exit;
 }
 
@@ -21,6 +21,23 @@ try {
     $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
+    // Handle POST actions
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (isset($_POST['mark_read']) && isset($_POST['notif_id'])) {
+            $stmt = $pdo->prepare("UPDATE notifications SET notif_status = 'read' WHERE notif_id = ? AND seller_id = ?");
+            $stmt->execute([$_POST['notif_id'], $seller_Id]);
+            header("Location: notification.php?filter=" . $filter);
+            exit;
+        }
+        
+        if (isset($_POST['mark_all_read'])) {
+            $stmt = $pdo->prepare("UPDATE notifications SET notif_status = 'read' WHERE seller_id = ? AND notif_status = 'unread'");
+            $stmt->execute([$seller_Id]);
+            header("Location: notification.php?filter=" . $filter);
+            exit;
+        }
+    }
+
     // Fetch notifications depending on filter
     $sql = "SELECT * FROM notifications WHERE seller_id = ? ";
     if ($filter === 'unread') {
@@ -31,6 +48,11 @@ try {
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$seller_Id]);
     $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Get unread count for badge
+    $unreadStmt = $pdo->prepare("SELECT COUNT(*) as unread_count FROM notifications WHERE seller_id = ? AND notif_status = 'unread'");
+    $unreadStmt->execute([$seller_Id]);
+    $unreadCount = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_count'];
 
 } catch (PDOException $e) {
     die("DB Connection failed: " . $e->getMessage());
@@ -62,10 +84,10 @@ try {
                 <ul>
                     <li><a href="home.php">Home</a></li>
                     <li><a href="myitems.php">My Items</a></li>
-                    <li><a href="inventory.php" class="active">Inventory</a></li>
+                    <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox</a></li>
-                    <li><a href="notification.php">Notification</a></li>
+                    <li><a href="notification.php" class="active">Notification</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
                     <li><a href="designs.php">Designs</a></li>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
@@ -78,7 +100,7 @@ try {
             <div class="content-container">
                 <!-- Header -->
                 <header class="page-header">
-                    <h1>Notification</h1>
+                    <h1>Notifications</h1>
                     <div class="header-actions">
                         <div class="profile-circle">
                             <img src="images/profile.jpg" alt="Profile" class="profile-img">
@@ -89,47 +111,171 @@ try {
                 <!-- Notifications Section -->
                 <section class="notifications">
                     <div class="notif-header">
-                        <span>Today</span>
-                        <div class="filter-btns">
-                            <a href="notification.php?filter=all">
-                                <button class="<?php echo ($filter=='all') ? 'active' : ''; ?>">All</button>
-                            </a>
-                            <a href="notification.php?filter=unread">
-                                <button class="<?php echo ($filter=='unread') ? 'active' : ''; ?>">Unread</button>
-                            </a>
+                        <span>All Notifications</span>
+                        <div class="notif-actions">
+                            <div class="filter-btns">
+                                <a href="notification.php?filter=all">
+                                    <button class="<?php echo ($filter=='all') ? 'active' : ''; ?>">All</button>
+                                </a>
+                                <a href="notification.php?filter=unread">
+                                    <button class="<?php echo ($filter=='unread') ? 'active' : ''; ?>">
+                                        Unread
+                                        <?php if ($unreadCount > 0): ?>
+                                            <span class="notification-badge"><?php echo $unreadCount; ?></span>
+                                        <?php endif; ?>
+                                    </button>
+                                </a>
+                            </div>
+                            <?php if (!empty($notifications) && $unreadCount > 0): ?>
+                                <form method="POST" style="display: inline;">
+                                    <button type="submit" name="mark_all_read" class="btn-mark-all">
+                                        <i class="fas fa-check"></i> <!--Mark All Read-->
+                                    </button>
+                                </form>
+                            <?php endif; ?>
                         </div>
                     </div>
-    
-                    <?php
-                    $today = date("Y-m-d");
-                    $thisWeek = date("Y-m-d", strtotime("-7 days"));
 
+                    <?php
                     if (!empty($notifications)) {
+                        $today = date("Y-m-d");
+                        $thisWeek = date("Y-m-d", strtotime("-7 days"));
+                        
+                        // Group notifications by date
+                        $todayNotifs = [];
+                        $weekNotifs = [];
+                        $olderNotifs = [];
+                        
                         foreach ($notifications as $notif) {
                             $date = date("Y-m-d", strtotime($notif['created_at']));
-    
-                            if ($date == $today) {
-                                echo '<div class="notif-card '.($notif['notif_status']=="unread" ? "unread" : "").'">'
-                                    .htmlspecialchars($notif['notif_message']).'</div>';
+                            if ($date >= $today) {
+                                $todayNotifs[] = $notif;
+                            } elseif ($date >= $weekAgo && $date < $today) {
+                                $weekNotifs[] = $notif;
+                            } else {
+                                $olderNotifs[] = $notif;
+                            }
+                        }
+                        
+                        // Display Today's notifications
+                        if (!empty($todayNotifs)) {
+                            echo '<div class="notif-section-header"><i class="fas fa-calendar-day"></i><span>Today</span></div>';
+                            
+                            foreach ($todayNotifs as $notif) {
+                                $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
+                                ?>
+                                <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
+                                    <div class="notif-content">
+                                        <div class="notif-icon">
+                                            <i class="fas <?php echo $icon; ?>"></i>
+                                        </div>
+                                        <div class="notif-text">
+                                            <p><?php echo htmlspecialchars($notif['notif_message']); ?></p>
+                                            <span class="notif-time"><?php echo date('g:i A', strtotime($notif['created_at'])); ?></span>
+                                        </div>
+                                    </div>
+                                    <div class="notif-actions-btn">
+                                        <?php if ($notif['notif_status'] == 'unread'): ?>
+                                            <form method="POST" style="display: inline;">
+                                                <input type="hidden" name="notif_id" value="<?php echo $notif['notif_id']; ?>">
+                                                <button type="submit" name="mark_read" class="mark-read-btn" title="Mark as read">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                        <?php if ($notif['shoe_id']): ?>
+                                            <a href="inventory.php" class="view-item-btn" title="View in inventory">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <?php
+                            }
+                        }
+                        
+                        // Display This Week's notifications
+                        if (!empty($weekNotifs)) {
+                            echo '<div class="notif-section-header"><i class="fas fa-calendar-week"></i><span>This Week</span></div>';
+                            
+                            foreach ($weekNotifs as $notif) {
+                                $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
+                                ?>
+                                <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
+                                    <div class="notif-content">
+                                        <div class="notif-icon">
+                                            <i class="fas <?php echo $icon; ?>"></i>
+                                        </div>
+                                        <div class="notif-text">
+                                            <p><?php echo htmlspecialchars($notif['notif_message']); ?></p>
+                                            <span class="notif-time"><?php echo date('M j, g:i A', strtotime($notif['created_at'])); ?></span>
+                                        </div>
+                                    </div>
+                                    <div class="notif-actions-btn">
+                                        <?php if ($notif['notif_status'] == 'unread'): ?>
+                                            <form method="POST" style="display: inline;">
+                                                <input type="hidden" name="notif_id" value="<?php echo $notif['notif_id']; ?>">
+                                                <button type="submit" name="mark_read" class="mark-read-btn" title="Mark as read">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                        <?php if ($notif['shoe_id']): ?>
+                                            <a href="inventory.php" class="view-item-btn" title="View in inventory">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <?php
+                            }
+                        }
+                        
+                        // Display Older notifications
+                        if (!empty($olderNotifs)) {
+                            echo '<div class="notif-section-header"><i class="fas fa-history"></i><span>Older</span></div>';
+                            
+                            foreach ($olderNotifs as $notif) {
+                                $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
+                                ?>
+                                <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
+                                    <div class="notif-content">
+                                        <div class="notif-icon">
+                                            <i class="fas <?php echo $icon; ?>"></i>
+                                        </div>
+                                        <div class="notif-text">
+                                            <p><?php echo htmlspecialchars($notif['notif_message']); ?></p>
+                                            <span class="notif-time"><?php echo date('M j, Y g:i A', strtotime($notif['created_at'])); ?></span>
+                                        </div>
+                                    </div>
+                                    <div class="notif-actions-btn">
+                                        <?php if ($notif['notif_status'] == 'unread'): ?>
+                                            <form method="POST" style="display: inline;">
+                                                <input type="hidden" name="notif_id" value="<?php echo $notif['notif_id']; ?>">
+                                                <button type="submit" name="mark_read" class="mark-read-btn" title="Mark as read">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                        <?php if ($notif['shoe_id']): ?>
+                                            <a href="inventory.php" class="view-item-btn" title="View in inventory">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <?php
                             }
                         }
                     } else {
-                        echo "<p>No notifications found.</p>";
-                    }
-                    ?>
-
-                    <div class="notif-header"><span>This Week</span></div>
-    
-                    <?php
-                    if (!empty($notifications)) {
-                        foreach ($notifications as $notif) {
-                            $date = date("Y-m-d", strtotime($notif['created_at']));
-
-                            if ($date < $today && $date >= $thisWeek) {
-                                echo '<div class="notif-card '.($notif['notif_status']=="unread" ? "unread" : "").'">'
-                                    .htmlspecialchars($notif['notif_message']).'</div>';
-                            }
-                        }
+                        // Empty state
+                        ?>
+                        <div class="empty-notifications">
+                            <i class="fas fa-bell-slash"></i>
+                            <h3>No notifications</h3>
+                            <p>You're all caught up! Check back later for updates.</p>
+                        </div>
+                        <?php
                     }
                     ?>
                 </section>
@@ -138,5 +284,7 @@ try {
         </main>
 
     </div>
+
+    <script src="js/notification.js"></script>
 </body>
 </html>

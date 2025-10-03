@@ -245,7 +245,7 @@ function prepareProductData($row) {
 
                             <!-- NEW Badge for items less than 7 days old -->
                             <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
-                                <div class="new-badge absolute top-0 right-0 bg-green-500 text-white px-2 py-1 text-xs font-bold uppercase">
+                                <div class="new-badge absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
                                     NEW
                                 </div>
                             <?php endif; ?>

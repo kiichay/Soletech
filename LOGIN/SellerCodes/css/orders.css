@@ -114,7 +114,7 @@
 .orders-tabs {
     display: flex;
     margin-bottom: 0px;
-    margin-left: -11px;
+    margin-left: 5px;
 }
 
 .tab-btn {
@@ -148,8 +148,25 @@
     padding: 15px;
     box-shadow: 0px 2px 6px rgba(0,0,0,0.1);
     overflow-x: auto;
-    width: 103%;
-    margin-left: -16px;
+    width: 100%;
+    margin-left: 0;
+    max-height: 540px;
+    overflow-y: auto;
+}
+/* Hide the scrollbar */
+.orders-table-container::-webkit-scrollbar {
+    width: 6px;
+    /* height: 0; */
+}
+
+.orders-table-container::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 3px;
+}
+
+.orders-table-container::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 3px;
 }
 
 .orders-table {

@@ -94,7 +94,7 @@ async function updatepayMethodDate(checkoutId, newDate) {
     }
 }
 
-// Fixed image path function to match fetch-checkoutOrders.php
+// Fixed image path function
 function getFirstProductImage(imagePath) {
     if (!imagePath || imagePath === 'null' || imagePath === '') {
         return './images/placeholder.jpg';
@@ -128,6 +128,8 @@ function renderOrderModal(order) {
     
     modalTitle.textContent = `Order #${order.checkout_id}`;
     
+    // <span class="info-value">${order.fname || ''} ${order.lname || ''}</span>
+
     let modalContent = `
         <div class="order-info-section">
             <div class="buyer-info">
@@ -135,7 +137,7 @@ function renderOrderModal(order) {
                 <div class="info-grid">
                     <div class="info-item">
                         <span class="info-label">Name:</span>
-                        <span class="info-value">${order.fname || ''} ${order.lname || ''}</span>
+                        <span class="info-value">${order.full_name || ''}</span>
                     </div>
                     <div class="info-item">
                         <span class="info-label">Email:</span>
@@ -897,6 +899,22 @@ style.textContent = `
         animation: slideInModal 0.3s ease;
     }
     
+    /* Hide the scrollbar */
+    .modal-content::-webkit-scrollbar {
+      width: 6px;
+      /* height: 0; */
+    }
+
+    .modal-content::-webkit-scrollbar-thumb {
+       background: transparent;
+       border-radius: 3px;
+    }
+
+    .modal-content::-webkit-scrollbar-track {
+      background: transparent;
+     border-radius: 3px;
+    }
+    
     @keyframes slideInModal {
         from {
             transform: translateY(-50px);
@@ -1158,7 +1176,7 @@ style.textContent = `
     
     .info-label {
         font-weight: 600;
-        min-width: 157px;
+        min-width: 170px;
         color: #555;
     }
     

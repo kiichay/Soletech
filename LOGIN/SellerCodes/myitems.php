@@ -106,8 +106,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         
         // Convert hex colors to color names
         $colorNames = [];
-        if (isset($_POST['colors'])) {
-            $colorNames = hexToColorNames($_POST['colors']);
+        if (isset($_POST['colors']) && isset($_POST['color_names'])) {
+            $hexColors = $_POST['colors'];
+            $colorNamesInput = $_POST['color_names'];
+    
+            for ($i = 0; $i < count($hexColors); $i++) {
+                if (isset($colorNamesInput[$i])) {
+                    // Store custom colors with their hex value embedded
+                    $colorMapping = getColorMapping();
+                    if (!isset($colorMapping[$hexColors[$i]])) {
+                        // This is a custom color, store it as "ColorName|#hexvalue"
+                        $colorNames[] = $colorNamesInput[$i] . '|' . $hexColors[$i];
+                    } else {
+                        // Standard color, just store the name
+                        $colorNames[] = $colorNamesInput[$i];
+                    }
+                }
+            }
         }
         
         // Prepare colors and sizes as JSON
@@ -166,8 +181,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     try {
         // Convert hex colors to color names
         $colorNames = [];
-        if (isset($_POST['colors'])) {
-            $colorNames = hexToColorNames($_POST['colors']);
+        if (isset($_POST['colors']) && isset($_POST['color_names'])) {
+            $hexColors = $_POST['colors'];
+            $colorNamesInput = $_POST['color_names'];
+    
+            for ($i = 0; $i < count($hexColors); $i++) {
+                if (isset($colorNamesInput[$i])) {
+                    // Store custom colors with their hex value embedded
+                   $colorMapping = getColorMapping();
+                    if (!isset($colorMapping[$hexColors[$i]])) {
+                        // This is a custom color, store it as "ColorName|#hexvalue"
+                        $colorNames[] = $colorNamesInput[$i] . '|' . $hexColors[$i];
+                    } else {
+                        // Standard color, just store the name
+                        $colorNames[] = $colorNamesInput[$i];
+                    }
+                }
+            }
         }
         
         $colors = json_encode($colorNames);
@@ -319,20 +349,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// Fetch items with wholesale tiers
+// Fetch items with wholesale tiers AND sold quantities
 $stmt = $pdo->prepare("
     SELECT i.*, 
+           COALESCE(sold.total_sold, 0) as shoe_sold,
            GROUP_CONCAT(
                CONCAT(wt.min_quantity, ':', wt.max_quantity, ':', wt.wholesale_discount) 
                SEPARATOR '|'
            ) as wholesale_tiers
     FROM items i 
     LEFT JOIN wholesale_tiers wt ON i.shoe_id = wt.shoe_id 
+    LEFT JOIN (
+        SELECT 
+            shoe_id, 
+            SUM(restock_quantity) as total_sold
+        FROM stock_in_out 
+        WHERE movement_type = 'OUT' 
+        AND seller_id = ?
+        GROUP BY shoe_id
+    ) sold ON i.shoe_id = sold.shoe_id
     WHERE i.seller_id = ? 
     GROUP BY i.shoe_id 
     ORDER BY i.created_at DESC
 ");
-$stmt->execute([$seller_Id]);
+$stmt->execute([$seller_Id, $seller_Id]);
 $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Function to truncate text
@@ -432,7 +472,6 @@ function getWholesaleTiers($pdo, $shoe_id) {
                     <!-- Search Section -->
                     <section class="search-section">
                         <span class="items-count">My Items (<?php echo count($items); ?>)</span>
-                        <!-- <span class="items-count" id="itemsCount">My Items (<span id="totalItemsCount"><?php echo count($items); ?></span>)</span> -->
                         
                         <!-- Pagination Controls -->
                         <div id="paginationControls" class="pagination-container">
@@ -514,7 +553,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                                     </div>
                                     <div class="item-actions">
                                         <div class="item-stats">
-                                            <div class="sold-count"><?php echo $item['shoe_stock']; ?> Stock</div>
+                                            <div class="sold-count"><?php echo $item['shoe_sold']; ?> Sold</div>
                                             <?php if (!empty($item['shoe_sale']) && $item['shoe_sale'] > 0): ?>
                                                 <div class="sale-badge">SALE <?php echo number_format($item['shoe_sale'], 0); ?>%</div>
                                             <?php endif; ?>
@@ -780,6 +819,16 @@ function getWholesaleTiers($pdo, $shoe_id) {
                         <div class="color-option" style="background-color: #E62727" data-color="#E62727" data-name="Red" title="Red"></div>
                         <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>
+                    <div class="custom-color-container">
+    <div class="custom-color-input-group">
+        <input type="color" id="customColorPicker" value="#ffffff" class="custom-color-input">
+        <input type="text" id="customColorName" placeholder="Color name" class="custom-color-name">
+        <button type="button" onclick="addCustomColor()" class="add-custom-color-btn">
+            <i class="fas fa-plus"></i> Add
+        </button>
+    </div>
+    <div class="custom-colors-grid" id="customColorsGrid"></div>
+</div>
                 </div>
 
                 <div class="form-group">
@@ -925,6 +974,16 @@ function getWholesaleTiers($pdo, $shoe_id) {
                         <div class="color-option" style="background-color: #E62727" data-color="#E62727" data-name="Red" title="Red"></div>
                         <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>
+                    <div class="custom-color-container">
+    <div class="custom-color-input-group">
+        <input type="color" id="editCustomColorPicker" value="#ffffff" class="custom-color-input">
+        <input type="text" id="editCustomColorName" placeholder="Color name" class="custom-color-name">
+        <button type="button" onclick="addCustomColorEdit()" class="add-custom-color-btn">
+            <i class="fas fa-plus"></i> Add
+        </button>
+    </div>
+    <div class="custom-colors-grid" id="editCustomColorsGrid"></div>
+</div>
                 </div>
 
                 <div class="form-group">

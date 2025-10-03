@@ -45,7 +45,285 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeAlerts();
     initializeWholesaleTiers();
     initializePagination();
+    initializeCustomColors();
+    enhanceEditFunction();
 });
+
+let customColors = [];
+
+// Initialize custom colors functionality
+function initializeCustomColors() {
+    // Set up event listeners for color pickers
+    const colorPicker = document.getElementById('customColorPicker');
+    const editColorPicker = document.getElementById('editCustomColorPicker');
+    
+    if (colorPicker) {
+        colorPicker.addEventListener('input', function() {
+            document.getElementById('customColorName').focus();
+        });
+    }
+    
+    if (editColorPicker) {
+        editColorPicker.addEventListener('input', function() {
+            document.getElementById('editCustomColorName').focus();
+        });
+    }
+}
+
+// Add a custom color in the Add Item modal
+function addCustomColor() {
+    const colorPicker = document.getElementById('customColorPicker');
+    const colorName = document.getElementById('customColorName');
+    const customColorsGrid = document.getElementById('customColorsGrid');
+    
+    if (!colorPicker || !colorName || !customColorsGrid) return;
+    
+    const hexColor = colorPicker.value;
+    const name = colorName.value.trim();
+    
+    if (!name) {
+        showNotification('Please enter a color name', 'error');
+        colorName.focus();
+        return;
+    }
+    
+    // Check if color already exists
+    if (selectedColors.includes(hexColor)) {
+        showNotification('This color is already selected', 'warning');
+        return;
+    }
+    
+    // Add to custom colors array
+    customColors.push({
+        hex: hexColor,
+        name: name
+    });
+    
+    // Add to selected colors
+    selectedColors.push(hexColor);
+    
+    // Create color element
+    const colorElement = createCustomColorElement(hexColor, name, true);
+    customColorsGrid.appendChild(colorElement);
+    
+    // Reset inputs
+    colorName.value = '';
+    colorPicker.value = '#ffffff';
+    
+    showNotification(`Custom color "${name}" added`, 'success');
+}
+
+// Add a custom color in the Edit Item modal
+function addCustomColorEdit() {
+    const colorPicker = document.getElementById('editCustomColorPicker');
+    const colorName = document.getElementById('editCustomColorName');
+    const customColorsGrid = document.getElementById('editCustomColorsGrid');
+    
+    if (!colorPicker || !colorName || !customColorsGrid) return;
+    
+    const hexColor = colorPicker.value;
+    const name = colorName.value.trim();
+    
+    if (!name) {
+        showNotification('Please enter a color name', 'error');
+        colorName.focus();
+        return;
+    }
+    
+    // Check if color already exists
+    if (selectedColors.includes(hexColor)) {
+        showNotification('This color is already selected', 'warning');
+        return;
+    }
+    
+    // Add to custom colors array
+    customColors.push({
+        hex: hexColor,
+        name: name
+    });
+    
+    // Add to selected colors
+    selectedColors.push(hexColor);
+    
+    // Create color element
+    const colorElement = createCustomColorElement(hexColor, name, true);
+    customColorsGrid.appendChild(colorElement);
+    
+    // Reset inputs
+    colorName.value = '';
+    colorPicker.value = '#ffffff';
+    
+    showNotification(`Custom color "${name}" added`, 'success');
+}
+
+// Create a custom color element
+function createCustomColorElement(hexColor, name, selected = false) {
+    const colorDiv = document.createElement('div');
+    colorDiv.className = `custom-color-option${selected ? ' selected' : ''}`;
+    colorDiv.style.backgroundColor = hexColor;
+    colorDiv.dataset.color = hexColor;
+    colorDiv.dataset.name = name;
+    
+    // Add tooltip with name
+    const tooltip = document.createElement('div');
+    tooltip.className = 'color-name-tooltip';
+    tooltip.textContent = name;
+    colorDiv.appendChild(tooltip);
+    
+    // Add remove button
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'remove-custom-color';
+    removeBtn.innerHTML = '<i class="fas fa-times"></i>';
+    removeBtn.onclick = function(e) {
+        e.stopPropagation();
+        removeCustomColor(hexColor, colorDiv);
+    };
+    colorDiv.appendChild(removeBtn);
+    
+    // Add click event to toggle selection
+    colorDiv.addEventListener('click', function() {
+        toggleCustomColorSelection(this);
+    });
+    
+    return colorDiv;
+}
+
+// Remove a custom color
+function removeCustomColor(hexColor, element) {
+    // Remove from selectedColors array
+    selectedColors = selectedColors.filter(c => c !== hexColor);
+    
+    // Remove from customColors array
+    customColors = customColors.filter(c => c.hex !== hexColor);
+    
+    // Remove element from DOM with animation
+    element.style.transform = 'scale(0.5)';
+    element.style.opacity = '0';
+    
+    setTimeout(() => {
+        element.remove();
+    }, 300);
+    
+    showNotification('Custom color removed', 'info');
+}
+
+// Toggle custom color selection
+function toggleCustomColorSelection(element) {
+    const hexColor = element.dataset.color;
+    
+    if (element.classList.contains('selected')) {
+        // Deselect
+        element.classList.remove('selected');
+        selectedColors = selectedColors.filter(c => c !== hexColor);
+    } else {
+        // Select
+        element.classList.add('selected');
+        selectedColors.push(hexColor);
+    }
+}
+
+// Function to restore custom colors in edit mode
+function restoreCustomColors(colorArray) {
+    const editCustomColorsGrid = document.getElementById('editCustomColorsGrid');
+    if (!editCustomColorsGrid) return;
+    
+    // Clear existing custom colors
+    editCustomColorsGrid.innerHTML = '';
+    customColors = [];
+    
+    // Add each custom color
+    colorArray.forEach(color => {
+        // Add to custom colors array
+        customColors.push({
+            hex: color.hex,
+            name: color.name
+        });
+        
+        // Create color element
+        const colorElement = createCustomColorElement(color.hex, color.name, selectedColors.includes(color.hex));
+        editCustomColorsGrid.appendChild(colorElement);
+    });
+}
+
+// Update the color mapping to include custom colors
+function updateColorMappingWithCustom() {
+    const customMapping = {};
+    
+    customColors.forEach(color => {
+        customMapping[color.hex] = color.name;
+    });
+    
+    return {...colorMapping, ...customMapping};
+}
+
+function enhanceEditFunction() {
+    const originalEditItem = window.editItem;
+    
+    window.editItem = function(itemId) {
+        originalEditItem(itemId);
+        
+        setTimeout(() => {
+            fetch(`get_item.php?shoe_id=${itemId}&include_colors=1`)
+                .then(res => res.json())
+                .then(data => {
+                    try {
+                        const colorNames = JSON.parse(data.shoe_color) || [];
+                        console.log("Retrieved color names:", colorNames);
+                        
+                        const customColorArray = [];
+                        const standardColors = [];
+                        
+                        colorNames.forEach(colorName => {
+                            // Check if custom color with embedded hex
+                            if (colorName.includes('|#')) {
+                                const parts = colorName.split('|');
+                                const name = parts[0];
+                                const hex = parts[1];
+                                
+                                customColorArray.push({
+                                    hex: hex,
+                                    name: name
+                                });
+                                
+                                if (!selectedColors.includes(hex)) {
+                                    selectedColors.push(hex);
+                                }
+                            }
+                            // Standard color
+                            else {
+                                const standardHex = nameToHexMapping[colorName];
+                                if (standardHex && !selectedColors.includes(standardHex)) {
+                                    selectedColors.push(standardHex);
+                                }
+                            }
+                        });
+                        
+                        console.log("Custom colors to restore:", customColorArray);
+                        restoreCustomColors(customColorArray);
+                    } catch (err) {
+                        console.error("Error processing colors for edit:", err);
+                    }
+                })
+                .catch(err => {
+                    console.error("Error fetching color data:", err);
+                });
+        }, 500);
+    };
+}
+
+// Helper function to generate a hex color from a name (fallback)
+function generateHexFromName(name) {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    let color = '#';
+    for (let i = 0; i < 3; i++) {
+        let value = (hash >> (i * 8)) & 0xFF;
+        color += ('00' + value.toString(16)).substr(-2);
+    }
+    return color;
+}
 
 /**
  * Initialize pagination
@@ -581,22 +859,44 @@ function populateItemDetailsModal(item) {
     }
     
     // Handle colors - convert color names back to hex for display
-    try {
-        const colorNames = JSON.parse(item.shoe_color) || [];
-        const colorsContainer = document.getElementById('modalColors');
-        
-        if (colorNames.length > 0) {
-            colorsContainer.innerHTML = colorNames.map(colorName => {
-                const hexColor = nameToHexMapping[colorName] || '#CCCCCC';
-                return `<div class="color-display-item" style="background-color: ${hexColor}" title="${colorName}"></div>`;
-            }).join('');
-        } else {
-            colorsContainer.innerHTML = '<p>No colors specified</p>';
-        }
-    } catch (e) {
-        console.error('Error parsing colors:', e);
-        document.getElementById('modalColors').innerHTML = '<p>Error loading colors</p>';
+    const colorsContainer = document.getElementById('modalColors');
+try {
+    let colorNames = [];
+    if (typeof item.shoe_color === 'string' && item.shoe_color) {
+        colorNames = JSON.parse(item.shoe_color);
+    } else if (Array.isArray(item.shoe_color)) {
+        colorNames = item.shoe_color;
     }
+    
+    if (colorNames && colorNames.length > 0) {
+        colorsContainer.innerHTML = colorNames.map(colorName => {
+            let hexColor;
+            let displayName = colorName;
+            
+            // Check if this is a custom color with embedded hex (format: "Name|#hex")
+            if (colorName.includes('|#')) {
+                const parts = colorName.split('|');
+                displayName = parts[0];
+                hexColor = parts[1];
+            }
+            // Handle standard colors from our mapping
+            else if (nameToHexMapping[colorName]) {
+                hexColor = nameToHexMapping[colorName];
+            }
+            // Fallback
+            else {
+                hexColor = '#CCCCCC';
+            }
+            
+            return `<div class="color-display-item" style="background-color: ${hexColor}" title="${displayName}"></div>`;
+        }).join('');
+    } else {
+        colorsContainer.innerHTML = '<p>No colors specified</p>';
+    }
+} catch (e) {
+    console.error('Error handling colors:', e);
+    colorsContainer.innerHTML = '<p>Error loading colors</p>';
+}
     
     // Handle sizes
     try {
@@ -1035,6 +1335,8 @@ function addHiddenInputs() {
     const existingInputs = form.querySelectorAll('input[name="colors[]"], input[name="sizes[]"]');
     existingInputs.forEach(input => input.remove());
     
+    const updatedMapping = updateColorMappingWithCustom();
+
     // Add color inputs
     selectedColors.forEach(color => {
         const input = document.createElement('input');
@@ -1042,6 +1344,16 @@ function addHiddenInputs() {
         input.name = 'colors[]';
         input.value = color;
         form.appendChild(input);
+
+        // Add color name input if available
+        const colorName = updatedMapping[color];
+        if (colorName) {
+            const nameInput = document.createElement('input');
+            nameInput.type = 'hidden';
+            nameInput.name = 'color_names[]';
+            nameInput.value = colorName;
+            form.appendChild(nameInput);
+        }
     });
     
     // Add size inputs
@@ -1173,6 +1485,8 @@ function addEditHiddenInputs() {
     // Remove existing hidden inputs
     const existingInputs = form.querySelectorAll('input[name="colors[]"], input[name="sizes[]"]');
     existingInputs.forEach(input => input.remove());
+
+    const updatedMapping = updateColorMappingWithCustom();
     
     // Add color inputs
     selectedColors.forEach(color => {
@@ -1181,6 +1495,15 @@ function addEditHiddenInputs() {
         input.name = 'colors[]';
         input.value = color;
         form.appendChild(input);
+
+        const colorName = updatedMapping[color];
+        if (colorName) {
+            const nameInput = document.createElement('input');
+            nameInput.type = 'hidden';
+            nameInput.name = 'color_names[]';
+            nameInput.value = colorName;
+            form.appendChild(nameInput);
+        }
     });
     
     // Add size inputs
@@ -1341,6 +1664,13 @@ function resetForm() {
     if (submitButton) {
         submitButton.disabled = false;
         submitButton.innerHTML = '<i class="fas fa-plus"></i> Create Item';
+    }
+
+    // Reset custom colors
+    customColors = [];
+    const customColorsGrid = document.getElementById('customColorsGrid');
+    if (customColorsGrid) {
+        customColorsGrid.innerHTML = '';
     }
     
     console.log('Form reset');
