@@ -113,6 +113,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                             $sellerDisplayName = getSellerDisplayName($productData);
                             $sellerFullName = getSellerFullName($productData);
                 ?>
+                <!-- In the product card's data attributes section -->
                 <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative" 
                     data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>" 
                     data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>" 
@@ -126,6 +127,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                     data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>" 
                     data-product-colors="<?= htmlspecialchars($productData['shoe_color']) ?>"
                     data-product-stock="<?= htmlspecialchars($productData['shoe_stock']) ?>"
+                    data-wholesale-tiers="<?= htmlspecialchars($productData['wholesale_tiers'] ?? '') ?>"
                     data-seller-id="<?= htmlspecialchars($productData['seller_id']) ?>"
                     data-seller-name="<?= htmlspecialchars($productData['seller_username']) ?>"
                     data-seller-firstname="<?= htmlspecialchars($productData['seller_firstname']) ?>"
@@ -192,26 +194,26 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                     </div>
 
                      <!-- ✅ SELLER SECTION HERE -->
-        <div class="seller-info-section">
-            <div class="seller-avatar">
-                <img id="modalSellerImage" src="" alt="Seller" class="seller-img" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">
-                <div id="modalSellerInitials" class="seller-initials" style="display: none; width: 50px; height: 50px; border-radius: 50%; background: #8B4513; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold;">S</div>
-            </div>
-            <div class="seller-details">
-                <h4 class="seller-name" id="modalSellerName" onclick="openSellerShop(currentProduct?.sellerId, this.textContent)" style="cursor: pointer; color: #8B4513; text-decoration: underline;">
-                    Loading seller...
-                </h4>
-               
-            </div>
-            <div class="seller-actions">
-                <button class="btn-message" onclick="messageSeller(currentProduct?.sellerId)">
-                    <i class="fas fa-comment"></i> Message
-                </button>
-                <!-- <button class="btn-view-shop" onclick="openSellerShop(currentProduct?.sellerId)">
-                    <i class="fas fa-store"></i> View Shop
-                </button> -->
-            </div>
-        </div>
+                  <div class="seller-info-section">
+                      <div class="seller-avatar">
+                          <img id="modalSellerImage" src="" alt="Seller" class="seller-img" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">
+                          <div id="modalSellerInitials" class="seller-initials" style="display: none; width: 50px; height: 50px; border-radius: 50%; background: #8B4513; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold;">S</div>
+                      </div>
+                      <div class="seller-details">
+                          <h4 class="seller-name" id="modalSellerName" onclick="openSellerShop(currentProduct?.sellerId, this.textContent)" style="cursor: pointer; color: #8B4513; text-decoration: underline;">
+                              Loading seller...
+                          </h4>
+                        
+                      </div>
+                      <div class="seller-actions">
+                          <button class="btn-message" onclick="messageSeller(currentProduct?.sellerId)">
+                              <i class="fas fa-comment"></i> Message
+                          </button>
+                          <!-- <button class="btn-view-shop" onclick="openSellerShop(currentProduct?.sellerId)">
+                              <i class="fas fa-store"></i> View Shop
+                          </button> -->
+                      </div>
+                  </div>
 
                     <div class="product-description">
                         <h3 class="description-title">Product Details</h3>
@@ -251,9 +253,18 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                           <span class="stock-unit">pcs</span>
                         </div>
                     </div>
+                    <!-- Special Requests -->
                     <div class="option-group">
-                        <label class="option-label">Customization<span style="color: #666; font-weight: normal;">(optional)</span></label>
-                        <textarea class="customization-input" placeholder="Any special customization requests..."></textarea>
+                        <label class="option-label">customization <span style="color: #666; font-weight: normal;">(optional)</span></label>
+                        
+                        <div style="background: #fffbf0; border: 1px solid #ffd966; padding: 10px 12px; margin-bottom: 10px; border-radius: 6px; display: flex; gap: 10px; align-items: start;">
+                            <span style="color: #ff9800; font-size: 16px; flex-shrink: 0;">💰</span>
+                            <p style="margin: 0; font-size: 12px; color: #7d5c00; line-height: 1.4;">
+                                <strong>Customization Notice:</strong> Additional fees may apply. The seller will contact you to confirm pricing and details before processing your order.
+                            </p>
+                        </div>
+                        
+                        <textarea class="customization-input" placeholder="Describe your customization request..."></textarea>
                     </div>
                     <div class="action-buttons">
                         <button class="btn btn-cart" onclick="addToCart()">🛒 ADD TO CART</button>
@@ -349,6 +360,18 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
     </div>
 </div>
 
+   <!-- Remove item modal -->
+      <div id="removeItemModal" class="remove-modal-overlay" style="display: none;">
+        <div class="remove-modal-container">
+            <h3 class="remove-modal-title">Remove Item</h3>
+            <p class="remove-modal-message">Are you sure you want to remove this item from your cart?</p>
+            <div class="remove-modal-actions">
+                <button class="btn-cancel-remove" onclick="closeRemoveModal()">Cancel</button>
+                <button class="btn-confirm-remove" onclick="confirmRemoveItem()">Remove</button>
+            </div>
+        </div>
+    </div>
+
 <!-- PARA SA CHECKOUT POP UP -->
 
 <!-- Checkout Button (to open modal) -->
@@ -409,9 +432,16 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
     <!-- Order Summary -->
     <div class="checkout-section">
       <h3>Order Summary</h3>
-      <!-- <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div> -->
-      <!-- <div class="summary-row"><span>Shipping:</span><span id="checkoutShipping">₱0.00</span></div> -->
-      <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
+      <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
+      <div id="discountBreakdown" style="display: none; margin: 10px 0; padding: 10px; background: #f0f8ff; border-radius: 6px; border-left: 3px solid #28a745;">
+        <div class="summary-row discount-row" style="color: #28a745; font-size: 13px;">
+          <span id="discountLabel"></span>
+          <span id="discountAmount"></span>
+        </div>
+      </div>
+      <div class="summary-row total" style="font-weight: bold; font-size: 18px; border-top: 2px solid #8B4513; padding-top: 10px; margin-top: 10px;">
+        <span>Total:</span><span id="checkoutTotal">₱0.00</span>
+      </div>
       <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
     </div>
   </div>

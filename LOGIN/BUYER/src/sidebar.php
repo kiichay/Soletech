@@ -25,7 +25,7 @@
     </nav>
   </div>
   <!-- Logout at bottom -->
-  <a href="#" class="nav-link mb-8">
+  <a href="/LOGIN/logout.php" class="nav-link mb-8">
     <img src="./img/logout2.png" alt="Logout" class="icon" /> Logout
   </a>
 </aside>

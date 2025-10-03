@@ -1,5 +1,5 @@
 <?php
-// seller-shop-brown.php - Clean brown themed version with popup functionality
+// seller-shop-.php - AREA
 
 session_start();
 
@@ -106,29 +106,43 @@ try {
     
     // Get products with enhanced data
     $products_sql = "
-        SELECT i.*,
+    SELECT i.*,
+           CASE 
+               WHEN i.shoe_sale > 0 THEN i.shoe_price * (1 - i.shoe_sale / 100)
+               ELSE i.shoe_price 
+           END as final_price,
+           -- WHOLESALE TIERS - ADDED
+           (SELECT GROUP_CONCAT(
+               CONCAT(wt.min_quantity, '-', wt.max_quantity, ':', wt.wholesale_discount)
+               ORDER BY wt.min_quantity ASC
+               SEPARATOR '|'
+           ) FROM wholesale_tiers wt WHERE wt.shoe_id = i.shoe_id) AS wholesale_tiers,
+           COALESCE(AVG(f.rating), 0) as average_rating,
+           COALESCE(COUNT(DISTINCT f.feedback_id), 0) as total_reviews,
+           -- FIXED: Count only Delivered and Completed orders as sold
+           COALESCE(SUM(
                CASE 
-                   WHEN i.shoe_sale > 0 THEN i.shoe_price * (1 - i.shoe_sale / 100)
-                   ELSE i.shoe_price 
-               END as final_price,
-               COALESCE(AVG(f.rating), 0) as average_rating,
-               COALESCE(COUNT(DISTINCT f.feedback_id), 0) as total_reviews,
-               COALESCE(SUM(oi.quantity), 0) as total_sales_quantity,
-               s.SELLER_USERNAME as seller_username,
-               s.SELLER_FIRSTNAME as seller_firstname,
-               s.SELLER_LASTNAME as seller_lastname,
-               s.SELLER_PROFILEIMAGE as seller_profileimage,
-               s.SELLER_CONTACTNUMBER as seller_contactnumber,
-               s.SELLER_ADDRESS as seller_address
-        FROM items i
-        LEFT JOIN feedbacks f ON i.shoe_id = f.shoe_id
-        LEFT JOIN cart_ITEMS oi ON i.shoe_id = oi.shoe_id
-        LEFT JOIN seller s ON i.seller_id = s.SELLER_ID
-        $where_clause AND i.shoe_stock > 0
-        GROUP BY i.shoe_id
-        $order_clause
-        LIMIT $limit OFFSET $offset
-    ";
+                   WHEN c.status IN ('Delivered', 'Completed')
+                   THEN ci.quantity 
+                   ELSE 0 
+               END
+           ), 0) AS total_sales_quantity,
+           s.SELLER_USERNAME as seller_username,
+           s.SELLER_FIRSTNAME as seller_firstname,
+           s.SELLER_LASTNAME as seller_lastname,
+           s.SELLER_PROFILEIMAGE as seller_profileimage,
+           s.SELLER_CONTACTNUMBER as seller_contactnumber,
+           s.SELLER_ADDRESS as seller_address
+    FROM items i
+    LEFT JOIN feedbacks f ON i.shoe_id = f.shoe_id
+    LEFT JOIN checkout_items ci ON i.shoe_id = ci.product_id
+    LEFT JOIN checkout c ON ci.checkout_id = c.checkout_id
+    LEFT JOIN seller s ON i.seller_id = s.SELLER_ID
+    $where_clause AND i.shoe_stock > 0
+    GROUP BY i.shoe_id
+    $order_clause
+    LIMIT $limit OFFSET $offset
+";
     
     $products_stmt = $pdo->prepare($products_sql);
     $products_stmt->execute($params);
@@ -237,6 +251,7 @@ function prepareProductData($row) {
         'final_price' => (float)($row['final_price'] ?? $row['shoe_price'] ?? 0),
         'average_rating' => (float)($row['average_rating'] ?? 0),
         'total_sales_quantity' => (int)($row['total_sales_quantity'] ?? 0),
+        'wholesale_tiers' => $row['wholesale_tiers'] ?? '', // ADD THIS LINE
         'seller_id' => $row['seller_id'] ?? '',
         'seller_username' => $row['seller_username'] ?? '',
         'seller_firstname' => $row['seller_firstname'] ?? '',
@@ -249,9 +264,9 @@ function prepareProductData($row) {
 
 function calculateFinalPrice($price, $sale) {
     if ($sale > 0) {
-        return $price * (1 - $sale / 100);
+        return round($price * (1 - $sale / 100));
     }
-    return $price;
+    return round($price);
 }
 
 function getSizes($sizeJson) {
@@ -275,6 +290,15 @@ function getColors($colorJson) {
     
     return array_map('trim', explode(',', $colorJson));
 }
+
+function formatPrice($price) {
+    return number_format(round($price), 0, '.', ',');
+}
+
+function formatPriceWithSymbol($price) {
+    return '₱' . number_format(round($price), 0, '.', ',');
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -398,7 +422,7 @@ function getColors($colorJson) {
                     <div class="relative">
                         <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" 
                                placeholder="Search products..." 
-                               class="w-full pl-14 pr-4 py-2 border rounded-lg focus:ring-2 focus:border-transparent placeholder-brown-500">
+                               class="w-full pl-5 pr-4 py-2 border rounded-lg focus:ring-2 focus:border-transparent placeholder-brown-500">
                     </div>
                 </div>
                 
@@ -479,26 +503,27 @@ function getColors($colorJson) {
                     ?>
                     
                     <div class="product-card bg-white rounded-lg shadow-md overflow-hidden" 
-                         onclick="openProductModal(this)"
-                         data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>"
-                         data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>"
-                         data-product-images="<?= htmlspecialchars(json_encode($allImages)) ?>"
-                         data-product-price="<?= htmlspecialchars($productData['shoe_price']) ?>"
-                         data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
-                         data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
-                         data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
-                         data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
-                         data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
-                         data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
-                         data-product-colors="<?= htmlspecialchars($productData['shoe_color']) ?>"
-                         data-product-stock="<?= htmlspecialchars($productData['shoe_stock']) ?>"
-                         data-seller-id="<?= htmlspecialchars($productData['seller_id']) ?>"
-                         data-seller-name="<?= htmlspecialchars($productData['seller_username']) ?>"
-                         data-seller-firstname="<?= htmlspecialchars($productData['seller_firstname']) ?>"
-                         data-seller-lastname="<?= htmlspecialchars($productData['seller_lastname']) ?>"
-                         data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
-                         data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
-                         data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>">
+                        onclick="openProductModal(this)"
+                        data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>"
+                        data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>"
+                        data-product-images="<?= htmlspecialchars(json_encode($allImages)) ?>"
+                        data-product-price="<?= htmlspecialchars($productData['shoe_price']) ?>"
+                        data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
+                        data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
+                        data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
+                        data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
+                        data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
+                        data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
+                        data-product-colors="<?= htmlspecialchars($productData['shoe_color']) ?>"
+                        data-product-stock="<?= htmlspecialchars($productData['shoe_stock']) ?>"
+                        data-wholesale-tiers="<?= htmlspecialchars($productData['wholesale_tiers'] ?? '') ?>"
+                        data-seller-id="<?= htmlspecialchars($productData['seller_id']) ?>"
+                        data-seller-name="<?= htmlspecialchars($productData['seller_username']) ?>"
+                        data-seller-firstname="<?= htmlspecialchars($productData['seller_firstname']) ?>"
+                        data-seller-lastname="<?= htmlspecialchars($productData['seller_lastname']) ?>"
+                        data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
+                        data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
+                        data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>">
                         
                         <div class="relative">
                             <?php if ($isOnSale): ?>
@@ -520,15 +545,6 @@ function getColors($colorJson) {
                         </div>
                         
                         <div class="p-4">
-                            <div class="mb-2">
-                                <span class="inline-block bg-brown-100 text-brown-800 text-xs px-2 py-1 rounded-full">
-                                    <?= htmlspecialchars(ucfirst($productData['shoe_category'])) ?>
-                                </span>
-                                <span class="inline-block bg-brown-100 text-brown-800 text-xs px-2 py-1 rounded-full ml-1">
-                                    <?= htmlspecialchars(ucfirst($productData['shoe_type'])) ?>
-                                </span>
-                            </div>
-                            
                             <h3 class="font-semibold text-brown-800 mb-2 line-clamp-2 min-h-12">
                                 <?= htmlspecialchars($productData['shoe_name']) ?>
                             </h3>
@@ -536,17 +552,17 @@ function getColors($colorJson) {
                             <div class="flex items-center justify-between mb-2">
                                 <div>
                                     <?php if ($isOnSale): ?>
-                                        <div class="text-lg font-bold text-brown-600">
-                                            ₱<?= number_format($finalPrice, 2) ?>
-                                        </div>
-                                        <div class="text-sm text-brown-400 line-through">
-                                            ₱<?= number_format($productData['shoe_price'], 2) ?>
-                                        </div>
-                                    <?php else: ?>
-                                        <div class="text-lg font-bold text-brown-800">
-                                            ₱<?= number_format($productData['shoe_price'], 2) ?>
-                                        </div>
-                                    <?php endif; ?>
+                                    <div class="text-lg font-bold text-brown-600">
+                                        ₱<?= formatPrice($finalPrice) ?>
+                                    </div>
+                                    <div class="text-sm text-brown-400 line-through">
+                                        ₱<?= formatPrice($productData['shoe_price']) ?>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="text-lg font-bold text-brown-800">
+                                        ₱<?= formatPrice($productData['shoe_price']) ?>
+                                    </div>
+                                <?php endif; ?>
                                 </div>
                                 
                                 <div class="text-right">
@@ -557,17 +573,6 @@ function getColors($colorJson) {
                                 </div>
                             </div>
                             
-                            <?php if (!empty($productData['shoe_material'])): ?>
-                            <div class="text-xs text-brown-500 truncate mb-2">
-                                Material: <?= htmlspecialchars($productData['shoe_material']) ?>
-                            </div>
-                            <?php endif; ?>
-                            
-                            <?php if (!empty($sizes)): ?>
-                            <div class="text-xs text-brown-500 truncate">
-                                Sizes: <?= htmlspecialchars(implode(', ', array_slice($sizes, 0, 3))) ?><?= count($sizes) > 3 ? '...' : '' ?>
-                            </div>
-                            <?php endif; ?>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -794,13 +799,23 @@ function getColors($colorJson) {
         </div>
         <hr>
         
-        <div class="checkout-section">
-          <h3>Order Summary</h3>
-          <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
-          <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
+        <!-- Order Summary -->
+    <div class="checkout-section">
+      <h3>Order Summary</h3>
+      <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
+      <div id="discountBreakdown" style="display: none; margin: 10px 0; padding: 10px; background: #f0f8ff; border-radius: 6px; border-left: 3px solid #28a745;">
+        <div class="summary-row discount-row" style="color: #28a745; font-size: 13px;">
+          <span id="discountLabel"></span>
+          <span id="discountAmount"></span>
         </div>
       </div>
+      <div class="summary-row total" style="font-weight: bold; font-size: 18px; border-top: 2px solid #8B4513; padding-top: 10px; margin-top: 10px;">
+        <span>Total:</span><span id="checkoutTotal">₱0.00</span>
+      </div>
+      <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
     </div>
+  </div>
+</div>
 
     <!-- Toast Container -->
     <div class="toast-container" id="toastContainer"></div>

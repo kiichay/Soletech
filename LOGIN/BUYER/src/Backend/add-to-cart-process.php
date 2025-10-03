@@ -76,7 +76,7 @@ function addToCart($conn, $buyer_id) {
     // Get and validate form data
     $shoe_id = intval($_POST['shoe_id'] ?? 0);
     $product_name = trim($_POST['product_name'] ?? '');
-    $product_price = floatval($_POST['product_price'] ?? 0);
+    $product_price = floatval($_POST['product_price'] ?? 0); // This comes with discounts already applied
     $selected_color = trim($_POST['selected_color'] ?? '');
     $is_custom_color = intval($_POST['is_custom_color'] ?? 0);
     $custom_color_details = trim($_POST['custom_color_details'] ?? '');
@@ -84,7 +84,7 @@ function addToCart($conn, $buyer_id) {
     $selected_size = trim($_POST['selected_size'] ?? '');
     $quantity = intval($_POST['quantity'] ?? 1);
 
-    error_log("=== OPTION A: CONSOLIDATION ADD TO CART ===");
+    error_log("=== ADD TO CART ===");
     error_log("Adding: shoe_id=$shoe_id, color=$selected_color, size=$selected_size, qty=$quantity");
 
     // Basic validation
@@ -107,8 +107,8 @@ function addToCart($conn, $buyer_id) {
         $custom_color_details = '';
     }
 
-    // Check product exists and get stock
-    $product_sql = "SELECT shoe_stock, shoe_status FROM items WHERE shoe_id = ?";
+    // **FIX: Get ORIGINAL price from items table, not discounted price**
+    $product_sql = "SELECT shoe_stock, shoe_status, shoe_price FROM items WHERE shoe_id = ?";
     $product_stmt = $conn->prepare($product_sql);
     $product_stmt->bind_param('i', $shoe_id);
     $product_stmt->execute();
@@ -120,12 +120,15 @@ function addToCart($conn, $buyer_id) {
         throw new Exception('Product not available');
     }
 
+    // **FIX: Store ORIGINAL price, not discounted**
+    $original_price = floatval($product_data['shoe_price']);
+
     $conn->begin_transaction();
     try {
         $cart_id = getOrCreateCart($conn, $buyer_id);
         error_log("Using cart_id: $cart_id");
 
-        // STEP 1: Check if identical item exists in cart (ACTIVE only)
+        // Check if identical item exists in cart (ACTIVE only)
         $check_sql = "SELECT cart_item_id, quantity, general_customization FROM cart_items 
                       WHERE cart_id = ? AND shoe_id = ? AND selected_color = ? 
                       AND selected_size = ? AND is_custom_color = ? AND item_status = 'Active'";
@@ -137,7 +140,7 @@ function addToCart($conn, $buyer_id) {
         $check_stmt->close();
 
         if ($existing_item) {
-            // STEP 2A: UPDATE existing item (consolidate quantities)
+            // UPDATE existing item (consolidate quantities)
             $current_qty = $existing_item['quantity'];
             $new_total_qty = $current_qty + $quantity;
             
@@ -160,6 +163,7 @@ function addToCart($conn, $buyer_id) {
                 $merged_custom = $existing_custom . $new_custom;
             }
 
+            // **FIX: Update with ORIGINAL price**
             $update_sql = "UPDATE cart_items SET 
                           quantity = ?, 
                           product_price = ?, 
@@ -168,7 +172,7 @@ function addToCart($conn, $buyer_id) {
                           WHERE cart_item_id = ?";
             
             $update_stmt = $conn->prepare($update_sql);
-            $update_stmt->bind_param('idsi', $new_total_qty, $product_price, $merged_custom, $existing_item['cart_item_id']);
+            $update_stmt->bind_param('idsi', $new_total_qty, $original_price, $merged_custom, $existing_item['cart_item_id']);
             
             if (!$update_stmt->execute()) {
                 throw new Exception('Failed to update cart item: ' . $update_stmt->error);
@@ -179,7 +183,7 @@ function addToCart($conn, $buyer_id) {
             $operation = 'CONSOLIDATED';
             
         } else {
-            // STEP 2B: INSERT new item (first time adding this specific combination)
+            // INSERT new item
             error_log("No existing item found. Inserting new cart item.");
             
             // Check stock for new item
@@ -187,6 +191,7 @@ function addToCart($conn, $buyer_id) {
                 throw new Exception("Cannot add $quantity items. Only {$product_data['shoe_stock']} available in stock.");
             }
 
+            // **FIX: Insert with ORIGINAL price**
             $insert_sql = "INSERT INTO cart_items 
                           (cart_id, shoe_id, product_name, product_price, selected_color, 
                            is_custom_color, custom_color_details, general_customization, 
@@ -196,7 +201,7 @@ function addToCart($conn, $buyer_id) {
             $insert_stmt = $conn->prepare($insert_sql);
             $insert_stmt->bind_param(
                 'iisdsisssi',
-                $cart_id, $shoe_id, $product_name, $product_price, $final_selected_color,
+                $cart_id, $shoe_id, $product_name, $original_price, $final_selected_color,
                 $final_is_custom, $custom_color_details, $general_customization,
                 $selected_size, $quantity
             );
@@ -217,8 +222,6 @@ function addToCart($conn, $buyer_id) {
         $conn->commit();
 
         error_log("=== SUCCESS: $operation ===");
-        error_log("Message: $message");
-        error_log("Total cart items: $cart_count");
 
         echo json_encode([
             'success' => true,

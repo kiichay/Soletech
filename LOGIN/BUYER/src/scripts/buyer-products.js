@@ -84,6 +84,7 @@
             colors: parseJSON(data.productColors, []),
             material: data.productMaterial || 'Not specified',
             stock: parseInt(data.productStock) || 0,
+            wholesale_tiers: data.wholesaleTiers || '',
             
             sellerId: parseInt(data.sellerId) || null,
             sellerName: data.sellerName || '',
@@ -674,138 +675,170 @@ function fillModalData() {
 
     // Buy Now Function with Wholesale Discount
     function buyNow() {
-        console.log('🛒 Buy Now clicked - Starting process with enhanced discount calculation...');
-        
-        if (!currentProduct) {
-            console.error('❌ currentProduct is null or undefined');
-            showModalToast('Product data not available', 'error');
-            return;
-        }
-        
-        if (!validateSizeSelection()) return;
-        if (!validateColorSelection()) return;
-        
-        const customBox = document.querySelector('.customization-input');
-        const customizationText = customBox?.value.trim() || '';
-        const qtyInput = document.getElementById('quantity');
-        const quantity = parseInt(qtyInput?.value) || 1;
-        
-        if (quantity > currentProduct.stock) {
-            showModalToast(`Only ${currentProduct.stock} items available in stock`, 'warning');
-            return;
-        }
-        
-        // Calculate pricing with discounts
-        const originalPrice = currentProduct.price;
-        const saleDiscountPercent = currentProduct.sale > 0 ? currentProduct.sale : 0;
-        
-        let priceAfterSale = originalPrice;
-        if (saleDiscountPercent > 0) {
-            priceAfterSale = originalPrice * (1 - saleDiscountPercent / 100);
-        }
-        
-        const wholesaleInfo = calculateWholesaleDiscount(quantity, priceAfterSale);
-        const finalPrice = wholesaleInfo.finalPrice;
-        const wholesaleDiscountPercent = wholesaleInfo.discount;
-        
-        console.log('🎯 Complete pricing breakdown:', {
-            originalPrice: originalPrice,
-            saleDiscountPercent: saleDiscountPercent,
-            priceAfterSale: priceAfterSale,
-            wholesaleDiscountPercent: wholesaleDiscountPercent,
-            finalPrice: finalPrice,
-            totalSavingsPerItem: originalPrice - finalPrice
-        });
-        
-        // Show discount notification
-        if (saleDiscountPercent > 0 || wholesaleDiscountPercent > 0) {
-            let message = '';
-            if (saleDiscountPercent > 0 && wholesaleDiscountPercent > 0) {
-                message = `Sale ${saleDiscountPercent}% + Bulk ${wholesaleDiscountPercent}% discounts applied!`;
-            } else if (saleDiscountPercent > 0) {
-                message = `Sale discount ${saleDiscountPercent}% applied!`;
-            } else if (wholesaleDiscountPercent > 0) {
-                message = `Bulk discount ${wholesaleDiscountPercent}% applied!`;
-            }
-            showModalToast(message, 'success');
-        }
-        
-        // Create buy now item
-        const buyNowItem = {
-            cart_item_id: `buynow_${Date.now()}`,
-            product_id: currentProduct.id || currentProduct.shoe_id,
-            shoe_id: currentProduct.id || currentProduct.shoe_id,
-            product_name: currentProduct.name,
-            product_price: Math.round(finalPrice),
-            original_price: Math.round(originalPrice),
-            product_image: currentProduct.images && currentProduct.images.length > 0 ? 
-                          currentProduct.images[0] : './images/placeholder.jpg',
-            selected_size: selectedSize,
-            selected_color: isCustomColor ? 'Custom Color' : selectedColor,
-            is_custom_color: isCustomColor ? 1 : 0,
-            custom_color_details: isCustomColor ? customizationText : '',
-            general_customization: isCustomColor ? '' : customizationText,
-            special_request: customizationText,
-            quantity: quantity,
-            sale_discount: saleDiscountPercent,
-            wholesale_discount: wholesaleDiscountPercent,
-            price_after_sale: Math.round(priceAfterSale),
-            item_subtotal: Math.round(finalPrice) * quantity,
-            original_subtotal: Math.round(originalPrice) * quantity,
-            formatted_subtotal: `₱${(Math.round(finalPrice) * quantity).toFixed(2)}`
-        };
-        
-        console.log('🛒 Buy Now item created with separated discounts:', buyNowItem);
-        
-        window.checkoutItems = [buyNowItem];
-        
-        showModalToast('Preparing checkout...', 'info');
-        setTimeout(() => {
-            closeProductModal();
-            setTimeout(() => {
-                if (typeof openCheckoutModal === 'function') {
-                    openCheckoutModal();
-                }
-            }, 300);
-        }, 500);
+    console.log('Buy Now clicked (Products Page) - Starting process...');
+    
+    if (!currentProduct) {
+        console.error('currentProduct is null or undefined');
+        showModalToast('Product data not available', 'error');
+        return;
     }
+    
+    // Validate selections
+    if (!validateSizeSelection()) return;
+    if (!validateColorSelection()) return;
+    
+    const customBox = document.querySelector('.customization-input');
+    const customizationText = customBox?.value.trim() || '';
+    const qtyInput = document.getElementById('quantity');
+    const quantity = parseInt(qtyInput?.value) || 1;
+    
+    if (quantity > currentProduct.stock) {
+        showModalToast(`Only ${currentProduct.stock} items available in stock`, 'warning');
+        return;
+    }
+    
+    // Calculate pricing with WHOLE NUMBERS
+    const originalPrice = Math.round(currentProduct.price);
+    const saleDiscountPercent = Math.round(currentProduct.sale > 0 ? currentProduct.sale : 0);
+    
+    // Step 1: Apply sale discount
+    let priceAfterSale = originalPrice;
+    if (saleDiscountPercent > 0) {
+        priceAfterSale = Math.round(originalPrice * (1 - saleDiscountPercent / 100));
+    }
+    
+    // Step 2: Apply wholesale discount
+    const wholesaleInfo = calculateWholesaleDiscount(quantity, priceAfterSale);
+    const finalPrice = wholesaleInfo.finalPrice;
+    const wholesaleDiscountPercent = Math.round(wholesaleInfo.discount);
+    
+    console.log('Complete pricing (WHOLE NUMBERS):', {
+        originalPrice: originalPrice,
+        saleDiscountPercent: saleDiscountPercent,
+        priceAfterSale: priceAfterSale,
+        wholesaleDiscountPercent: wholesaleDiscountPercent,
+        finalPrice: finalPrice,
+        totalSavings: originalPrice - finalPrice
+    });
+    
+    // Show discount notification
+    if (saleDiscountPercent > 0 || wholesaleDiscountPercent > 0) {
+        let message = '';
+        if (saleDiscountPercent > 0 && wholesaleDiscountPercent > 0) {
+            message = `Sale ${saleDiscountPercent}% + Bulk ${wholesaleDiscountPercent}% discounts applied!`;
+        } else if (saleDiscountPercent > 0) {
+            message = `Sale discount ${saleDiscountPercent}% applied!`;
+        } else if (wholesaleDiscountPercent > 0) {
+            message = `Bulk discount ${wholesaleDiscountPercent}% applied!`;
+        }
+        showModalToast(message, 'success');
+    }
+    
+    // Create buy now item with WHOLE NUMBERS
+    const buyNowItem = {
+        cart_item_id: `buynow_${Date.now()}`,
+        product_id: currentProduct.id || currentProduct.shoe_id,
+        shoe_id: currentProduct.id || currentProduct.shoe_id,
+        product_name: currentProduct.name,
+        product_price: finalPrice,
+        original_price: originalPrice,
+        price_after_sale: priceAfterSale,
+        product_image: currentProduct.images && currentProduct.images.length > 0 ? 
+            currentProduct.images[0] : './images/placeholder.jpg',
+        selected_size: selectedSize,
+        selected_color: isCustomColor ? 'Custom Color' : selectedColor,
+        is_custom_color: isCustomColor ? 1 : 0,
+        custom_color_details: isCustomColor ? customizationText : '',
+        general_customization: isCustomColor ? '' : customizationText,
+        special_request: customizationText,
+        quantity: quantity,
+        sale_discount: saleDiscountPercent,
+        wholesale_discount: wholesaleDiscountPercent,
+        item_subtotal: finalPrice * quantity,
+        original_subtotal: originalPrice * quantity
+    };
+    
+    console.log('Buy Now item with WHOLE NUMBERS:', buyNowItem);
+    
+    window.checkoutItems = [buyNowItem];
+    if (typeof checkoutItems !== 'undefined') {
+        checkoutItems = [buyNowItem];
+    }
+    
+    showModalToast('Preparing checkout...', 'info');
+    
+    setTimeout(() => {
+        closeProductModal();
+        setTimeout(() => {
+            if (typeof openCheckoutModal === 'function') {
+                openCheckoutModal();
+            } else {
+                console.error('openCheckoutModal function not found');
+                showToast('Unable to open checkout', 'error');
+            }
+        }, 300);
+    }, 500);
+}
 
     // Wholesale Discount Calculator
-    function calculateWholesaleDiscount(quantity, basePrice) {
-        console.log('🧮 Calculating wholesale discount for qty:', quantity, 'price:', basePrice);
+        function calculateWholesaleDiscount(quantity, basePrice) {
+        console.log('Calculating wholesale discount for qty:', quantity, 'price:', basePrice);
         
         let discountPercent = 0;
+        let applicableTier = null;
         
-        const discountTiers = [
-            { minQty: 50, discount: 25 },  // 25% off for 50+ items
-            { minQty: 30, discount: 15 },  // 15% off for 30+ items  
-            { minQty: 20, discount: 10 },  // 10% off for 20+ items
-            { minQty: 10, discount: 5 }    // 5% off for 10+ items
-        ];
+        // Get wholesale tiers from current product
+        const wholesaleTiersStr = window.currentProduct?.wholesale_tiers || currentProduct?.wholesale_tiers || '';
         
-        for (const tier of discountTiers) {
-            if (quantity >= tier.minQty) {
-                discountPercent = tier.discount;
-                break;
+        console.log('Wholesale tiers from product:', wholesaleTiersStr);
+        
+        if (wholesaleTiersStr && wholesaleTiersStr !== '') {
+            // Parse tiers string (format: "10-35:10|36-50:15")
+            const tiers = [];
+            const tierPairs = wholesaleTiersStr.split('|');
+            
+            tierPairs.forEach(pair => {
+                const [range, discount] = pair.split(':');
+                if (range && discount) {
+                    const [min, max] = range.split('-');
+                    tiers.push({
+                        minQty: parseInt(min),
+                        maxQty: parseInt(max),
+                        discount: Math.round(parseFloat(discount))
+                    });
+                }
+            });
+            
+            console.log('Parsed wholesale tiers:', tiers);
+            
+            // Find applicable tier for quantity
+            for (const tier of tiers) {
+                if (quantity >= tier.minQty && quantity <= tier.maxQty) {
+                    discountPercent = tier.discount;
+                    applicableTier = tier;
+                    console.log(`Found matching tier: ${tier.minQty}-${tier.maxQty} = ${tier.discount}%`);
+                    break;
+                }
             }
+        } else {
+            console.log('No wholesale tiers available for this product');
         }
         
-        const finalPrice = discountPercent > 0 ? basePrice * (1 - discountPercent / 100) : basePrice;
+        const finalPrice = discountPercent > 0 ? 
+            Math.round(basePrice * (1 - discountPercent / 100)) : 
+            Math.round(basePrice);
         
-        console.log('🎯 Discount result:', {
-            quantity: quantity,
-            discountPercent: discountPercent,
-            originalPrice: basePrice,
-            finalPrice: finalPrice,
-            savings: basePrice - finalPrice
-        });
-        
-        return {
+        const result = {
             discount: discountPercent,
             finalPrice: finalPrice,
-            originalPrice: basePrice,
-            savings: basePrice - finalPrice
+            originalPrice: Math.round(basePrice),
+            savings: Math.round(basePrice - finalPrice),
+            tier: applicableTier
         };
+        
+        console.log('Discount calculation result:', result);
+        
+        return result;
     }
 
     // =====================================================
@@ -936,44 +969,27 @@ function fillModalData() {
         if (item.is_custom_color && item.custom_color_details) {
             specialRequest = `
                 <div style="font-size: 11px; color: #f57c00; margin-bottom: 6px; font-style: italic; background: #fff3e0; padding: 4px 8px; border-radius: 4px;">
-                    📝 Custom Color: ${escapeHtml(item.custom_color_details)}
+                    Custom Color: ${escapeHtml(item.custom_color_details)}
                 </div>`;
         } else if (!item.is_custom_color && item.general_customization) {
             specialRequest = `
                 <div style="font-size: 11px; color: #8B4513; margin-bottom: 6px; font-style: italic; background: #f9f7f4; padding: 4px 8px; border-radius: 4px;">
-                    📝 Special Request: ${escapeHtml(item.general_customization)}
+                    Special Request: ${escapeHtml(item.general_customization)}
                 </div>`;
         }
 
-        let discountMessage = '';
-        if (item.wholesale_discount > 0) {
-            discountMessage = `
-                <div style="background: #e6f3ff; color: #3498db; font-size: 12px; font-weight: bold; padding: 4px 8px; border-radius: 4px; margin-bottom: 6px;">
-                    📦 Bulk discount: ${item.wholesale_discount}% OFF
-                </div>
-            `;
+        // ✅ FIX: Ensure whole numbers for display
+        const displayPrice = Math.round(parseFloat(item.original_price || item.product_price));
+        const saleDiscount = Math.round(parseFloat(item.sale_discount) || 0);
+        const wholesaleDiscount = Math.round(parseFloat(item.wholesale_discount) || 0);
+
+        // Build discount badges
+        let discountBadges = '';
+        if (saleDiscount > 0) {
+            discountBadges += `<span style="background: #ff6b6b; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; margin-right: 4px; font-weight: 600;">Sale -${saleDiscount}%</span>`;
         }
-
-        // Calculate unit price display (with or without discount)
-        let priceDisplay;
-        if (item.wholesale_discount > 0) {
-
-            //  <div style="text-decoration: line-through; color: #999; font-size: 12px;">
-            //         ₱${Math.round(item.product_price)}
-            //     </div>
-
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(item.product_price)}
-                </div>
-               
-            `;
-        } else {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(item.product_price)}
-                </div>
-            `;
+        if (wholesaleDiscount > 0) {
+            discountBadges += `<span style="background: #4caf50; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;">Bulk -${wholesaleDiscount}%</span>`;
         }
 
         html += `
@@ -999,14 +1015,13 @@ function fillModalData() {
                             ${colorText}
                         </span>
                     </div>
+                    ${discountBadges ? `<div style="margin-bottom: 8px;">${discountBadges}</div>` : ''}
                     ${specialRequest}
-                    ${discountMessage}
-                    ${priceDisplay}
-                    <div class="cart-item-controls" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div class="cart-item-controls" style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px;">
                         <div class="quantity-control" style="display: flex; align-items: center; gap: 8px; background: #f5f5f5; border-radius: 6px; padding: 2px;">
                             <button onclick="window.updateItemQuantity(${item.cart_item_id}, ${item.quantity - 1})"
                                 ${item.quantity <= 1 ? 'disabled' : ''}
-                                style="width: 28px; height: 28px; border: none; background: ${item.quantity <= 1 ? '#ccc' : '#654321'}; color: white; border-radius: 4px;">
+                                style="width: 28px; height: 28px; border: none; background: ${item.quantity <= 1 ? '#ccc' : '#654321'}; color: white; border-radius: 4px; cursor: ${item.quantity <= 1 ? 'not-allowed' : 'pointer'};">
                                 -
                             </button>
                             <input type="number" value="${item.quantity}" min="1" max="${item.stock_available}"
@@ -1014,14 +1029,19 @@ function fillModalData() {
                                 style="width: 50px; text-align: center; border: 1px solid #ddd; border-radius: 4px; padding: 4px;">
                             <button onclick="window.updateItemQuantity(${item.cart_item_id}, ${item.quantity + 1})"
                                 ${item.quantity >= item.stock_available ? 'disabled' : ''}
-                                style="width: 28px; height: 28px; border: none; background: ${item.quantity >= item.stock_available ? '#ccc' : '#654321'}; color: white; border-radius: 4px;">
+                                style="width: 28px; height: 28px; border: none; background: ${item.quantity >= item.stock_available ? '#ccc' : '#654321'}; color: white; border-radius: 4px; cursor: ${item.quantity >= item.stock_available ? 'not-allowed' : 'pointer'};">
                                 +
                             </button>
                         </div>
-                        <button onclick="window.removeCartItem(${item.cart_item_id})" 
-                            style="background: #dc3545; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">
-                            🗑️ Remove
-                        </button>
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+                            <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321;">
+                                ₱${displayPrice.toLocaleString()}
+                            </div>
+                            <button onclick="window.removeCartItem(${item.cart_item_id})" 
+                                style="background: #dc3545; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                                Remove
+                            </button>
+                        </div>
                     </div>
                     <div style="font-size: 10px; color: #666; margin-top: 4px;">
                         ${item.stock_available} pcs available
@@ -1033,6 +1053,7 @@ function fillModalData() {
 
     container.innerHTML = html;
 }
+
     // Cart Operations
     function updateItemQuantity(cartItemId, newQuantity) {
         newQuantity = parseInt(newQuantity);
@@ -1067,37 +1088,268 @@ function fillModalData() {
         });
     }
 
-    function removeCartItem(cartItemId) {
-        if (!confirm('Remove this item from your cart?')) return;
-        
-        log(`🗑️ Removing item ${cartItemId}`);
-        
-        fetch('./Backend/add-to-cart-process.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: new URLSearchParams({
-                action: 'remove_item',
-                cart_item_id: cartItemId
-            })
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                cartData.selectedItems.delete(cartItemId);
-                loadCartItems();
-                loadCartCount();
-                showToast('🗑️ Item removed', 'success');
-            } else {
-                throw new Error(data.message);
+
+// =====================================================
+// REMOVE ITEM MODAL SYSTEM - FULLY FUNCTIONAL
+// =====================================================
+
+// Global variable to track item to remove
+let itemToRemove = null;
+
+/**
+ * Initialize remove modal when DOM is ready
+ */
+document.addEventListener('DOMContentLoaded', function() {
+    // Add click outside modal to close
+    const modal = document.getElementById('removeItemModal');
+    if (modal) {
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                closeRemoveModal();
             }
-        })
-        .catch(error => {
-            console.error('❌ Remove item error:', error);
-            showToast('❌ ' + error.message, 'error');
         });
     }
+    
+    // Add ESC key to close modal
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && itemToRemove !== null) {
+            closeRemoveModal();
+        }
+    });
+});
+
+/**
+ * Trigger remove modal for a specific cart item
+ * @param {number} cartItemId - The cart item ID to remove
+ */
+function removeCartItem(cartItemId) {
+    console.log('🗑️ Remove cart item triggered for ID:', cartItemId);
+    
+    // Convert to number and validate
+    const itemId = parseInt(cartItemId);
+    
+    if (!itemId || itemId <= 0 || isNaN(itemId)) {
+        console.error('Invalid cart item ID:', cartItemId);
+        if (typeof showToast === 'function') {
+            showToast('Invalid item selected', 'error');
+        }
+        return;
+    }
+    
+    itemToRemove = itemId;
+    openRemoveModal();
+}
+
+/**
+ * Open the remove confirmation modal with animation
+ */
+function openRemoveModal() {
+    console.log('📂 Opening remove confirmation modal');
+    
+    const modal = document.getElementById('removeItemModal');
+    if (!modal) {
+        console.error('Remove modal element not found');
+        return;
+    }
+    
+    // Hide the cart modal but keep it in memory
+    const cartModal = document.getElementById('cartViewModal');
+    if (cartModal) {
+        cartModal.style.visibility = 'hidden';
+        cartModal.style.opacity = '0';
+        console.log('✅ Cart modal hidden');
+    }
+    
+    // Keep body scroll locked
+    document.body.style.overflow = 'hidden';
+    
+    // Display remove modal with animation
+    modal.style.display = 'flex';
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '0';
+    
+    // Trigger animation
+    requestAnimationFrame(() => {
+        modal.style.opacity = '1';
+        const container = modal.querySelector('.remove-modal-container');
+        if (container) {
+            container.style.transform = 'scale(1)';
+            container.style.opacity = '1';
+        }
+    });
+    
+    console.log('✅ Remove modal opened');
+}
+
+/**
+ * Close the remove confirmation modal and show cart modal again
+ */
+function closeRemoveModal() {
+    console.log('🔒 Closing remove confirmation modal');
+    
+    const modal = document.getElementById('removeItemModal');
+    if (!modal) return;
+    
+    // Animate out
+    modal.style.opacity = '0';
+    const container = modal.querySelector('.remove-modal-container');
+    if (container) {
+        container.style.transform = 'scale(0.9)';
+        container.style.opacity = '0';
+    }
+    
+    // Hide after animation completes
+    setTimeout(() => {
+        modal.style.display = 'none';
+        modal.style.visibility = 'hidden';
+        itemToRemove = null;
+        
+        // Show the cart modal again
+        const cartModal = document.getElementById('cartViewModal');
+        if (cartModal) {
+            cartModal.style.display = 'flex';
+            cartModal.style.visibility = 'visible';
+            cartModal.style.opacity = '1';
+            console.log('✅ Cart modal restored');
+        }
+        
+        // Keep body scroll hidden since cart modal is now visible
+        document.body.style.overflow = 'hidden';
+    }, 300);
+    
+    console.log('✅ Remove modal closed');
+}
+
+/**
+ * Confirm and execute item removal
+ */
+function confirmRemoveItem() {
+    console.log('✔️ Confirming item removal for ID:', itemToRemove);
+    
+    if (!itemToRemove) {
+        console.error('No item selected for removal');
+        closeRemoveModal();
+        return;
+    }
+    
+    const cartItemId = itemToRemove;
+    
+    // Close remove modal first
+    const removeModal = document.getElementById('removeItemModal');
+    if (removeModal) {
+        removeModal.style.display = 'none';
+        removeModal.style.visibility = 'hidden';
+    }
+    
+    // Show cart modal immediately
+    const cartModal = document.getElementById('cartViewModal');
+    if (cartModal) {
+        cartModal.style.display = 'flex';
+        cartModal.style.visibility = 'visible';
+        cartModal.style.opacity = '1';
+    }
+    
+    // Reset item to remove
+    itemToRemove = null;
+    
+    // Show loading state
+    if (typeof showToast === 'function') {
+        showToast('Removing item...', 'info');
+    }
+    
+    // Send remove request to backend
+    fetch('./Backend/add-to-cart-process.php', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+            action: 'remove_item',
+            cart_item_id: cartItemId
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            console.log('✅ Item removed successfully');
+            
+            // Remove from selected items if selection feature exists
+            if (window.cartData && window.cartData.selectedItems) {
+                window.cartData.selectedItems.delete(cartItemId);
+            }
+            
+            // Update cart display
+            if (typeof loadCartItems === 'function') {
+                loadCartItems();
+            }
+            
+            // Update cart count in header/badge
+            if (typeof loadCartCount === 'function') {
+                loadCartCount();
+            } else if (data.cart_count !== undefined && typeof updateCartCountBadge === 'function') {
+                updateCartCountBadge(data.cart_count);
+            }
+            
+            // Show success message
+            if (typeof showToast === 'function') {
+                showToast(data.message || 'Item removed from cart', 'success');
+            }
+            
+            // Ensure cart modal stays visible
+            const cartModal = document.getElementById('cartViewModal');
+            if (cartModal) {
+                cartModal.style.display = 'flex';
+                cartModal.style.visibility = 'visible';
+                document.body.style.overflow = 'hidden';
+            }
+            
+            // Scroll to top of cart if empty
+            const cartContainer = document.querySelector('.cart-items-container');
+            if (cartContainer && data.cart_count === 0) {
+                cartContainer.scrollTop = 0;
+            }
+        } else {
+            throw new Error(data.message || 'Failed to remove item');
+        }
+    })
+    .catch(error => {
+        console.error('❌ Remove item error:', error);
+        if (typeof showToast === 'function') {
+            showToast(error.message || 'Failed to remove item. Please try again.', 'error');
+        }
+        
+        // Ensure cart modal is visible on error
+        const cartModal = document.getElementById('cartViewModal');
+        if (cartModal) {
+            cartModal.style.display = 'flex';
+            cartModal.style.visibility = 'visible';
+            cartModal.style.opacity = '1';
+            document.body.style.overflow = 'hidden';
+        }
+        
+        // Reload cart to ensure consistency
+        if (typeof loadCartItems === 'function') {
+            loadCartItems();
+        }
+    });
+}
+
+/**
+ * Update cart count badge in navigation
+ * @param {number} count - New cart count
+ */
+function updateCartCountBadge(count) {
+    const badge = document.querySelector('.cart-count-badge');
+    if (badge) {
+        badge.textContent = count;
+        badge.style.display = count > 0 ? 'flex' : 'none';
+    }
+}
 
     function toggleSelectAll() {
         const selectAllCheckbox = document.getElementById('selectAllCart');
@@ -1299,79 +1551,207 @@ function fillModalData() {
 
     // Checkout Modal Functions
     function setupCheckoutButton() {
-        console.log('Setting up checkout button...');
+    console.log('Setting up checkout button (Products Page)...');
+    
+    setTimeout(() => {
+        const checkoutBtn = document.getElementById('btnCheckout');
         
-        setTimeout(() => {
-            const checkoutBtn = document.getElementById('btnCheckout');
+        if (checkoutBtn) {
+            const newCheckoutBtn = checkoutBtn.cloneNode(true);
+            checkoutBtn.parentNode.replaceChild(newCheckoutBtn, checkoutBtn);
             
-            if (checkoutBtn) {
-                const newCheckoutBtn = checkoutBtn.cloneNode(true);
-                checkoutBtn.parentNode.replaceChild(newCheckoutBtn, checkoutBtn);
+            newCheckoutBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
                 
-                newCheckoutBtn.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    
-                    console.log('🛒 Checkout button clicked from cart!');
-                    
-                    if (!window.cartData || !window.cartData.selectedItems || window.cartData.selectedItems.size === 0) {
-                        showToast('Please select items to checkout', 'warning');
-                        return;
-                    }
-                    
-                    const selectedCartItems = getSelectedCartItems();
-                    
-                    if (selectedCartItems.length === 0) {
-                        showToast('No items selected for checkout', 'warning');
-                        return;
-                    }
-                    
-                    window.checkoutItems = selectedCartItems.map(item => {
-                        console.log('Converting cart item to checkout format:', item);
-                        
-                        const originalSubtotal = parseFloat(item.item_subtotal) || 0;
-                        const wholesaleDiscountPercent = parseFloat(item.wholesale_discount) || 0;
-                        
-                        let originalPricePerItem = originalSubtotal / parseInt(item.quantity);
-                        let finalPricePerItem = originalPricePerItem;
-                        
-                        if (wholesaleDiscountPercent > 0) {
-                            originalPricePerItem = originalSubtotal / (parseInt(item.quantity) * (1 - wholesaleDiscountPercent / 100));
+                console.log('Checkout button clicked from products cart!');
+                
+                if (!window.cartData || !window.cartData.selectedItems || window.cartData.selectedItems.size === 0) {
+                    showToast('Please select items to checkout', 'warning');
+                    return;
+                }
+                
+                const selectedCartItems = getSelectedCartItems();
+                
+                if (selectedCartItems.length === 0) {
+                    showToast('No items selected for checkout', 'warning');
+                    return;
+                }
+                
+                // ✅ FIX: Fetch product data to get wholesale tiers and recalculate discounts
+                fetchProductDataForCheckout(selectedCartItems)
+                    .then(enrichedItems => {
+                        window.checkoutItems = enrichedItems;
+                        if (typeof checkoutItems !== 'undefined') {
+                            checkoutItems = enrichedItems;
                         }
                         
-                        return {
-                            cart_item_id: item.cart_item_id,
-                            product_id: item.product_id || item.shoe_id,
-                            shoe_id: item.shoe_id || item.product_id,
-                            product_name: item.product_name,
-                            product_price: parseFloat(item.product_price) || finalPricePerItem,
-                            original_price: originalPricePerItem,
-                            product_image: item.product_image,
-                            selected_size: item.selected_size,
-                            selected_color: item.selected_color,
-                            is_custom_color: item.is_custom_color,
-                            custom_color_details: item.custom_color_details || '',
-                            general_customization: item.general_customization || '',
-                            special_request: item.special_request || '',
-                            quantity: parseInt(item.quantity),
-                            sale_discount: 0,
-                            wholesale_discount: wholesaleDiscountPercent,
-                            price_after_sale: originalPricePerItem,
-                            item_subtotal: originalSubtotal,
-                            original_subtotal: wholesaleDiscountPercent > 0 ? 
-                                             originalPricePerItem * parseInt(item.quantity) : originalSubtotal,
-                            formatted_subtotal: `₱${originalSubtotal.toFixed(2)}`
-                        };
+                        console.log('Cart items converted to checkout format with recalculated discounts:', window.checkoutItems);
+                        
+                        closeCartViewModal();
+                        setTimeout(() => openCheckoutModal(), 300);
+                    })
+                    .catch(error => {
+                        console.error('Error preparing checkout:', error);
+                        showToast('Failed to prepare checkout', 'error');
                     });
-                    
-                    console.log('✅ Cart items converted to checkout format with discount details:', window.checkoutItems);
-                    
-                    closeCartViewModal();
-                    setTimeout(() => openCheckoutModal(), 300);
+            });
+        }
+    }, 100);
+}
+
+async function fetchProductDataForCheckout(cartItems) {
+    console.log('Fetching product data to recalculate discounts...');
+    
+    const enrichedItems = [];
+    
+    for (const item of cartItems) {
+        try {
+            // Find the product card to get wholesale tiers
+            const productCard = document.querySelector(`[data-product-id="${item.product_id}"]`);
+            
+            let wholesaleTiers = '';
+            let saleDiscount = 0;
+            
+            if (productCard) {
+                wholesaleTiers = productCard.dataset.wholesaleTiers || '';
+                saleDiscount = Math.round(parseFloat(productCard.dataset.productSale) || 0);
+            }
+            
+            console.log(`Product ${item.product_id} data:`, {
+                wholesaleTiers,
+                saleDiscount,
+                quantity: item.quantity
+            });
+            
+            // Calculate original price (before any discounts)
+            const originalPrice = Math.round(parseFloat(item.original_price || item.product_price));
+            
+            // Step 1: Apply sale discount to get price_after_sale
+            let priceAfterSale = originalPrice;
+            if (saleDiscount > 0) {
+                priceAfterSale = Math.round(originalPrice * (1 - saleDiscount / 100));
+            }
+            
+            // Step 2: Calculate wholesale discount based on quantity
+            const wholesaleInfo = calculateWholesaleDiscountForCart(
+                parseInt(item.quantity), 
+                priceAfterSale, 
+                wholesaleTiers
+            );
+            
+            const finalPrice = wholesaleInfo.finalPrice;
+            const wholesaleDiscount = Math.round(wholesaleInfo.discount);
+            
+            console.log(`Discount calculation for ${item.product_name}:`, {
+                originalPrice,
+                saleDiscount,
+                priceAfterSale,
+                wholesaleDiscount,
+                finalPrice,
+                quantity: item.quantity
+            });
+            
+            // Create enriched item with WHOLE NUMBER values
+            const enrichedItem = {
+                cart_item_id: item.cart_item_id,
+                product_id: item.product_id || item.shoe_id,
+                shoe_id: item.shoe_id || item.product_id,
+                product_name: item.product_name,
+                product_price: finalPrice,  // Final price after all discounts
+                original_price: originalPrice,  // Original price before discounts
+                price_after_sale: priceAfterSale,  // Price after sale discount only
+                product_image: item.product_image,
+                selected_size: item.selected_size,
+                selected_color: item.selected_color,
+                is_custom_color: item.is_custom_color,
+                custom_color_details: item.custom_color_details || '',
+                general_customization: item.general_customization || '',
+                special_request: item.special_request || '',
+                quantity: parseInt(item.quantity),
+                sale_discount: saleDiscount,  // Whole number
+                wholesale_discount: wholesaleDiscount,  // Whole number
+                item_subtotal: finalPrice * parseInt(item.quantity),  // Whole number
+                original_subtotal: originalPrice * parseInt(item.quantity)  // Whole number
+            };
+            
+            enrichedItems.push(enrichedItem);
+            
+        } catch (error) {
+            console.error(`Error processing item ${item.product_id}:`, error);
+            // Fallback: use item as-is but ensure whole numbers
+            enrichedItems.push({
+                ...item,
+                product_price: Math.round(parseFloat(item.product_price)),
+                original_price: Math.round(parseFloat(item.original_price || item.product_price)),
+                sale_discount: Math.round(parseFloat(item.sale_discount) || 0),
+                wholesale_discount: Math.round(parseFloat(item.wholesale_discount) || 0),
+                item_subtotal: Math.round(parseFloat(item.item_subtotal)),
+                quantity: parseInt(item.quantity)
+            });
+        }
+    }
+    
+    return enrichedItems;
+}
+
+function calculateWholesaleDiscountForCart(quantity, basePrice, wholesaleTiersStr) {
+    console.log('Calculating wholesale discount for cart item:', {
+        quantity,
+        basePrice,
+        wholesaleTiersStr
+    });
+    
+    let discountPercent = 0;
+    let applicableTier = null;
+    
+    if (wholesaleTiersStr && wholesaleTiersStr !== '') {
+        // Parse tiers string (format: "10-35:10|36-50:15")
+        const tiers = [];
+        const tierPairs = wholesaleTiersStr.split('|');
+        
+        tierPairs.forEach(pair => {
+            const [range, discount] = pair.split(':');
+            if (range && discount) {
+                const [min, max] = range.split('-');
+                tiers.push({
+                    minQty: parseInt(min),
+                    maxQty: parseInt(max),
+                    discount: Math.round(parseFloat(discount))
                 });
             }
-        }, 100);
+        });
+        
+        console.log('Parsed wholesale tiers:', tiers);
+        
+        // Find applicable tier for quantity
+        for (const tier of tiers) {
+            if (quantity >= tier.minQty && quantity <= tier.maxQty) {
+                discountPercent = tier.discount;
+                applicableTier = tier;
+                console.log(`Found matching tier: ${tier.minQty}-${tier.maxQty} = ${tier.discount}%`);
+                break;
+            }
+        }
     }
+    
+    const finalPrice = discountPercent > 0 ? 
+        Math.round(basePrice * (1 - discountPercent / 100)) : 
+        Math.round(basePrice);
+    
+    const result = {
+        discount: discountPercent,
+        finalPrice: finalPrice,
+        originalPrice: Math.round(basePrice),
+        savings: Math.round(basePrice - finalPrice),
+        tier: applicableTier
+    };
+    
+    console.log('Cart wholesale discount result:', result);
+    
+    return result;
+}
+
 
     function getSelectedCartItems() {
         console.log('Getting selected cart items...');
@@ -1491,7 +1871,7 @@ function fillModalData() {
     // =====================================================
     
     function renderOrderedItems() {
-    console.log('=== RENDERING ORDERED ITEMS ===');
+    console.log('=== RENDERING ORDERED ITEMS (Products Page) ===');
     
     const container = document.getElementById('orderedItems');
     if (!container) {
@@ -1503,55 +1883,55 @@ function fillModalData() {
     
     if (!itemsToRender || itemsToRender.length === 0) {
         container.innerHTML = `
-            <div style="text-align: center; color: #666; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background: #f9f9f9;">
+            <div style="text-align: center; color: #666; padding: 20px;">
                 <p>No items selected for checkout</p>
             </div>
         `;
-        updateCheckoutTotals(0);
+        updateSimplifiedCheckoutTotals(0, 0, []);
         return;
     }
     
     let html = '';
-    let subtotal = 0;
+    let originalTotal = 0;
+    let finalTotal = 0;
+    let discountDetails = [];
     
     itemsToRender.forEach((item, index) => {
         console.log(`Processing item ${index}:`, item);
         
-        // FIXED: Add proper validation and fallbacks for prices
-        const originalPrice = parseFloat(item.original_price) || parseFloat(item.product_price) || 0;
-        const finalPrice = parseFloat(item.product_price) || originalPrice || 0;
+        const originalPrice = Math.round(parseFloat(item.original_price) || parseFloat(item.product_price) || 0);
+        const finalPrice = Math.round(parseFloat(item.product_price) || originalPrice);
         const quantity = parseInt(item.quantity) || 1;
-        const itemTotal = parseFloat(item.item_subtotal) || (finalPrice * quantity);
-        
-        // Validate that we have valid numbers
-        if (isNaN(originalPrice) || isNaN(finalPrice) || isNaN(quantity)) {
-            console.error('Invalid price data for item:', item);
-            console.log('Parsed values:', { originalPrice, finalPrice, quantity });
-            // Skip this item or use defaults
-            return;
+
+        const itemOriginalTotal = originalPrice * quantity;
+        const itemFinalTotal = finalPrice * quantity;
+
+        originalTotal += itemOriginalTotal;
+        finalTotal += itemFinalTotal;
+
+        // Round discount percentages to whole numbers
+        const saleDiscount = Math.round(parseFloat(item.sale_discount) || 0);
+        const wholesaleDiscount = Math.round(parseFloat(item.wholesale_discount) || 0);
+
+        if (saleDiscount > 0 || wholesaleDiscount > 0) {
+            discountDetails.push({
+                productName: item.product_name,
+                saleDiscount: saleDiscount,
+                wholesaleDiscount: wholesaleDiscount
+            });
         }
-        
-        const saleDiscount = parseFloat(item.sale_discount) || 0;
-        const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
         
         const productName = item.product_name || 'Unknown Product';
         const selectedSize = item.selected_size || 'N/A';
         const productImage = item.product_image || './images/placeholder.jpg';
         
-        let colorText = 'Unknown Color';
-        if (item.is_custom_color) {
-            colorText = 'Custom Color';
-        } else if (item.selected_color) {
-            colorText = item.selected_color;
-        }
-        
-        subtotal += itemTotal;
+        let colorText = item.is_custom_color ? 'Custom Color' : (item.selected_color || 'Unknown Color');
         
         const requestText = item.custom_color_details || item.general_customization || item.special_request || '';
         let specialRequest = '';
         if (requestText) {
-            const bgColor = item.is_custom_color ? '#fff3e0' : '#f9f7f4';
-            const textColor = item.is_custom_color ? '#f57c00' : '#8B4513';
+            const bgColor = item.is_custom_color ? '#f5e6d3' : '#f9f7f4';
+            const textColor = '#8B4513';
             const label = item.is_custom_color ? 'Custom Color' : 'Special Request';
             
             specialRequest = `
@@ -1562,102 +1942,119 @@ function fillModalData() {
             `;
         }
         
-        let discountInfo = '';
-        if (saleDiscount > 0 || wholesaleDiscount > 0) {
-            let discountText = '';
-            
-            if (saleDiscount > 0 && wholesaleDiscount > 0) {
-                discountText = `Sale: ${saleDiscount}% + Bulk: ${wholesaleDiscount}%`;
-            } else if (saleDiscount > 0) {
-                discountText = `Sale: ${saleDiscount}% OFF`;
-            } else if (wholesaleDiscount > 0) {
-                discountText = `Bulk: ${wholesaleDiscount}% OFF`;
-            }
-            
-            discountInfo = `
-                <div style="background: #e8f5e8; border-left: 3px solid #28a745; 
-                           padding: 6px 8px; margin: 6px 0; border-radius: 4px;">
-                    <div style="color: #28a745; font-weight: bold; font-size: 11px;">
-                        ${discountText}
-                    </div>
-                </div>
-            `;
-        }
-        
-        // FIXED: Ensure we have valid numbers before displaying prices
-        let priceDisplay;
-        if (wholesaleDiscount > 0 && originalPrice > finalPrice) {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #28a745; margin-bottom: 8px;">
-                    ₱${Math.round(finalPrice).toLocaleString()}
-                </div>
-                <div style="text-decoration: line-through; color: #999; font-size: 12px;">
-                    ₱${Math.round(originalPrice).toLocaleString()}
-                </div>
-            `;
-        } else {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(finalPrice).toLocaleString()}
-                </div>
-            `;
-        }
-        
         html += `
-            <div class="ordered-product-item" style="display: flex; padding: 16px; border-bottom: 1px solid #eee; 
-                                                        align-items: flex-start; gap: 12px; background: #f9f9f9; margin-bottom: 8px;">
+            <div class="ordered-product-item" style="display: flex; padding: 16px; border-bottom: 1px solid #e0d0b8; 
+                                                        align-items: flex-start; gap: 12px; background: #faf8f5; margin-bottom: 8px; border-radius: 4px;">
                 <img class="ordered-product-img" 
                      src="${escapeHtml(productImage)}" 
                      alt="${escapeHtml(productName)}"
-                     style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd;"
+                     style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 2px solid #d4a574;"
                      onerror="this.src='./images/placeholder.jpg'">
                 <div class="ordered-product-info" style="flex: 1; min-width: 0;">
-                    <div class="ordered-product-name" style="font-weight: 600; margin-bottom: 6px; color: #333; font-size: 14px;">
+                    <div class="ordered-product-name" style="font-weight: 600; margin-bottom: 6px; color: #5d4037; font-size: 14px;">
                         ${escapeHtml(productName)}
                     </div>
-                    <div class="ordered-product-variant" style="font-size: 12px; color: #666; margin-bottom: 4px;">
-                        <span style="background: #e3f2fd; color: #1976d2; padding: 2px 6px; border-radius: 10px; margin-right: 6px;">
+                    <div class="ordered-product-variant" style="font-size: 11px; color: #8B4513; margin-bottom: 4px;">
+                        <span style="background: #d4a574; color: white; padding: 2px 6px; border-radius: 10px; margin-right: 4px;">
                             Size: ${escapeHtml(selectedSize)}
                         </span>
-                        <span style="background: #f3e5f5; color: #7b1fa2; padding: 2px 6px; border-radius: 10px;">
-                            Color: ${escapeHtml(colorText)}
+                        <span style="background: #8B4513; color: white; padding: 2px 6px; border-radius: 10px;">
+                            ${escapeHtml(colorText)}
                         </span>
                     </div>
-                    <div class="ordered-product-qty" style="font-size: 13px; color: #333; margin-bottom: 6px;">
+                    <div class="ordered-product-qty" style="font-size: 12px; color: #5d4037;">
                         <strong>Quantity:</strong> ${quantity}
                     </div>
-                    ${discountInfo}
                     ${specialRequest}
                 </div>
-                ${priceDisplay}
+                <div style="font-weight: 700; font-size: 16px; color: #8B4513; text-align: right;">
+                    ₱${originalPrice.toLocaleString()}
+                </div>
             </div>
         `;
     });
     
-    console.log('Final subtotal:', subtotal);
-    
-    // FIXED: Ensure subtotal is a valid number
-    if (isNaN(subtotal) || subtotal < 0) {
-        console.error('Invalid subtotal calculated:', subtotal);
-        subtotal = 0;
-    }
-    
     container.innerHTML = html;
-    updateCheckoutTotals(subtotal);
+    updateSimplifiedCheckoutTotals(originalTotal, finalTotal, discountDetails);
 }
 
-    function updateSimplifiedCheckoutTotals(subtotal) {
-        const subtotalEl = document.getElementById('checkoutSubtotal');
-        const totalEl = document.getElementById('checkoutTotal');
-        
-        if (subtotalEl) subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
-        if (totalEl) totalEl.textContent = `₱${subtotal.toFixed(2)}`;
-        
-        const savingsEl = document.getElementById('checkoutSavings');
-        if (savingsEl) {
-            savingsEl.style.display = 'none';
-        }
+    function updateSimplifiedCheckoutTotals(originalTotal, finalTotal, discountDetails = []) {
+    const subtotalEl = document.getElementById('checkoutSubtotal');
+    const totalEl = document.getElementById('checkoutTotal');
+    const discountContainer = document.getElementById('discountBreakdown');
+    
+    // Ensure whole numbers
+    originalTotal = Math.round(originalTotal);
+    finalTotal = Math.round(finalTotal);
+    const totalSavings = originalTotal - finalTotal;
+    const hasDiscount = totalSavings > 0;
+    
+    // Update subtotal (original prices) - whole number
+    if (subtotalEl) {
+        subtotalEl.textContent = `₱${originalTotal.toLocaleString()}`;
+        subtotalEl.style.color = '#8B4513';
+        subtotalEl.style.fontWeight = '600';
     }
+    
+    // Show discount details as plain text - all whole numbers
+    if (hasDiscount && discountContainer) {
+        let discountHTML = '';
+        
+        // Group discounts by type
+        const saleDiscounts = discountDetails.filter(d => d.saleDiscount > 0);
+        const bulkDiscounts = discountDetails.filter(d => d.wholesaleDiscount > 0);
+        
+        // Show sale discounts FIRST
+        if (saleDiscounts.length > 0) {
+            saleDiscounts.forEach(item => {
+                discountHTML += `
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
+                        <span style="color: #5d4037; font-size: 13px;">Discount Sale (${item.productName}):</span>
+                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">-${item.saleDiscount}%</span>
+                    </div>
+                `;
+            });
+        }
+        
+        // Show bulk discounts SECOND
+        if (bulkDiscounts.length > 0) {
+            bulkDiscounts.forEach(item => {
+                discountHTML += `
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
+                        <span style="color: #5d4037; font-size: 13px;">Discount Bulk (${item.productName}):</span>
+                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">-${item.wholesaleDiscount}%</span>
+                    </div>
+                `;
+            });
+        }
+        
+        // Show total savings
+        discountHTML += `
+            <div style="display: flex; justify-content: space-between; padding: 4px 0; margin-top: 4px; border-top: 1px solid #e0d0b8;">
+                <span style="color: #8B4513; font-size: 14px; font-weight: 600;">Total Savings:</span>
+                <span style="color: #8B4513; font-size: 14px; font-weight: 700;">-₱${totalSavings.toLocaleString()}</span>
+            </div>
+        `;
+        
+        discountContainer.innerHTML = discountHTML;
+        discountContainer.style.display = 'block';
+        discountContainer.style.margin = '8px 0';
+        discountContainer.style.padding = '0';
+        discountContainer.style.background = 'transparent';
+        discountContainer.style.border = 'none';
+    } else if (discountContainer) {
+        discountContainer.style.display = 'none';
+    }
+    
+    // Update final total - whole number
+    if (totalEl) {
+        totalEl.textContent = `₱${finalTotal.toLocaleString()}`;
+        totalEl.style.color = '#8B4513';
+        totalEl.style.fontWeight = 'bold';
+        totalEl.style.fontSize = '20px';
+    }
+}
+
 
     function placeOrder() {
         console.log('Starting place order process...');
@@ -2917,7 +3314,13 @@ function parseJSON(jsonString, fallback = []) {
     window.displayCartItems = displayCartItems;
     window.renderCartItems = displayCartItems;
     window.updateItemQuantity = updateItemQuantity;
+
+    // Remove button
     window.removeCartItem = removeCartItem;
+    window.openRemoveModal = openRemoveModal;
+    window.closeRemoveModal = closeRemoveModal;
+    window.confirmRemoveItem = confirmRemoveItem;
+    window.updateCartCountBadge = updateCartCountBadge;
     window.toggleSelectAll = toggleSelectAll;
     window.toggleItemSelection = toggleItemSelection;
 
@@ -2966,6 +3369,8 @@ function parseJSON(jsonString, fallback = []) {
     log('✅ COMPLETE SYSTEM LOADED SUCCESSFULLY!');
 
 })();
+
+
 
 // =====================================================
 //SELLER PARA MO VIEW AND BUYER NA NAGBA-BROWSE NG PRODUCTS
@@ -3376,110 +3781,7 @@ function updateSellerProfileImage(displayName) {
     // =====================================================
     // SECTION 5: PRODUCT MODAL INTEGRATION
     // =====================================================
-    
-    // function openProductModal(element) {
-    //     console.log('Opening product modal for element:', element);
-        
-    //     try {
-    //         const data = element.dataset;
-            
-    //         window.currentProduct = {
-    //             id: data.productId || '',
-    //             name: data.productName || 'Unknown Product',
-    //             images: parseJSON(data.productImages, []),
-    //             price: parseFloat(data.productPrice) || 0,
-    //             sale: parseFloat(data.productSale) || 0,
-    //             rating: parseFloat(data.productRating) || 0,
-    //             sales: parseInt(data.productSales) || 0,
-    //             description: data.productDescription || 'No description available',
-    //             sizes: parseJSON(data.productSizes, []),
-    //             colors: parseJSON(data.productColors, []),
-    //             material: data.productMaterial || 'Not specified',
-    //             stock: parseInt(data.productStock) || 0,
-                
-    //             sellerId: parseInt(data.sellerId) || null,
-    //             sellerName: data.sellerName || '',
-    //             sellerFirstname: data.sellerFirstname || '',
-    //             sellerLastname: data.sellerLastname || '',
-    //             sellerMiddleinitial: data.sellerMiddleinitial || '',
-    //             sellerImage: data.sellerImage || '',
-    //             sellerContact: data.sellerContact || '',
-    //             sellerAddress: data.sellerAddress || ''
-    //         };
-            
-    //         console.log('Extracted seller data:', {
-    //             sellerId: window.currentProduct.sellerId,
-    //             sellerName: window.currentProduct.sellerName,
-    //             sellerFirstname: window.currentProduct.sellerFirstname,
-    //             sellerLastname: window.currentProduct.sellerLastname,
-    //             sellerContact: window.currentProduct.sellerContact
-    //         });
-            
-    //         if (!window.currentProduct.sellerId) {
-    //             console.warn('Product has no seller ID');
-    //         }
-            
-    //         if (typeof processProductImages === 'function') {
-    //             processProductImages();
-    //         }
-            
-    //         if (typeof fillModalData === 'function') {
-    //             fillModalData();
-    //         }
-            
-    //         if (typeof showProductModal === 'function') {
-    //             showProductModal();
-    //         }
-            
-    //         console.log('Product modal opened successfully');
-            
-    //     } catch (error) {
-    //         console.error('Product modal error:', error);
-    //         if (typeof showModalToast === 'function') {
-    //             showModalToast('Failed to open product details. Please try again.', 'error');
-    //         }
-    //     }
-    // }
-    
-    // function fillModalData() {
-    //     console.log('Filling modal with data...');
-        
-    //     try {
-    //         const nameEl = document.getElementById('modalProductName');
-    //         if (nameEl && window.currentProduct) {
-    //             nameEl.textContent = window.currentProduct.name;
-    //         }
-            
-    //         const descEls = document.querySelectorAll('#modalProductDescription');
-    //         descEls.forEach(el => {
-    //             if (el && window.currentProduct) {
-    //                 el.textContent = window.currentProduct.description;
-    //             }
-    //         });
-            
-    //         const materialEl = document.getElementById('modalMaterial');
-    //         if (materialEl && window.currentProduct) {
-    //             materialEl.textContent = window.currentProduct.material;
-    //         }
-            
-    //         if (typeof updatePricing === 'function') updatePricing();
-    //         if (typeof updateRating === 'function') updateRating();
-    //         if (typeof updateImages === 'function') updateImages();
-    //         if (typeof updateColorOptionsWithCustom === 'function') updateColorOptionsWithCustom();
-    //         if (typeof updateSizeOptions === 'function') updateSizeOptions();
-    //         if (typeof updateStock === 'function') updateStock();
-    //         if (typeof setupCustomizationBox === 'function') setupCustomizationBox();
-    //         if (typeof setupQuantityInput === 'function') setupQuantityInput();
-            
-    //         updateSellerInfoInModal();
-            
-    //         console.log('Modal data filled successfully');
-            
-    //     } catch (error) {
-    //         console.error('Fill modal data error:', error);
-    //     }
-    // }
-    
+
     // =====================================================
     // SECTION 6: UTILITY FUNCTIONS
     // =====================================================
@@ -3656,26 +3958,7 @@ function updateSellerProfileImage(displayName) {
     window.setDefaultSellerInfo = setDefaultSellerInfo;
     window.openSellerShop = openSellerShop;
     window.messageSeller = messageSeller;
-    // window.openProductModal = openProductModal;
-    // window.fillModalData = fillModalData;
-    
-    // Test functions
-    // window.quickSellerTest = quickSellerTest;
-    // window.testSellerDataIntegration = testSellerDataIntegration;
-    // window.testKnownSellers = testKnownSellers;
-    
-    // console.log('Complete seller information system loaded successfully');
-    
-    // Auto-run quick test when page loads
-    // document.addEventListener('DOMContentLoaded', function() {
-    //     setTimeout(() => {
-    //         console.log('🔍 Running automatic seller data check...');
-    //         quickSellerTest();
-    //         console.log('💡 Available test functions:');
-    //         console.log('  - quickSellerTest()');
-    //         console.log('  - testSellerDataIntegration()');
-    //         console.log('  - testKnownSellers()');
-    //     }, 2000);
-    // });
+
+
     
 })();

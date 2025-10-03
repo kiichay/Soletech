@@ -37,6 +37,7 @@ $offset = ($page - 1) * $limit;
                 </div>
                 <div class="user-profile">
                     <i class="fa fa-user-circle-o"></i>
+                    <span><?php echo htmlspecialchars(ucfirst(strtolower($adminRow['admin_username'] ?? 'Admin'))); ?></span>
                 </div>
             </div>
         </header>

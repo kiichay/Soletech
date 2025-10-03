@@ -1,5 +1,7 @@
 <?php
 
+// for dahsboard.php
+
 include './db-connect.php';
 
 // Get the search query from GET (if any)
@@ -7,7 +9,7 @@ $searchQuery = isset($_GET['search']) ? trim($_GET['search']) : '';
 $searchTerm = $conn->real_escape_string($searchQuery);
 
 // ============================================================
-// BEST SELLING PRODUCTS (Top 10 by total sales quantity) - WITH SELLER INFO
+// BEST SELLING PRODUCTS - WITH ACTUAL DELIVERED SOLD COUNT
 // ============================================================
 $sql_best_selling = "
     SELECT 
@@ -26,7 +28,14 @@ $sql_best_selling = "
         s.shoe_status,
         s.created_at,
         s.seller_id,
-        COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,
+        -- Count ONLY delivered or completed items as sold
+        COALESCE(SUM(
+            CASE 
+                WHEN c.status IN ('Delivered', 'Completed')
+                THEN ci.quantity 
+                ELSE 0 
+            END
+        ), 0) AS total_sales_quantity,
         COALESCE(AVG(f.rating), 0) AS average_rating,
         -- Add seller information
         seller.seller_username,
@@ -34,11 +43,19 @@ $sql_best_selling = "
         seller.seller_lastname,
         seller.seller_profileimage,
         seller.seller_contactnumber,
-        seller.seller_address
+        seller.seller_address,
+        -- Add wholesale tier information
+        (SELECT GROUP_CONCAT(
+            CONCAT(wt.min_quantity, '-', wt.max_quantity, ':', wt.wholesale_discount)
+            ORDER BY wt.min_quantity ASC
+            SEPARATOR '|'
+        ) FROM wholesale_tiers wt WHERE wt.shoe_id = s.shoe_id) AS wholesale_tiers
     FROM 
         items s
     LEFT JOIN 
-        cart_items oi ON s.shoe_id = oi.shoe_id
+        checkout_items ci ON s.shoe_id = ci.product_id
+    LEFT JOIN 
+        checkout c ON ci.checkout_id = c.checkout_id AND c.status IN ('Delivered', 'Completed')
     LEFT JOIN 
         feedbacks f ON s.shoe_id = f.shoe_id
     LEFT JOIN 
@@ -61,14 +78,14 @@ $sql_best_selling .= "
     HAVING 
         total_sales_quantity > 0
     ORDER BY 
-        total_sales_quantity DESC
+        total_sales_quantity DESC, s.created_at DESC
     LIMIT 10
 ";
 
 $bestSellingResult = $conn->query($sql_best_selling);
 
 // ============================================================
-// LATEST PRODUCTS (Top 20 newest products - WITHIN 1 MONTH) - WITH SELLER INFO
+// LATEST PRODUCTS - WITH ACTUAL DELIVERED SOLD COUNT
 // ============================================================
 $sql_latest_products = "
     SELECT 
@@ -87,7 +104,14 @@ $sql_latest_products = "
         s.shoe_status,
         s.created_at,
         s.seller_id,
-        COALESCE(SUM(oi.quantity), 0) AS total_sales_quantity,
+        -- Count ONLY delivered items as sold
+        COALESCE(SUM(
+            CASE 
+                WHEN c.status = 'Delivered' 
+                THEN ci.quantity 
+                ELSE 0 
+            END
+        ), 0) AS total_sales_quantity,
         COALESCE(AVG(f.rating), 0) AS average_rating,
         DATEDIFF(NOW(), s.created_at) as days_since_created,
         -- Add seller information
@@ -96,11 +120,19 @@ $sql_latest_products = "
         seller.seller_lastname,
         seller.seller_profileimage,
         seller.seller_contactnumber,
-        seller.seller_address
+        seller.seller_address,
+        -- Add wholesale tier information
+        (SELECT GROUP_CONCAT(
+            CONCAT(wt.min_quantity, '-', wt.max_quantity, ':', wt.wholesale_discount)
+            ORDER BY wt.min_quantity ASC
+            SEPARATOR '|'
+        ) FROM wholesale_tiers wt WHERE wt.shoe_id = s.shoe_id) AS wholesale_tiers
     FROM 
         items s
     LEFT JOIN 
-        cart_items oi ON s.shoe_id = oi.shoe_id
+        checkout_items ci ON s.shoe_id = ci.product_id
+    LEFT JOIN 
+        checkout c ON ci.checkout_id = c.checkout_id AND c.status = 'Delivered'
     LEFT JOIN 
         feedbacks f ON s.shoe_id = f.shoe_id
     LEFT JOIN 

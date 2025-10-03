@@ -70,7 +70,7 @@ try {
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
     <script src="/LOGIN/SellerCodes/js/getSalesdata.js"></script>
-    <script src="/LOGIN/SellerCodes/js/lastestOrderdata.js"></script>
+    <script src="/LOGIN/SellerCodes/js/latestOrderdata.js"></script>
     <script src="/LOGIN/SellerCodes/js/getPickupDate.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">

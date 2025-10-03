@@ -68,7 +68,6 @@ try {
     $cart_id = $cart_row['cart_id'];
     $cart_stmt->close();
 
-    // Updated SQL to include shipping fee
     $sql = "
         SELECT 
             ci.cart_item_id,
@@ -86,7 +85,8 @@ try {
             ci.item_status,
             i.shoe_name,
             i.shoe_image,
-            i.shoe_stock
+            i.shoe_stock,
+            i.shoe_sale
         FROM cart_items ci
         INNER JOIN items i ON ci.shoe_id = i.shoe_id
         WHERE ci.cart_id = ? AND ci.item_status = 'Active'
@@ -115,57 +115,70 @@ try {
         $is_custom_color = (bool)($row['is_custom_color'] ?? 0);
         $custom_color_details = $row['custom_color_details'] ?? '';
         $general_customization = $row['general_customization'] ?? '';
+        
+        // GET SALE DISCOUNT
+        $sale_discount = floatval($row['shoe_sale'] ?? 0);
 
-        // --- WHOLESALE DISCOUNT LOGIC ---
+        // STEP 1: Apply sale discount first
+        $price_after_sale = $product_price;
+        if ($sale_discount > 0) {
+            $price_after_sale = $product_price * (1 - $sale_discount / 100);
+        }
+
+        // STEP 2: Get wholesale tiers and apply bulk discount
         $tiers = [];
         $tierQuery = $conn->query("SELECT min_quantity, max_quantity, wholesale_discount FROM wholesale_tiers WHERE shoe_id=$shoe_id");
         while ($tierRow = $tierQuery->fetch_assoc()) $tiers[] = $tierRow;
 
-        $discount = 0;
+        $wholesale_discount = 0;
         foreach ($tiers as $tier) {
             if ($quantity >= $tier['min_quantity'] && $quantity <= $tier['max_quantity']) {
-                $discount = $tier['wholesale_discount'];
+                $wholesale_discount = $tier['wholesale_discount'];
                 break;
             }
         }
-        if ($discount > 0) {
-            $discounted_price = $product_price * (1 - $discount/100);
-            $item_subtotal = $discounted_price * $quantity;
+
+        // Apply wholesale discount on top of sale price
+        if ($wholesale_discount > 0) {
+            $discounted_price = $price_after_sale * (1 - $wholesale_discount / 100);
         } else {
-            $discounted_price = $product_price;
-            $item_subtotal = $product_price * $quantity;
+            $discounted_price = $price_after_sale;
         }
 
-        // SIMPLIFIED: Use colors as they are stored in database (already text)
+        $item_subtotal = $discounted_price * $quantity;
+
+        // Handle color display
         if ($is_custom_color) {
             $color_display = 'Custom Color';
             $special_request = $custom_color_details;
             $final_selected_color = 'Custom Color';
             $final_is_custom = true;
         } else {
-            // Use the color as stored in database (no conversion needed)
             $color_display = $selected_color;
             $special_request = $general_customization;
             $final_selected_color = $selected_color;
             $final_is_custom = false;
         }
 
-        $subtotal += $item_subtotal; // Only add item subtotal, NO shipping
+        $subtotal += $item_subtotal;
         $total_quantity += $quantity;
 
         $cart_items[] = [
             'cart_item_id' => $cart_item_id,
             'cart_id' => intval($row['cart_id']),
             'shoe_id' => $shoe_id,
-            'product_id' => $shoe_id, // Add for compatibility
+            'product_id' => $shoe_id,
             'product_name' => $product_name,
             'product_image' => $product_image,
             'product_price' => $product_price,
+            'original_price' => $product_price,
+            'price_after_sale' => $price_after_sale,
+            'sale_discount' => $sale_discount,
             'discounted_price' => $discounted_price,
-            'wholesale_discount' => $discount,
+            'wholesale_discount' => $wholesale_discount,
             'stock_available' => $stock_available,
             'selected_size' => $selected_size,
-            'selected_color' => $final_selected_color, // Use as-is from database
+            'selected_color' => $final_selected_color,
             'color_display' => $color_display,
             'is_custom_color' => $final_is_custom,
             'special_request' => $special_request,
@@ -180,7 +193,7 @@ try {
         ];
     }
 
-    $total = $subtotal; // Cart total = subtotal only (no shipping)
+    $total = $subtotal;
     $stmt->close();
     $conn->close();
 
@@ -190,9 +203,9 @@ try {
         'items' => $cart_items,
         'totals' => [
             'subtotal' => round($subtotal, 2),
-            'total' => round($subtotal, 2), // Same as subtotal for cart
+            'total' => round($subtotal, 2),
             'formatted_subtotal' => '₱' . number_format($subtotal, 2),
-            'formatted_total' => '₱' . number_format($subtotal, 2) // Same as subtotal for cart
+            'formatted_total' => '₱' . number_format($subtotal, 2)
         ],
         'item_count' => count($cart_items),
         'total_quantity' => $total_quantity

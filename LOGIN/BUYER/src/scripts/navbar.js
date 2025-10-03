@@ -1,16 +1,175 @@
 /* scripts/navbar.js */
-
-// ------- Debounced search submit -------
+// ============================================================
+// CLIENT-SIDE SEARCH for Dashboard & Products (like myitems.php)
+// ============================================================
 (function () {
   const input = document.getElementById('searchInput');
-  const form  = document.getElementById('searchForm');
-  if (!input || !form) return;
+  const form = document.getElementById('searchForm');
+  
+  if (!input) return;
 
-  let t;
+  // Prevent form submission - we're doing client-side filtering
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+    });
+  }
+
+  let searchTimeout;
+  let allProducts = [];
+  
+  // Initialize products array on page load
+  function initProducts() {
+    // For dashboard.php - get product cards
+    const dashboardProducts = document.querySelectorAll('.product-card');
+    
+    // For products page - get product items
+    const productPageItems = document.querySelectorAll('.product-item, .product-card, [data-product-id]');
+    
+    // Use whichever exists
+    allProducts = Array.from(dashboardProducts.length > 0 ? dashboardProducts : productPageItems);
+  }
+
+  function performSearch() {
+    const searchTerm = input.value.toLowerCase().trim();
+    let visibleCount = 0;
+
+    allProducts.forEach(product => {
+      // Get product data from various possible sources
+      const productName = (
+        product.getAttribute('data-name') ||
+        product.querySelector('.product-name, .item-name, h3, h4')?.textContent ||
+        ''
+      ).toLowerCase();
+      
+      const productDescription = (
+        product.querySelector('.product-description, .description, p')?.textContent ||
+        ''
+      ).toLowerCase();
+      
+      const productCategory = (
+        product.getAttribute('data-category') ||
+        product.querySelector('.category, .product-category')?.textContent ||
+        ''
+      ).toLowerCase();
+      
+      const productType = (
+        product.getAttribute('data-type') ||
+        product.querySelector('.type, .product-type')?.textContent ||
+        ''
+      ).toLowerCase();
+      
+      // Check if search term matches
+      const matches = productName.includes(searchTerm) || 
+                     productDescription.includes(searchTerm) || 
+                     productCategory.includes(searchTerm) ||
+                     productType.includes(searchTerm);
+      
+      if (matches) {
+        product.style.display = '';
+        visibleCount++;
+      } else {
+        product.style.display = 'none';
+      }
+    });
+
+    // Update product count if element exists
+    const countElement = document.querySelector('.product-count, .items-count, #productCount');
+    if (countElement) {
+      countElement.textContent = `Products (${visibleCount})`;
+    }
+
+    // Show/hide empty state
+    const emptyState = document.querySelector('.empty-state, .no-results');
+    if (emptyState) {
+      if (visibleCount === 0) {
+        emptyState.style.display = 'flex';
+        if (searchTerm) {
+          const heading = emptyState.querySelector('h3, h2');
+          const paragraph = emptyState.querySelector('p');
+          if (heading) heading.textContent = 'No products found';
+          if (paragraph) paragraph.textContent = `No products match "${searchTerm}"`;
+        }
+      } else {
+        emptyState.style.display = 'none';
+      }
+    }
+
+    // Show custom "no results" message if no empty-state exists
+    if (visibleCount === 0 && !emptyState && searchTerm) {
+      let noResultsMsg = document.getElementById('noResultsMessage');
+      if (!noResultsMsg) {
+        noResultsMsg = document.createElement('div');
+        noResultsMsg.id = 'noResultsMessage';
+        noResultsMsg.className = 'no-results-message';
+        noResultsMsg.innerHTML = `
+          <h3>No products found</h3>
+          <p>No products match "${searchTerm}"</p>
+        `;
+        noResultsMsg.style.cssText = 'text-align: center; padding: 40px; color: #666;';
+        
+        // Insert after products container
+        const container = document.querySelector('.products-grid, .product-list, .items-grid');
+        if (container && container.parentNode) {
+          container.parentNode.insertBefore(noResultsMsg, container.nextSibling);
+        }
+      } else {
+        noResultsMsg.style.display = 'block';
+        noResultsMsg.querySelector('p').textContent = `No products match "${searchTerm}"`;
+      }
+    } else {
+      const noResultsMsg = document.getElementById('noResultsMessage');
+      if (noResultsMsg) {
+        noResultsMsg.style.display = 'none';
+      }
+    }
+  }
+
+  // Debounced search on keyup (500ms delay)
   input.addEventListener('keyup', () => {
-    clearTimeout(t);
-    t = setTimeout(() => form.submit(), 500);
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(performSearch, 500);
   });
+
+  // Immediate search on Enter key
+  input.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      clearTimeout(searchTimeout);
+      performSearch();
+    }
+  });
+
+  // Clear search function
+  window.clearSearch = function() {
+    input.value = '';
+    performSearch();
+  };
+
+  // Initialize on page load
+  document.addEventListener('DOMContentLoaded', () => {
+    initProducts();
+    
+    // Update initial count
+    const countElement = document.querySelector('.product-count, .items-count, #productCount');
+    if (countElement && allProducts.length > 0) {
+      countElement.textContent = `Products (${allProducts.length})`;
+    }
+  });
+
+  // Re-initialize if products are dynamically loaded
+  const observer = new MutationObserver(() => {
+    const newProductCount = document.querySelectorAll('.product-card, .product-item').length;
+    if (newProductCount !== allProducts.length) {
+      initProducts();
+    }
+  });
+
+  // Observe the products container for changes
+  const productsContainer = document.querySelector('.products-grid, .product-list, .items-grid, main');
+  if (productsContainer) {
+    observer.observe(productsContainer, { childList: true, subtree: true });
+  }
 })();
 
 // ------- Helpers to open/close modals -------

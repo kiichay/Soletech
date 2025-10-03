@@ -121,7 +121,7 @@ function prepareProductData($row) {
         'shoe_image' => $row['shoe_image'] ?? '[]',
         'shoe_status' => $row['shoe_status'] ?? 'Active',
         'shipping_fee' => $row['shipping_fee'] ?? '0',
-        'wholesale_price' => $row['wholesale_price'] ?? '0',
+        'wholesale_tiers' => $row['wholesale_tiers'] ?? '',
         'created_at' => $row['created_at'] ?? date('Y-m-d H:i:s'),
         'seller_id' => $row['seller_id'] ?? '',
         'average_rating' => $row['average_rating'] ?? '0',
@@ -378,7 +378,15 @@ function prepareProductData($row) {
                     <!-- Special Requests -->
                     <div class="option-group">
                         <label class="option-label">customization <span style="color: #666; font-weight: normal;">(optional)</span></label>
-                        <textarea class="customization-input" placeholder="Any special customization requests..."></textarea>
+                        
+                        <div style="background: #fffbf0; border: 1px solid #ffd966; padding: 10px 12px; margin-bottom: 10px; border-radius: 6px; display: flex; gap: 10px; align-items: start;">
+                            <span style="color: #ff9800; font-size: 16px; flex-shrink: 0;">💰</span>
+                            <p style="margin: 0; font-size: 12px; color: #7d5c00; line-height: 1.4;">
+                                <strong>Customization Notice:</strong> Additional fees may apply. The seller will contact you to confirm pricing and details before processing your order.
+                            </p>
+                        </div>
+                        
+                        <textarea class="customization-input" placeholder="Describe your customization request..."></textarea>
                     </div>
 
                     <div class="action-buttons">
@@ -429,6 +437,18 @@ function prepareProductData($row) {
                     <button class="btn-checkout" id="btnCheckout" disabled>Checkout</button>
                     <button class="btn-continue" onclick="closeCartViewModal()">Continue Shopping</button>
                 </div>
+            </div>
+        </div>
+    </div>
+    
+   <!-- Remove item modal -->
+      <div id="removeItemModal" class="remove-modal-overlay" style="display: none;">
+        <div class="remove-modal-container">
+            <h3 class="remove-modal-title">Remove Item</h3>
+            <p class="remove-modal-message">Are you sure you want to remove this item from your cart?</p>
+            <div class="remove-modal-actions">
+                <button class="btn-cancel-remove" onclick="closeRemoveModal()">Cancel</button>
+                <button class="btn-confirm-remove" onclick="confirmRemoveItem()">Remove</button>
             </div>
         </div>
     </div>
@@ -485,6 +505,8 @@ function prepareProductData($row) {
             <hr>
             <div class="checkout-section">
                 <h3>Order Summary</h3>
+                <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
+                <div id="discountBreakdown" style="display: none;"></div>
                 <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
                 <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
             </div>
