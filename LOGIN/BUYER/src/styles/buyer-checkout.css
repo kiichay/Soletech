@@ -231,6 +231,7 @@
     word-wrap: break-word;
     display: block;
     margin-top: 5px;
+    max-width: 350px;
 }
 
         /* Cancel Modal Styling */
@@ -299,6 +300,7 @@
     word-wrap: break-word;
     display: block;
     margin-top: 5px;
+    max-width: 350px;
 }
         
 .cancel-reason-option.selected {
@@ -576,6 +578,7 @@ background-color: #9b724c;
     .detail-label {
       font-weight: 600;
       color: #6b5b47;
+      max-width: 150px;
     }
 
     .detail-value {
