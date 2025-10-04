@@ -235,7 +235,7 @@ try {
                 // Build seller name
                 $seller_name = '';
                 if (!empty($seller_data['seller_username'])) {
-                    $seller_name = $seller_data['seller_username'];
+                    $seller_name = $seller_data['seller_firstname'];
                 } else {
                     $first = trim($seller_data['seller_firstname'] ?? '');
                     $last = trim($seller_data['seller_lastname'] ?? '');
