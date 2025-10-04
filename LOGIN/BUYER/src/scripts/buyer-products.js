@@ -3379,7 +3379,7 @@ function updatePricing() {
     // SECTION 16: UTILITY FUNCTIONS
     // =====================================================
     
-function parseJSON(jsonString, fallback = []) {
+    function parseJSON(jsonString, fallback = []) {
     try {
         // Handle null, undefined, empty string cases
         if (!jsonString || jsonString === 'null' || jsonString === 'undefined' || jsonString.trim() === '') {
@@ -3512,7 +3512,7 @@ function parseJSON(jsonString, fallback = []) {
     }
 
     // =====================================================
-    // SECTION 18: GLOBAL EXPORTS
+    // SECTION 18: GLOBAL EXPORTS 1.1
     // =====================================================
     
     // Product Modal Functions
@@ -3595,10 +3595,6 @@ function parseJSON(jsonString, fallback = []) {
 // =====================================================
 //SELLER PARA MO VIEW AND BUYER NA NAGBA-BROWSE NG PRODUCTS
 // ====================================================
-
-
-
-
 
 // =====================================================
 // COMPLETE SELLER INFORMATION SYSTEM - FINAL VERSION
@@ -3778,12 +3774,6 @@ function parseJSON(jsonString, fallback = []) {
         if (element) {
             // Hide the contact information completely
             element.style.display = 'none';
-            
-            // Or if you want to keep the element but make it empty
-            // element.textContent = '';
-            // element.style.fontSize = '12px';
-            // element.style.color = '#666';
-            // element.style.marginTop = '4px';
             
             console.log('Hidden seller contact info element:', selector);
         }
@@ -3997,170 +3987,7 @@ function updateSellerProfileImage(displayName) {
             showToast('Messaging feature coming soon!', 'info');
         }
     }
-    
-    // =====================================================
-    // SECTION 5: PRODUCT MODAL INTEGRATION
-    // =====================================================
 
-    // =====================================================
-    // SECTION 6: UTILITY FUNCTIONS
-    // =====================================================
-    
-    function parseJSON(jsonString, fallback = []) {
-        try {
-            return jsonString ? JSON.parse(jsonString) : fallback;
-        } catch (error) {
-            console.warn('JSON parse error:', error);
-            return fallback;
-        }
-    }
-    
-    function showToast(message, type = 'info') {
-        if (typeof window.showToast === 'function') {
-            window.showToast(message, type);
-        } else {
-            console.log(`Toast (${type}): ${message}`);
-        }
-    }
-    
-    // =====================================================
-    // SECTION 7: TESTING FUNCTIONS
-    // =====================================================
-    
-    function quickSellerTest() {
-        console.log('=== QUICK SELLER TEST ===');
-        
-        const firstCard = document.querySelector('[data-product-id]');
-        if (!firstCard) {
-            console.log('❌ No product cards found');
-            return;
-        }
-        
-        console.log('Testing first product card...');
-        console.log('Product:', firstCard.dataset.productName);
-        console.log('Seller ID:', firstCard.dataset.sellerId);
-        console.log('Seller Name:', firstCard.dataset.sellerName);
-        console.log('Seller First Name:', firstCard.dataset.sellerFirstname);
-        console.log('Seller Last Name:', firstCard.dataset.sellerLastname);
-        
-        if (firstCard.dataset.sellerId && (firstCard.dataset.sellerName || firstCard.dataset.sellerFirstname)) {
-            console.log('✅ Seller data looks good!');
-            console.log('Try clicking on a product to test the modal.');
-        } else {
-            console.log('❌ Seller data is missing or incomplete.');
-            console.log('Check your PHP backend and database query.');
-        }
-        
-        console.log('=== END QUICK SELLER TEST ===');
-    }
-    
-    function testSellerDataIntegration() {
-        console.log('=== SELLER DATA INTEGRATION TEST ===');
-        
-        const productCards = document.querySelectorAll('[data-product-id]');
-        console.log(`Found ${productCards.length} product cards`);
-        
-        let cardsWithSellerData = 0;
-        let cardsWithoutSellerData = 0;
-        
-        productCards.forEach((card, index) => {
-            if (index < 5) {
-                const sellerId = card.dataset.sellerId;
-                const sellerName = card.dataset.sellerName;
-                const sellerFirstname = card.dataset.sellerFirstname;
-                const sellerLastname = card.dataset.sellerLastname;
-                
-                console.log(`Card ${index + 1}:`, {
-                    productId: card.dataset.productId,
-                    sellerId: sellerId,
-                    sellerName: sellerName,
-                    sellerFirstname: sellerFirstname,
-                    sellerLastname: sellerLastname,
-                    hasSellerData: !!(sellerId && (sellerName || sellerFirstname))
-                });
-                
-                if (sellerId && (sellerName || sellerFirstname)) {
-                    cardsWithSellerData++;
-                } else {
-                    cardsWithoutSellerData++;
-                }
-            }
-        });
-        
-        console.log(`Cards with seller data: ${cardsWithSellerData}`);
-        console.log(`Cards without seller data: ${cardsWithoutSellerData}`);
-        
-        const modalElements = {
-            sellerName: document.getElementById('modalSellerName'),
-            sellerContact: document.getElementById('modalSellerContact'),
-            sellerImage: document.getElementById('modalSellerImage'),
-            sellerInitials: document.getElementById('modalSellerInitials'),
-            messageBtn: document.querySelector('.btn-message'),
-            viewShopBtn: document.querySelector('.btn-view-shop')
-        };
-        
-        Object.entries(modalElements).forEach(([key, element]) => {
-            console.log(`${key}: ${element ? 'Found' : 'Missing'}`);
-        });
-        
-        const hasSellerData = cardsWithSellerData > 0;
-        const hasModalElements = modalElements.sellerName && modalElements.sellerContact;
-        
-        console.log('=== TEST SUMMARY ===');
-        console.log(`✅ Seller data in product cards: ${hasSellerData ? 'PASS' : 'FAIL'}`);
-        console.log(`✅ Modal elements present: ${hasModalElements ? 'PASS' : 'FAIL'}`);
-        console.log(`✅ Functions available: ${typeof openSellerShop === 'function' ? 'PASS' : 'FAIL'}`);
-        
-        if (hasSellerData && hasModalElements) {
-            console.log('🎉 Seller data integration appears to be working correctly!');
-        } else {
-            console.log('⚠️ There are issues with seller data integration.');
-        }
-        
-        console.log('=== END SELLER DATA INTEGRATION TEST ===');
-    }
-    
-    function testKnownSellers() {
-        console.log('=== TESTING KNOWN SELLERS FROM DATABASE ===');
-        
-        const knownSellers = [
-            { id: 1, username: 'kochi', firstname: 'kochi', lastname: 'noynay' },
-            { id: 2, username: 'keiira', firstname: 'keiira', lastname: 'akach' },
-            { id: 3, username: 'kendrew', firstname: 'kendrew', lastname: 'joklat' },
-            { id: 4, username: 'diane', firstname: 'diane', lastname: 'jhones' }
-        ];
-        
-        console.log('Known sellers in your database:', knownSellers);
-        
-        const productCards = document.querySelectorAll('[data-product-id]');
-        const foundSellers = new Set();
-        
-        productCards.forEach(card => {
-            const sellerId = parseInt(card.dataset.sellerId);
-            const sellerName = card.dataset.sellerName;
-            
-            if (sellerId) {
-                foundSellers.add(sellerId);
-                const knownSeller = knownSellers.find(s => s.id === sellerId);
-                if (knownSeller) {
-                    console.log(`✅ Found product for seller ${knownSeller.username} (ID: ${sellerId})`);
-                    console.log(`   Product: ${card.dataset.productName}`);
-                    console.log(`   Seller name in HTML: ${sellerName}`);
-                }
-            }
-        });
-        
-        console.log('Seller IDs found in products:', Array.from(foundSellers));
-        
-        knownSellers.forEach(seller => {
-            if (!foundSellers.has(seller.id)) {
-                console.log(`⚠️ No products found for seller ${seller.username} (ID: ${seller.id})`);
-            }
-        });
-        
-        console.log('=== END KNOWN SELLERS TEST ===');
-    }
-    
     // =====================================================
     // SECTION 8: GLOBAL EXPORTS
     // =====================================================

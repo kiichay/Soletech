@@ -1,5 +1,5 @@
 <?php
-// UPDATED checkout-process.php with pickup location handling
+// UPDATED checkout-process.php with pickup location handling and buyer name auto-fill
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 error_reporting(E_ALL);
@@ -95,9 +95,33 @@ $street_address = '';
 $address_label = 'Home';
 $pickup_location = null;
 
-// For delivery orders, get and validate address
+// Fetch buyer's full name from database for ALL orders (pickup and delivery)
+if (!empty($buyer_id)) {
+    $buyer_query = $conn->prepare("SELECT BUYER_FIRSTNAME, BUYER_LASTNAME FROM buyer WHERE BUYER_ID = ? LIMIT 1");
+    $buyer_query->bind_param("s", $buyer_id);
+    $buyer_query->execute();
+    $buyer_result = $buyer_query->get_result();
+    
+    if ($buyer_result->num_rows > 0) {
+        $buyer_data = $buyer_result->fetch_assoc();
+        $first_name = trim($buyer_data['BUYER_FIRSTNAME'] ?? '');
+        $last_name = trim($buyer_data['BUYER_LASTNAME'] ?? '');
+        
+        // Build full name (first name + last name only)
+        $full_name = trim($first_name . ' ' . $last_name);
+        
+        error_log("Fetched buyer full name: $full_name");
+    }
+    $buyer_query->close();
+}
+
+// For delivery orders, get remaining address details
 if (!$is_pickup) {
-    $full_name = trim(strip_tags($data['full_name'] ?? ''));
+    // full_name already fetched from database, but can be overridden if provided
+    if (!empty($data['full_name'])) {
+        $full_name = trim(strip_tags($data['full_name']));
+    }
+    
     $phone_number = trim(strip_tags($data['phone_number'] ?? ''));
     $region = trim(strip_tags($data['region'] ?? ''));
     $province = trim(strip_tags($data['province'] ?? ''));
@@ -118,6 +142,7 @@ if (!in_array($payment_method, $valid_payment_methods)) {
 // Debug log
 error_log('Processed order data:');
 error_log('buyer_id: ' . $buyer_id);
+error_log('full_name: ' . $full_name);
 error_log('payment_method: ' . $payment_method);
 error_log('is_pickup: ' . ($is_pickup ? 'yes' : 'no'));
 error_log('order_items count: ' . count($order_items));
@@ -128,7 +153,6 @@ $required_fields = ['buyer_id' => $buyer_id, 'payment_method' => $payment_method
 // Only require address fields for delivery orders
 if (!$is_pickup) {
     $required_fields = array_merge($required_fields, [
-        'full_name' => $full_name,
         'phone_number' => $phone_number,
         'region' => $region,
         'province' => $province,
@@ -144,6 +168,11 @@ foreach ($required_fields as $field => $value) {
     if (empty($value)) {
         $missing_fields[] = $field;
     }
+}
+
+// Always require full_name regardless of order type
+if (empty($full_name)) {
+    $missing_fields[] = 'full_name';
 }
 
 if (!empty($missing_fields) || !is_array($order_items) || count($order_items) === 0) {
@@ -228,18 +257,18 @@ try {
         }
     }
 
-    // Insert into checkout table with conditional fields
+    // Insert into checkout table - now full_name is always included
     if ($is_pickup) {
-        // For pickup orders - only basic info and pickup location
+        // For pickup orders - include full_name and pickup location
         $stmt_checkout = $conn->prepare("INSERT INTO checkout (
-            cart_id, buyer_id, pickup_location, payment_method, subtotal, total, status
-        ) VALUES (?, ?, ?, ?, ?, ?, 'Pending')");
+            cart_id, buyer_id, full_name, pickup_location, payment_method, subtotal, total, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending')");
         
-        $stmt_checkout->bind_param("isssdd",
-            $cart_id, $buyer_id, $pickup_location, $payment_method, $subtotal, $total
+        $stmt_checkout->bind_param("issssdd",
+            $cart_id, $buyer_id, $full_name, $pickup_location, $payment_method, $subtotal, $total
         );
     } else {
-        // For delivery orders - full address details
+        // For delivery orders - full address details including full_name
         $stmt_checkout = $conn->prepare("INSERT INTO checkout (
             cart_id, buyer_id, full_name, phone_number, region, province, city, barangay, 
             postal_code, street_address, address_label, payment_method, subtotal, total, status
@@ -264,7 +293,7 @@ try {
     $checkout_id = $conn->insert_id;
     $stmt_checkout->close();
     
-    error_log("Created checkout with ID: $checkout_id (type: " . ($is_pickup ? 'pickup' : 'delivery') . ")");
+    error_log("Created checkout with ID: $checkout_id (type: " . ($is_pickup ? 'pickup' : 'delivery') . ", buyer: $full_name)");
 
     // Insert each item into checkout_items table
     $stmt_items = $conn->prepare("INSERT INTO checkout_items (
@@ -411,10 +440,11 @@ try {
         'message' => $is_pickup ? 'Pickup order placed successfully!' : 'Delivery order placed successfully!', 
         'checkout_id' => $checkout_id,
         'items_processed' => $processed_items,
-        'order_type' => $is_pickup ? 'pickup' : 'delivery'
+        'order_type' => $is_pickup ? 'pickup' : 'delivery',
+        'buyer_name' => $full_name
     ];
     
-    error_log("Order completed successfully. Checkout ID: $checkout_id, Type: " . ($is_pickup ? 'pickup' : 'delivery'));
+    error_log("Order completed successfully. Checkout ID: $checkout_id, Type: " . ($is_pickup ? 'pickup' : 'delivery') . ", Buyer: $full_name");
 
 } catch (Exception $e) {
     $conn->rollback();
