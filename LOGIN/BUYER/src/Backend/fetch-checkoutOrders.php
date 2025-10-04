@@ -122,6 +122,10 @@ try {
         
         // If payMethod_date is null and the order is in a state where it should have one, calculate it
         if (empty($payMethod_date) && in_array(strtolower($checkout['status']), ['pending', 'to receive'])) {
+<<<<<<< HEAD
+=======
+            // $allowedMethods = ['cop', 'cod', 'gcash'];
+>>>>>>> b92f0a1238949d4e1bba9d259c3fc83330c30d71
             $allowedMethods = ['gcash-delivery', 'gcash-pickup', 'cash-delivery', 'cash-pickup'];
             $paymentMethod = isset($checkout['payment_method']) ? strtolower($checkout['payment_method']) : '';
             
@@ -154,6 +158,7 @@ try {
             'barangay' => $checkout['barangay'],
             'postal_code' => $checkout['postal_code'],
             'street_address' => $checkout['street_address'],
+            'pickup_location' => $checkout['pickup_location'],
             'address_label' => $checkout['address_label'],
             'payment_method' => $checkout['payment_method'],
             'subtotal' => $checkout['subtotal'],

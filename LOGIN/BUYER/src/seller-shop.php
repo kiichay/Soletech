@@ -378,9 +378,9 @@ function formatPriceWithSymbol($price) {
             <h1 class="text-3xl font-bold mb-2">
                 <?= htmlspecialchars($seller_info['SELLER_FIRSTNAME'] . ' ' . $seller_info['SELLER_LASTNAME']) ?>
             </h1>
-            <p class="text-xl text-white/80 mb-4">
+            <!-- <p class="text-xl text-white/80 mb-4">
                 @<?= htmlspecialchars($seller_info['SELLER_USERNAME']) ?>
-            </p>
+            </p> -->
             
             <div class="flex items-center space-x-6 text-white/90">
                 <div class="flex items-center">

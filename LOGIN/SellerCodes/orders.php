@@ -152,14 +152,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $statusStmt = $conn->prepare("UPDATE checkout SET status = 'To Receive' WHERE checkout_id = ?");
                     $statusStmt->execute([$checkout_id]);
 
-                    //Insert to the delivery
-                    $delivery = $conn->prepare("
-                        INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee)
-                        VALUES (?, ?, ?, ?, ?)
-                    ");
-                    $delivery->execute([$checkout_id, $seller_Id, NULL, 'Pending', NULL]);
-
-
                     // Commit transaction
                     $conn->commit();
 
@@ -209,6 +201,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $stmt = $conn->prepare("UPDATE checkout SET status = 'Completed' WHERE checkout_id = ?");
                 $stmt->execute([$checkout_id]);
                 echo json_encode(['success' => true, 'message' => 'Order completed']);
+
+                //Insert to the delivery
+                $delivery = $conn->prepare("
+                        INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee)
+                        VALUES (?, ?, ?, ?, ?)
+                    ");
+                $delivery->execute([$checkout_id, $seller_Id, NULL, 'Pending', NULL]);
+                
                 break;
                 
             case 'update_payMethod_date':
@@ -355,7 +355,7 @@ function getOrdersByStatus($conn, $status, $seller_id) {
 
 $pendingOrders = getOrdersByStatus($conn, 'Pending', $seller_Id);
 $processingOrders = getOrdersByStatus($conn, 'To Receive', $seller_Id);
-$completedOrders = getOrdersByStatus($conn, 'Completed', $seller_Id);
+$completedOrders = getOrdersByStatus($conn, 'Completed-order', $seller_Id);
 $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
 ?>
 
@@ -413,7 +413,7 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
                 <div class="orders-tabs">
                     <button class="tab-btn active" data-tab="pending">Pending Orders</button>
                     <button class="tab-btn" data-tab="processing">Processing Orders</button>
-                    <button class="tab-btn" data-tab="completed">Completed Orders</button>
+                    <button class="tab-btn" data-tab="completed-order">Completed Orders</button>
                     <button class="tab-btn" data-tab="cancelled">Cancelled Orders</button>
                 </div>
 
@@ -526,7 +526,7 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
                 </div>
 
                 <!-- Completed Orders Tab -->
-                <div id="completed" class="tab-content">
+                <div id="completed-order" class="tab-content">
                     <div class="orders-table-container">
                         <table class="orders-table">
                             <thead>

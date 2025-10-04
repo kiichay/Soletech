@@ -234,8 +234,16 @@ try {
                 
                 // Build seller name
                 $seller_name = '';
+<<<<<<< HEAD
                 if (!empty($seller_data['seller_username'])) {
                     $seller_name = $seller_data['seller_firstname'];
+=======
+                // if (!empty($seller_data['seller_firstname'])) {
+                //     $seller_name = $seller_data['seller_firstname'.'seller_lastname'];
+                if (!empty($seller_data['seller_firstname']) || !empty($seller_data['seller_lastname'])) {
+                    $seller_name = trim(($seller_data['seller_firstname'] ?? '') . ' ' . ($seller_data['seller_lastname'] ?? ''));
+
+>>>>>>> b92f0a1238949d4e1bba9d259c3fc83330c30d71
                 } else {
                     $first = trim($seller_data['seller_firstname'] ?? '');
                     $last = trim($seller_data['seller_lastname'] ?? '');

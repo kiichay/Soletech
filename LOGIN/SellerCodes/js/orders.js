@@ -288,7 +288,7 @@ function renderOrderModal(order) {
     } else if (status === 'to receive') {
         actionButtons = `
             <button class="btn btn-primary" onclick="updateOrderStatus('${order.checkout_id}', 'complete')">
-                <i class="fas fa-check-double"></i> Received
+                <i class="fas fa-check-double"></i> Complete
             </button>
         `;
     }
