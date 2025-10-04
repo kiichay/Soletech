@@ -67,19 +67,7 @@ try {
     }
     $verify_stmt->close();
     
-    // Check if you have a ratings table - if not, create one
-    // This is just an example - you would need to create the ratings table in your schema
-    
-    // For this example, we'll assume you have a ratings table with the following structure:
-    // CREATE TABLE ratings (
-    //     rating_id INT AUTO_INCREMENT PRIMARY KEY,
-    //     checkout_id INT NOT NULL,
-    //     buyer_id VARCHAR(100) NOT NULL,
-    //     rating INT NOT NULL,
-    //     comment TEXT,
-    //     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    //     FOREIGN KEY (checkout_id) REFERENCES checkout(checkout_id)
-    // );
+
     
     $conn->begin_transaction();
     
