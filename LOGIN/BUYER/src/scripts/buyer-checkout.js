@@ -280,6 +280,12 @@ function openCheckoutModal(orderId) {
                 <span class="detail-label">Payment Method:</span>
                 <span class="detail-value">${orderData.payment_method.toUpperCase()}</span>
             </div>
+            ${(orderData.payment_method.toLowerCase() === 'gcash-pickup' || orderData.payment_method.toLowerCase() === 'cash-pickup') ? `
+            <div class="product-detail-item">
+                <span class="detail-label">Seller Infos:</span>
+                <span class="detail-value">${orderData.pickup_location || 'N/A'}</span>
+            </div>
+            ` : ''}
             <div class="product-detail-item">
                 <span class="detail-label">Total Payment:</span>
                 <span class="detail-value">₱${parseFloat(orderData.total).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>

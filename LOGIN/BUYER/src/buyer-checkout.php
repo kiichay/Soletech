@@ -98,8 +98,8 @@ $buyer_id = $_SESSION["user_id"];
                 <form id="cancelReasonForm">
                     <div class="cancel-reasons">
                         <label class="cancel-reason-option">
-                            <input type="radio" name="cancel_reason" value="Need to change delivery address">
-                            <span class="cancel-reason-text">Need to change delivery address</span>
+                            <input type="radio" name="cancel_reason" value="Need to change address">
+                            <span class="cancel-reason-text">Need to change address</span>
                         </label>
                         
                         <label class="cancel-reason-option">
