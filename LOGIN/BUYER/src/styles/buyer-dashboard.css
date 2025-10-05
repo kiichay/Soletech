@@ -1,3 +1,5 @@
+/* CSS OF THE DASHBOARD */
+
 /* Main Content Styling */
 .main-content {
   margin-left: 20%;
@@ -109,10 +111,62 @@
 }
 
 /* Checkouts and Ratings */
-.product-info .text-sm {
+/* .product-info .text-sm {
   font-size: 0.9rem;
   color: #6c5b3a;
   margin-bottom: 0.25rem;
+  font-weight: 500;
+} */
+
+/* Rating Section - Matching Products Page Style */
+.rating-section {
+  margin-bottom: 25px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.stars {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Star Display - Matching Products Page */
+.stars .star {
+  display: inline;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+
+.stars .star span {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Gold stars for filled */
+.stars .star span[style*="color: #ffd700"],
+.stars .star span[style*="color:#ffd700"] {
+  color: #ffd700 !important;
+}
+
+/* Gray stars for empty */
+.stars .star span[style*="color: #ddd"],
+.stars .star span[style*="color:#ddd"] {
+  color: #ddd !important;
+}
+
+/* Rating value next to stars */
+.stars .rating-value {
+  font-weight: 700;
+  color: #2c3e50;
+  font-size: 16px;
+  margin-left: 4px;
+}
+
+.rating-info {
+  color: #7f8c8d;
+  font-size: 14px;
   font-weight: 500;
 }
 

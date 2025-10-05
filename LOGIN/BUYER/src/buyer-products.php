@@ -151,15 +151,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                                 <p class="regular-price text-sm font-semibold line-through text-gray-500">Php <?= number_format(round($productData['shoe_price']), 0) ?></p>
                             <?php else: ?>
                                 <p class="regular-price text-xl font-bold text-[#3E2723]">Php <?= number_format(round($productData['shoe_price']), 0) ?></p>
-                            <?php endif; ?>
-                        
-                        <!-- Add stock indicator -->
-                         
-                        <!-- Optional: Add seller info preview -->
-                            <!-- <div class="seller-preview mt-2 text-xs text-gray-600">
-                                <span>by <?= htmlspecialchars($sellerDisplayName) ?></span>
-                            </div> -->
-                       
+                            <?php endif; ?>                                                
                     </div>
                 </div>
                 <?php

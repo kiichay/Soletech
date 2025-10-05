@@ -9,7 +9,7 @@ body {
     font-family: 'Poppins', sans-serif;
     line-height: 1.5;
     background-color: #c4a079;
-    overflow: hidden; /* CRITICAL: Prevent body scroll to stop duplication */
+    overflow: hidden; 
 }
 
 /* Container */
@@ -24,7 +24,7 @@ body {
     min-width: 200px;
     color: white;
     padding: 1rem;
-    background: linear-gradient(to bottom, #b18c5c, #815632);
+    background: linear-gradient(to bottom, #5a3d2b, #815632);
     box-shadow: 3px 0 8px rgba(0, 0, 0, 0.15);
     height: 100vh;
     position: fixed;

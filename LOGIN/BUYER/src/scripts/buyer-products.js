@@ -103,7 +103,6 @@
         console.log('Product data successfully set:', currentProduct);
         console.log('Images data:', currentProduct.images);
         
-        // FIXED: Call functions in correct order with error handling
         processProductImages();
         fillModalData();
         showProductModal();
@@ -174,7 +173,7 @@
     function processProductImages() {
     console.log('Processing product images...');
     
-    // FIXED: Add null check
+    //null check
     if (!currentProduct) {
         console.error('ERROR: currentProduct is null in processProductImages');
         currentImageArray = ['./images/placeholder.jpg'];
@@ -186,7 +185,7 @@
     
     console.log('currentProduct.images:', currentProduct.images);
     
-    // FIXED: Better validation for images
+    // for images
     if (currentProduct.images && Array.isArray(currentProduct.images) && currentProduct.images.length > 0) {
         currentImageArray = currentProduct.images.filter(img => img && typeof img === 'string' && img.trim() !== '');
         console.log('Filtered images:', currentImageArray);
@@ -206,7 +205,7 @@
 function fillModalData() {
     console.log('Filling modal with data...');
     
-    // FIXED: Add null check
+    // Add null check
     if (!currentProduct) {
         console.error('ERROR: currentProduct is null in fillModalData');
         return;
@@ -246,6 +245,18 @@ function fillModalData() {
         
         // Update seller information
         try { updateSellerInfoInModal(); } catch(e) { console.error('updateSellerInfo error:', e); }
+        
+        // Load product reviews - THIS IS THE NEW ADDITION
+        try { 
+            if (currentProduct.id) {
+                console.log('Loading reviews for product ID:', currentProduct.id);
+                loadProductReviews(currentProduct.id); 
+            } else {
+                console.warn('No product ID available for loading reviews');
+            }
+        } catch(e) { 
+            console.error('loadProductReviews error:', e); 
+        }
         
         console.log('Modal data filled successfully');
         
@@ -808,6 +819,223 @@ function fillModalData() {
         
         return result;
     }
+
+    // =====================================================
+    // RIVIEWS & RATINGS SYSTEM
+    // =====================================================
+
+    // REVIEWS FUNCTIONS
+
+// Load reviews from database
+function loadProductReviews(productId) {
+    console.log('Loading reviews for product:', productId);
+    
+    const productDetails = document.querySelector('.product-details');
+    if (!productDetails) {
+        console.log('Product details section not found');
+        return;
+    }
+    
+    const reviewsHTML = `
+        <div class="product-reviews-section" style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #e0d0b8;">
+            <h3 style="font-size: 18px; font-weight: bold; color: #5d4037; margin-bottom: 15px;">
+                Customer Reviews
+            </h3>
+            <div id="reviewsContainer">
+                <p style="text-align: center; color: #999; padding: 20px;">Loading reviews...</p>
+            </div>
+        </div>
+    `;
+    
+    productDetails.insertAdjacentHTML('beforeend', reviewsHTML);
+    
+    fetch('./Backend/get-product-reviews.php?product_id=' + productId)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showReviews(data.reviews, data.average_rating);
+            } else {
+                document.getElementById('reviewsContainer').innerHTML = 
+                    '<p style="text-align: center; color: #dc3545; padding: 20px;">Failed to load reviews</p>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading reviews:', error);
+            document.getElementById('reviewsContainer').innerHTML = 
+                '<p style="text-align: center; color: #dc3545; padding: 20px;">Error loading reviews</p>';
+        });
+}
+
+// Global variable to store carousel interval
+let reviewCarouselInterval = null;
+
+// Display reviews in carousel
+function showReviews(reviews, averageRating) {
+    const container = document.getElementById('reviewsContainer');
+    
+    if (reviews.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 40px; background: #fafafa; border-radius: 8px;">
+                <p style="font-size: 16px; color: #666; margin-bottom: 5px;">No reviews yet</p>
+                <p style="font-size: 13px; color: #999;">Be the first to review this product!</p>
+            </div>
+        `;
+        return;
+    }
+    
+    let html = `
+        <div style="position: relative; min-height: 200px;">
+            <div id="reviewSlides" style="position: relative; overflow: hidden;">
+    `;
+    
+    reviews.forEach((review, index) => {
+        const reviewStars = createStars(review.rating);
+        const date = formatDate(review.feedback_date);
+        const initials = getInitials(review.buyer_name);
+        
+        // Build profile image HTML with fallback to initials
+        let profileHTML = '';
+        
+        if (review.buyer_profile_image) {
+            profileHTML = `
+                <img src="${review.buyer_profile_image}" 
+                     alt="${review.buyer_name}" 
+                     style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid #8B4513; display: block;"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: #8B4513; color: white; display: none; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">
+                    ${initials}
+                </div>
+            `;
+        } else {
+            profileHTML = `
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: #8B4513; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">
+                    ${initials}
+                </div>
+            `;
+        }
+        
+        html += `
+            <div class="review-slide" data-slide="${index}" style="display: ${index === 0 ? 'block' : 'none'}; padding: 15px 0;">
+                <div style="display: flex; gap: 12px;">
+                    <div style="flex-shrink: 0;">
+                        ${profileHTML}
+                    </div>
+                    
+                    <div style="flex: 1;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                            <div style="font-weight: 600; color: #5d4037;">${review.buyer_name}</div>
+                            <div style="font-size: 12px; color: #999;">${date}</div>
+                        </div>
+                        
+                        <div style="color: #ffd700; font-size: 16px; margin-bottom: 8px;">${reviewStars}</div>
+                        
+                        ${review.review ? `
+                            <p style="color: #5d4037; line-height: 1.6; margin: 0; font-size: 14px;">
+                                ${review.review}
+                            </p>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    html += `
+            </div>
+            
+            <div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px;">
+    `;
+    
+    for (let i = 0; i < reviews.length; i++) {
+        html += `
+            <div class="review-dot" data-dot="${i}" 
+                 style="width: 8px; height: 8px; border-radius: 50%; background: ${i === 0 ? '#8B4513' : '#e0d0b8'}; cursor: pointer; transition: background 0.3s;">
+            </div>
+        `;
+    }
+    
+    html += `
+            </div>
+        </div>
+    `;
+    
+    container.innerHTML = html;
+    initializeCarousel(reviews.length);
+}
+
+// Initialize carousel functionality
+function initializeCarousel(totalSlides) {
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.review-slide');
+    const dots = document.querySelectorAll('.review-dot');
+    
+    // Function to show specific slide
+    function showSlide(index) {
+        slides.forEach((slide, i) => {
+            slide.style.display = i === index ? 'block' : 'none';
+        });
+        
+        dots.forEach((dot, i) => {
+            dot.style.background = i === index ? '#8B4513' : '#e0d0b8';
+        });
+        
+        currentSlide = index;
+    }
+    
+    // Function to go to next slide
+    function nextSlide() {
+        const next = (currentSlide + 1) % totalSlides;
+        showSlide(next);
+    }
+    
+    // Add click handlers to dots
+    dots.forEach((dot, index) => {
+        dot.addEventListener('click', () => {
+            showSlide(index);
+            // Reset auto-slide timer when user manually navigates
+            clearInterval(reviewCarouselInterval);
+            reviewCarouselInterval = setInterval(nextSlide, 5000);
+        });
+    });
+    
+    // Clear any existing interval
+    if (reviewCarouselInterval) {
+        clearInterval(reviewCarouselInterval);
+    }
+    
+    // Auto-slide every 5 seconds
+    reviewCarouselInterval = setInterval(nextSlide, 5000);
+}
+
+// Helper function: Create star symbols based on rating
+function createStars(rating) {
+    const fullStars = Math.floor(rating);
+    const emptyStars = 5 - fullStars;
+    return '★'.repeat(fullStars) + '☆'.repeat(emptyStars);
+}
+
+// Helper function: Format date nicely
+function formatDate(dateString) {
+    const date = new Date(dateString);
+    const options = { year: 'numeric', month: 'short', day: 'numeric' };
+    return date.toLocaleDateString('en-US', options);
+}
+
+// Helper function: Get initials from name
+function getInitials(name) {
+    if (!name || name === 'Anonymous') return 'A';
+    
+    const parts = name.split(' ');
+    if (parts.length >= 2) {
+        return parts[0][0] + parts[1][0];
+    }
+    return name[0];
+}
+
+// Make functions available globally
+window.loadProductReviews = loadProductReviews;
+window.showReviews = showReviews;
+
 
     // =====================================================
     // SECTION 7: CART MODAL SYSTEM

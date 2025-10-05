@@ -49,30 +49,47 @@ try {
 // Get status from query parameter
 $status = strtolower($_GET['status'] ?? 'pending');
 
-// Validate status - UPDATED to match your JavaScript status names
+// Validate status
 $valid_statuses = ['pending', 'toreceive', 'completed', 'cancelled'];
 if (!in_array($status, $valid_statuses)) {
     $status = 'pending'; 
 }
 
-// Convert JS status to database status
-$db_status_map = [
-    'pending' => 'Pending',
-    'toreceive' => 'To Receive',
-    'completed' => 'Completed',
-    'cancelled' => 'Cancelled'
-];
-
-$db_status = $db_status_map[$status];
-
 try {
-    // Fetch checkouts for this buyer with the specified status
-    $stmt = $conn->prepare("
-        SELECT * FROM checkout 
-        WHERE buyer_id = ? AND status = ?
-        ORDER BY created_at DESC
-    ");
-    $stmt->bind_param("ss", $buyer_id, $db_status);
+    // Build query based on status
+    if ($status === 'toreceive') {
+        // For "To Receive" tab, get both "Completed" and "To Receive" status
+        $stmt = $conn->prepare("
+            SELECT * FROM checkout 
+            WHERE buyer_id = ? AND (status = 'Completed' OR status = 'To Receive')
+            ORDER BY created_at DESC
+        ");
+        $stmt->bind_param("s", $buyer_id);
+    } else if ($status === 'completed') {
+        // For "Completed" tab, get only "Completed-order" status
+        $stmt = $conn->prepare("
+            SELECT * FROM checkout 
+            WHERE buyer_id = ? AND status = 'Completed-order'
+            ORDER BY created_at DESC
+        ");
+        $stmt->bind_param("s", $buyer_id);
+    } else {
+        // For other tabs, use normal status mapping
+        $db_status_map = [
+            'pending' => 'Pending',
+            'cancelled' => 'Cancelled'
+        ];
+        
+        $db_status = $db_status_map[$status];
+        
+        $stmt = $conn->prepare("
+            SELECT * FROM checkout 
+            WHERE buyer_id = ? AND status = ?
+            ORDER BY created_at DESC
+        ");
+        $stmt->bind_param("ss", $buyer_id, $db_status);
+    }
+    
     $stmt->execute();
     $result = $stmt->get_result();
     
@@ -121,11 +138,7 @@ try {
         $payMethod_date = $checkout['payMethod_date'];
         
         // If payMethod_date is null and the order is in a state where it should have one, calculate it
-        if (empty($payMethod_date) && in_array(strtolower($checkout['status']), ['pending', 'to receive'])) {
-<<<<<<< HEAD
-=======
-            // $allowedMethods = ['cop', 'cod', 'gcash'];
->>>>>>> b92f0a1238949d4e1bba9d259c3fc83330c30d71
+        if (empty($payMethod_date) && in_array(strtolower($checkout['status']), ['pending', 'to receive', 'completed'])) {
             $allowedMethods = ['gcash-delivery', 'gcash-pickup', 'cash-delivery', 'cash-pickup'];
             $paymentMethod = isset($checkout['payment_method']) ? strtolower($checkout['payment_method']) : '';
             
@@ -145,7 +158,12 @@ try {
             }
         }
         
-        // Format order data
+        // Format order data with normalized status for frontend
+        $frontend_status = $checkout['status'];
+        if ($checkout['status'] === 'Completed-order') {
+            $frontend_status = 'Completed';
+        }
+        
         $orders[$checkout_id] = [
             'checkout_id' => $checkout_id,
             'buyer_id' => $checkout['buyer_id'],
@@ -181,7 +199,6 @@ try {
         'orders' => $orders,
         'debug' => [
             'requested_status' => $status,
-            'db_status' => $db_status,
             'buyer_id' => $buyer_id,
             'order_count' => count($orders)
         ]

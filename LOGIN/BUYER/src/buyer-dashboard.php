@@ -303,10 +303,9 @@ function prepareProductData($row) {
                     <!-- Rating Section -->
                     <div class="rating-section">
                         <div class="stars" id="modalStars">
-                            <span class="star">★★★★★</span>
-                            <span class="rating-value" id="modalRatingValue">0.0</span>
+                            <!-- Stars will be populated by JavaScript -->
                         </div>
-                        <span class="rating-info" id="modalRatingText">0 Reviews|0 Sold</span>
+                        <span class="rating-info" id="modalRatingText">0 Reviews | 0 Sold</span>
                     </div>
 
                     <!-- Seller Section -->
