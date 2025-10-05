@@ -486,7 +486,7 @@ function populateModalData(product) {
     let currentPrice = originalPrice;
     
     if (salePercentage > 0) {
-        const discountAmount = originalPrice * (salePercentage / 100);
+        const discountAmount = Math.round(originalPrice * (salePercentage / 100));
         currentPrice = Math.round(originalPrice - discountAmount);
     }
     
@@ -515,20 +515,27 @@ function populateModalData(product) {
     
     // Update prices
     if (modalCurrentPrice) modalCurrentPrice.textContent = `₱${currentPrice.toLocaleString()}`;
-    
     if (modalOriginalPrice) {
         if (salePercentage > 0) {
-            modalOriginalPrice.textContent = `₱${originalPrice.toLocaleString()}`;
+            modalOriginalPrice.textContent = `₱${originalPrice.toLocaleString('en-PH', { 
+                maximumFractionDigits: 0 
+            })}`;
             modalOriginalPrice.style.display = 'inline';
         } else {
             modalOriginalPrice.style.display = 'none';
         }
     }
-    
-    // Update rating
-    if (modalRatingValue) modalRatingValue.textContent = product.average_rating ? parseFloat(product.average_rating).toFixed(1) : '0.0';
-    if (modalRatingText) modalRatingText.textContent = `${product.total_sales_quantity || 0} Sold`;
-    
+
+    // Display star rating
+    const rating = parseFloat(product.average_rating) || 0;
+    displayStarRating(rating, 'modalStars');
+
+    // Update rating text
+    if (modalRatingText) {
+        const totalSales = parseInt(product.total_sales_quantity) || 0;
+        modalRatingText.textContent = `${totalSales} Sold`;
+    }
+  
     // Update stock
     if (modalStockQuantity) {
         const stockQuantity = parseInt(product.shoe_stock) || 0;
@@ -551,6 +558,7 @@ function populateModalData(product) {
     updateColorOptions(product.shoe_color);
     updateSizeOptions(product.shoe_size);
     updateSellerInfo(product);
+    loadProductReviews(product.shoe_id);
 }
 
 function updateModalImages() {
@@ -1128,6 +1136,277 @@ function calculateCompletePricing(originalPrice, salePercentage, quantity, whole
 
 // Make functions globally available
 window.calculateCompletePricing = calculateCompletePricing;
+
+// REVIEWS FUNCTIONS
+
+function displayStarRating(rating, elementId) {
+    const starsContainer = document.getElementById(elementId);
+    if (!starsContainer) return;
+    
+    const fullStars = Math.floor(rating);
+    const hasHalfStar = rating % 1 >= 0.5;
+    const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+    
+    // Create star string (matching review section format)
+    let starString = '';
+    
+    // Full stars
+    starString += '★'.repeat(fullStars);
+    
+    // Half star (if needed)
+    if (hasHalfStar) {
+        starString += '★';
+    }
+    
+    // Empty stars
+    starString += '☆'.repeat(emptyStars);
+    
+    // Build HTML with same structure as reviews
+    let starsHTML = `
+        <span class="star" style="color: #ffd700; font-size: 18px; letter-spacing: 2px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);">
+            ${starString}
+        </span>
+        <span class="rating-value" style="font-weight: 700; color: #2c3e50; font-size: 16px; margin-left: 4px;">
+            ${rating.toFixed(1)}
+        </span>
+    `;
+    
+    starsContainer.innerHTML = starsHTML;
+}
+
+// Load reviews from database
+function loadProductReviews(productId) {
+    console.log('Loading reviews for product:', productId);
+    
+    const productDetails = document.querySelector('.product-details');
+    if (!productDetails) {
+        console.log('Product details section not found');
+        return;
+    }
+    
+    const reviewsHTML = `
+        <div class="product-reviews-section" style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #e0d0b8;">
+            <h3 style="font-size: 18px; font-weight: bold; color: #5d4037; margin-bottom: 15px;">
+                Customer Reviews
+            </h3>
+            <div id="reviewsContainer">
+                <p style="text-align: center; color: #999; padding: 20px;">Loading reviews...</p>
+            </div>
+        </div>
+    `;
+    
+    productDetails.insertAdjacentHTML('beforeend', reviewsHTML);
+    
+    // Fetch reviews with better error handling
+    fetch('./Backend/get-product-reviews.php?product_id=' + productId)
+        .then(response => {
+            console.log('Response status:', response.status);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Reviews data received:', data);
+            if (data.success) {
+                showReviews(data.reviews, data.average_rating);
+            } else {
+                throw new Error(data.message || 'Failed to load reviews');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading reviews:', error);
+            document.getElementById('reviewsContainer').innerHTML = `
+                <div style="text-align: center; padding: 20px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 8px;">
+                    <p style="color: #856404; margin-bottom: 10px; font-weight: 600;">Unable to load reviews</p>
+                    <p style="color: #856404; font-size: 13px; margin: 0;">Error: ${error.message}</p>
+                    <p style="color: #666; font-size: 12px; margin-top: 10px;">Check browser console for details</p>
+                </div>
+            `;
+        });
+}
+
+// Global variable to store carousel interval
+let reviewCarouselInterval = null;
+
+// Display reviews in carousel
+function showReviews(reviews, averageRating) {
+    const container = document.getElementById('reviewsContainer');
+    
+    // No reviews case
+    if (reviews.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 40px; background: #fafafa; border-radius: 8px;">
+                <p style="font-size: 16px; color: #666; margin-bottom: 5px;">No reviews yet</p>
+                <p style="font-size: 13px; color: #999;">Be the first to review this product!</p>
+            </div>
+        `;
+        return;
+    }
+    
+    // Build carousel HTML
+    let html = `
+        <div style="position: relative; min-height: 200px;">
+            <div id="reviewSlides" style="position: relative; overflow: hidden;">
+    `;
+    
+    // Loop through each review
+    reviews.forEach((review, index) => {
+        const stars = createStars(review.rating);
+        const date = formatDate(review.feedback_date);
+        const buyerName = review.buyer_name || 'Anonymous';
+        
+        // Profile image or initials
+        let avatarHTML = '';
+        
+        if (review.buyer_profile_image) {
+            // Show image with fallback to initials
+            avatarHTML = `
+                <img src="${escapeHtml(review.buyer_profile_image)}" 
+                     alt="${escapeHtml(buyerName)}" 
+                     style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid #8B4513;"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                     
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: #8B4513; color: white; display: none; align-items: center; justify-content: center; font-weight: bold;">
+                    ${getInitials(buyerName)}
+                </div>
+            `;
+        } else {
+            // Show initials only
+            avatarHTML = `
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: #8B4513; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+                    ${getInitials(buyerName)}
+                </div>
+            `;
+        }
+        
+        // Build review slide
+        html += `
+            <div class="review-slide" data-slide="${index}" 
+                 style="display: ${index === 0 ? 'block' : 'none'}; padding: 15px 0;">
+                <div style="display: flex; gap: 12px;">
+                    <div style="flex-shrink: 0;">
+                        ${avatarHTML}
+                    </div>
+                    
+                    <div style="flex: 1;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                            <div style="font-weight: 600; color: #5d4037;">
+                                ${escapeHtml(buyerName)}
+                            </div>
+                            <div style="font-size: 12px; color: #999;">
+                                ${date}
+                            </div>
+                        </div>
+                        
+                        <div style="color: #ffd700; font-size: 16px; margin-bottom: 8px;">
+                            ${stars}
+                        </div>
+                        
+                        ${review.review ? `
+                            <p style="color: #5d4037; line-height: 1.6; margin: 0; font-size: 14px;">
+                                ${escapeHtml(review.review)}
+                            </p>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    html += `</div>`;
+    
+    // Add navigation dots
+    html += `<div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px;">`;
+    
+    for (let i = 0; i < reviews.length; i++) {
+        html += `
+            <div class="review-dot" data-dot="${i}" 
+                 style="width: 8px; height: 8px; border-radius: 50%; 
+                        background: ${i === 0 ? '#8B4513' : '#e0d0b8'}; 
+                        cursor: pointer; transition: background 0.3s;">
+            </div>
+        `;
+    }
+    
+    html += `</div></div>`;
+    
+    container.innerHTML = html;
+    initializeCarousel(reviews.length);
+}
+
+// Initialize carousel functionality
+function initializeCarousel(totalSlides) {
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.review-slide');
+    const dots = document.querySelectorAll('.review-dot');
+    
+    // Function to show specific slide
+    function showSlide(index) {
+        slides.forEach((slide, i) => {
+            slide.style.display = i === index ? 'block' : 'none';
+        });
+        
+        dots.forEach((dot, i) => {
+            dot.style.background = i === index ? '#8B4513' : '#e0d0b8';
+        });
+        
+        currentSlide = index;
+    }
+    
+    // Function to go to next slide
+    function nextSlide() {
+        const next = (currentSlide + 1) % totalSlides;
+        showSlide(next);
+    }
+    
+    // Add click handlers to dots
+    dots.forEach((dot, index) => {
+        dot.addEventListener('click', () => {
+            showSlide(index);
+            // Reset auto-slide timer when user manually navigates
+            clearInterval(reviewCarouselInterval);
+            reviewCarouselInterval = setInterval(nextSlide, 5000);
+        });
+    });
+    
+    // Clear any existing interval
+    if (reviewCarouselInterval) {
+        clearInterval(reviewCarouselInterval);
+    }
+    
+    // Auto-slide every 5 seconds
+    reviewCarouselInterval = setInterval(nextSlide, 5000);
+}
+
+// Helper function: Create star symbols based on rating
+function createStars(rating) {
+    const fullStars = Math.floor(rating);
+    const emptyStars = 5 - fullStars;
+    return '★'.repeat(fullStars) + '☆'.repeat(emptyStars);
+}
+
+// Helper function: Format date nicely
+function formatDate(dateString) {
+    const date = new Date(dateString);
+    const options = { year: 'numeric', month: 'short', day: 'numeric' };
+    return date.toLocaleDateString('en-US', options);
+}
+
+// Helper function: Get initials from name
+function getInitials(name) {
+    if (!name || name === 'Anonymous') return 'A';
+    
+    const parts = name.split(' ');
+    if (parts.length >= 2) {
+        return parts[0][0] + parts[1][0];
+    }
+    return name[0];
+}
+
+// Make functions available globally
+window.loadProductReviews = loadProductReviews;
+window.showReviews = showReviews;
 
 // =====================================================
 // CART SYSTEM
@@ -3064,7 +3343,7 @@ window.closeCheckoutModal = closeCheckoutModal;
 window.renderOrderedItems = renderOrderedItems;
 window.updateSimplifiedCheckoutTotals = updateSimplifiedCheckoutTotals
 window.placeOrder = placeOrder;
-window.togglePaymentOptions() = togglePaymentOptions;
+window.togglePaymentOptions = togglePaymentOptions;
 window.toggleAddressSection = toggleAddressSection;
 window.displayPickupAddress = displayPickupAddress;
 window.showPickupAddress = showPickupAddress;

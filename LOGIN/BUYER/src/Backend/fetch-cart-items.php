@@ -1,228 +1,320 @@
 <?php
+// Prevent errors from showing on screen
 ini_set('display_errors', 0);
 error_reporting(0);
-header('Content-Type: application/json; charset=utf-8');
+
+// Start capturing output (prevents accidental text before JSON)
+ob_start();
+
+// Start user session
 session_start();
 
-function getCurrentUser() {
-    if (isset($_SESSION['buyer_id'])) return $_SESSION['buyer_id'];
-    if (isset($_SESSION['login'])) return $_SESSION['login'];
-    if (isset($_SESSION['user_id'])) return $_SESSION['user_id'];
-    if (isset($_SESSION['username'])) return $_SESSION['username'];
+// Connect to database
+$conn = new mysqli("localhost", "root", "1234", "capstone");
+
+// Check if connection failed
+if ($conn->connect_error) {
+    sendJsonResponse(false, 'Database connection failed');
+}
+
+$conn->set_charset("utf8mb4");
+
+// Get the logged-in buyer's ID
+$buyer_id = getLoggedInBuyerId();
+
+// If no one is logged in, send error
+if (!$buyer_id) {
+    sendJsonResponse(false, 'Please log in to view your cart');
+}
+
+// Find the buyer's active cart
+$cart_id = findActiveCart($conn, $buyer_id);
+
+// If cart doesn't exist, return empty cart
+if (!$cart_id) {
+    sendJsonResponse(true, 'Your cart is empty', [], 0, 0);
+}
+
+// Get all items in the cart
+$cart_items = getCartItems($conn, $cart_id, $buyer_id);
+
+// Calculate totals
+$subtotal = 0;
+$total_quantity = 0;
+
+foreach ($cart_items as $item) {
+    $subtotal += $item['item_subtotal'];
+    $total_quantity += $item['quantity'];
+}
+
+// Close database connection
+$conn->close();
+
+// Send success response with cart data
+sendJsonResponse(true, 'Cart loaded', $cart_items, $subtotal, $total_quantity, $cart_id, $buyer_id);
+
+
+// ============================================
+// HELPER FUNCTIONS
+// ============================================
+
+/**
+ * Get the ID of the logged-in buyer from session
+ */
+function getLoggedInBuyerId() {
+    // Check different session variables where buyer ID might be stored
+    if (isset($_SESSION['buyer_id']) && !empty($_SESSION['buyer_id'])) {
+        return intval($_SESSION['buyer_id']);
+    }
+    if (isset($_SESSION['login']) && !empty($_SESSION['login'])) {
+        return intval($_SESSION['login']);
+    }
+    if (isset($_SESSION['user_id']) && !empty($_SESSION['user_id'])) {
+        return intval($_SESSION['user_id']);
+    }
     return null;
 }
 
-function getFirstProductImage($imageJson) {
-    if (empty($imageJson)) return './images/placeholder.jpg';
-    $images = json_decode($imageJson, true);
-    if (is_array($images) && !empty($images)) {
-        $firstImage = $images[0];
-        if (strpos($firstImage, 'uploads/') === 0) return '../../SellerCodes/' . $firstImage;
-        return '../../SellerCodes/uploads/items/' . basename($firstImage);
-    }
-    return './images/placeholder.jpg';
-}
-
-try {
-    $conn = new mysqli("localhost", "root", "1234", "capstone");
-    if ($conn->connect_error) throw new Exception('Database connection failed');
-    $conn->set_charset("utf8mb4");
-
-    $buyer_id = getCurrentUser();
-    if (!$buyer_id) {
-        echo json_encode([
-            'success' => false,
-            'message' => 'User not logged in',
-            'items' => [],
-            'totals' => [ 'subtotal' => 0, 'total' => 0 ],
-            'item_count' => 0,
-            'total_quantity' => 0,
-            'error' => 'no_session'
-        ]);
-        exit;
-    }
-
-    $cart_sql = "SELECT cart_id FROM cart WHERE buyer_id = ? AND cart_status = 'Active'";
-    $cart_stmt = $conn->prepare($cart_sql);
-    $cart_stmt->bind_param('s', $buyer_id);
-    $cart_stmt->execute();
-    $cart_result = $cart_stmt->get_result();
-    if ($cart_result->num_rows === 0) {
-        echo json_encode([
-            'success' => true,
-            'message' => 'Cart is empty',
-            'items' => [],
-            'totals' => [
-                'subtotal' => 0,
-                'total' => 0,
-                'formatted_subtotal' => '₱0.00',
-                'formatted_total' => '₱0.00'
-            ],
-            'item_count' => 0,
-            'total_quantity' => 0,
-            'buyer_id' => $buyer_id
-        ]);
-        exit;
-    }
-    $cart_row = $cart_result->fetch_assoc();
-    $cart_id = $cart_row['cart_id'];
-    $cart_stmt->close();
-
-    $sql = "
-        SELECT 
-            ci.cart_item_id,
-            ci.cart_id,
-            ci.shoe_id,
-            ci.product_name,
-            ci.product_price,
-            ci.selected_color,
-            ci.is_custom_color,
-            ci.custom_color_details,
-            ci.general_customization,
-            ci.selected_size,
-            ci.quantity,
-            ci.added_at,
-            ci.item_status,
-            i.shoe_name,
-            i.shoe_image,
-            i.shoe_stock,
-            i.shoe_sale
-        FROM cart_items ci
-        INNER JOIN items i ON ci.shoe_id = i.shoe_id
-        WHERE ci.cart_id = ? AND ci.item_status = 'Active'
-        ORDER BY ci.added_at DESC
-    ";
-    $stmt = $conn->prepare($sql);
-    if (!$stmt) throw new Exception('Prepare failed: ' . $conn->error);
-    $stmt->bind_param('i', $cart_id);
+/**
+ * Find the buyer's active cart
+ * Returns cart_id if found, null otherwise
+ */
+function findActiveCart($conn, $buyer_id) {
+    $query = "SELECT cart_id, buyer_id 
+              FROM cart 
+              WHERE buyer_id = ? AND cart_status = 'Active' 
+              LIMIT 1";
+    
+    $stmt = $conn->prepare($query);
+    $stmt->bind_param('i', $buyer_id);
     $stmt->execute();
     $result = $stmt->get_result();
+    
+    if ($result->num_rows === 0) {
+        return null;
+    }
+    
+    $cart = $result->fetch_assoc();
+    $stmt->close();
+    
+    // Security: Make sure cart belongs to this buyer
+    if (intval($cart['buyer_id']) !== $buyer_id) {
+        return null;
+    }
+    
+    return intval($cart['cart_id']);
+}
 
-    $cart_items = [];
-    $subtotal = 0;
-    $total_quantity = 0;
-
-    while ($row = $result->fetch_assoc()) {
-        $cart_item_id = intval($row['cart_item_id']);
-        $shoe_id = intval($row['shoe_id']);
-        $quantity = intval($row['quantity']);
-        $product_price = floatval($row['product_price']);
-        $product_name = $row['product_name'] ?: $row['shoe_name'] ?: 'Unknown Product';
-        $product_image = getFirstProductImage($row['shoe_image'] ?? '');
-        $stock_available = intval($row['shoe_stock'] ?? 0);
-        $selected_size = $row['selected_size'] ?? '';
-        $selected_color = $row['selected_color'] ?? '';
-        $is_custom_color = (bool)($row['is_custom_color'] ?? 0);
-        $custom_color_details = $row['custom_color_details'] ?? '';
-        $general_customization = $row['general_customization'] ?? '';
+/**
+ * Get all items in the cart with their details
+ */
+function getCartItems($conn, $cart_id, $buyer_id) {
+    $query = "SELECT 
+                ci.cart_item_id,
+                ci.cart_id,
+                ci.shoe_id,
+                ci.product_name,
+                ci.selected_color,
+                ci.is_custom_color,
+                ci.custom_color_details,
+                ci.general_customization,
+                ci.selected_size,
+                ci.quantity,
+                ci.added_at,
+                i.shoe_name,
+                i.shoe_image,
+                i.shoe_stock,
+                i.shoe_sale,
+                i.shoe_price,
+                i.shoe_status,
+                c.buyer_id
+            FROM cart_items ci
+            INNER JOIN items i ON ci.shoe_id = i.shoe_id
+            INNER JOIN cart c ON ci.cart_id = c.cart_id
+            WHERE ci.cart_id = ? 
+              AND c.buyer_id = ?
+              AND ci.item_status = 'Active'
+              AND c.cart_status = 'Active'
+            ORDER BY ci.added_at DESC";
+    
+    $stmt = $conn->prepare($query);
+    $stmt->bind_param('ii', $cart_id, $buyer_id);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    
+    $items = [];
+    
+    while ($item = $result->fetch_assoc()) {
+        // Security: Skip if item doesn't belong to this buyer
+        if (intval($item['buyer_id']) !== $buyer_id) {
+            continue;
+        }
         
-        // GET SALE DISCOUNT
-        $sale_discount = floatval($row['shoe_sale'] ?? 0);
-
-        // STEP 1: Apply sale discount first
-        $price_after_sale = $product_price;
-        if ($sale_discount > 0) {
-            $price_after_sale = $product_price * (1 - $sale_discount / 100);
-        }
-
-        // STEP 2: Get wholesale tiers and apply bulk discount
-        $tiers = [];
-        $tierQuery = $conn->query("SELECT min_quantity, max_quantity, wholesale_discount FROM wholesale_tiers WHERE shoe_id=$shoe_id");
-        while ($tierRow = $tierQuery->fetch_assoc()) $tiers[] = $tierRow;
-
-        $wholesale_discount = 0;
-        foreach ($tiers as $tier) {
-            if ($quantity >= $tier['min_quantity'] && $quantity <= $tier['max_quantity']) {
-                $wholesale_discount = $tier['wholesale_discount'];
-                break;
-            }
-        }
-
-        // Apply wholesale discount on top of sale price
-        if ($wholesale_discount > 0) {
-            $discounted_price = $price_after_sale * (1 - $wholesale_discount / 100);
-        } else {
-            $discounted_price = $price_after_sale;
-        }
-
-        $item_subtotal = $discounted_price * $quantity;
-
-        // Handle color display
-        if ($is_custom_color) {
-            $color_display = 'Custom Color';
-            $special_request = $custom_color_details;
-            $final_selected_color = 'Custom Color';
-            $final_is_custom = true;
-        } else {
-            $color_display = $selected_color;
-            $special_request = $general_customization;
-            $final_selected_color = $selected_color;
-            $final_is_custom = false;
-        }
-
-        $subtotal += $item_subtotal;
-        $total_quantity += $quantity;
-
-        $cart_items[] = [
-            'cart_item_id' => $cart_item_id,
-            'cart_id' => intval($row['cart_id']),
-            'shoe_id' => $shoe_id,
-            'product_id' => $shoe_id,
-            'product_name' => $product_name,
-            'product_image' => $product_image,
-            'product_price' => $product_price,
-            'original_price' => $product_price,
-            'price_after_sale' => $price_after_sale,
-            'sale_discount' => $sale_discount,
-            'discounted_price' => $discounted_price,
-            'wholesale_discount' => $wholesale_discount,
-            'stock_available' => $stock_available,
-            'selected_size' => $selected_size,
-            'selected_color' => $final_selected_color,
-            'color_display' => $color_display,
-            'is_custom_color' => $final_is_custom,
-            'special_request' => $special_request,
-            'custom_color_details' => $custom_color_details,
-            'general_customization' => $general_customization,
-            'quantity' => $quantity,
-            'item_subtotal' => $item_subtotal,
-            'formatted_price' => '₱' . number_format($product_price, 2),
-            'formatted_discounted_price' => '₱' . number_format($discounted_price, 2),
+        // Calculate the final price for this item
+        $price_info = calculateItemPrice($conn, $item);
+        
+        // Get the product image
+        $image = getProductImage($item['shoe_image']);
+        
+        // Determine color display text
+        $color_display = $item['is_custom_color'] ? 'Custom Color' : $item['selected_color'];
+        
+        // Calculate subtotal for this item (price × quantity)
+        $item_subtotal = $price_info['final_price'] * intval($item['quantity']);
+        
+        // Add item to array
+        $items[] = [
+            'cart_item_id' => intval($item['cart_item_id']),
+            'cart_id' => intval($item['cart_id']),
+            'shoe_id' => intval($item['shoe_id']),
+            'product_name' => $item['product_name'] ?: $item['shoe_name'],
+            'product_image' => $image,
+            'product_price' => $price_info['final_price'],
+            'original_price' => $price_info['original_price'],
+            'price_after_sale' => $price_info['price_after_sale'],
+            'sale_discount' => $price_info['sale_discount'],
+            'wholesale_discount' => $price_info['wholesale_discount'],
+            'selected_size' => $item['selected_size'],
+            'selected_color' => $color_display,
+            'is_custom_color' => (bool)$item['is_custom_color'],
+            'custom_color_details' => $item['custom_color_details'] ?? '',
+            'general_customization' => $item['general_customization'] ?? '',
+            'quantity' => intval($item['quantity']),
+            'stock_available' => intval($item['shoe_stock']),
+            'shoe_status' => $item['shoe_status'],
+            'item_subtotal' => round($item_subtotal, 2),
+            'formatted_price' => '₱' . number_format($price_info['final_price'], 2),
             'formatted_subtotal' => '₱' . number_format($item_subtotal, 2),
-            'added_at' => $row['added_at']
+            'added_at' => $item['added_at']
         ];
     }
-
-    $total = $subtotal;
+    
     $stmt->close();
-    $conn->close();
+    return $items;
+}
 
-    echo json_encode([
-        'success' => true,
-        'message' => count($cart_items) > 0 ? 'Cart loaded successfully' : 'Cart is empty',
-        'items' => $cart_items,
+/**
+ * Calculate the final price for an item
+ * Applies sale discount and wholesale discount
+ */
+function calculateItemPrice($conn, $item) {
+    $shoe_id = intval($item['shoe_id']);
+    $quantity = intval($item['quantity']);
+    $original_price = floatval($item['shoe_price']);
+    $sale_discount = floatval($item['shoe_sale'] ?? 0);
+    
+    // Step 1: Apply sale discount
+    $price_after_sale = $original_price;
+    if ($sale_discount > 0) {
+        $price_after_sale = $original_price * (1 - $sale_discount / 100);
+    }
+    
+    // Step 2: Check for wholesale discount
+    $wholesale_discount = getWholesaleDiscount($conn, $shoe_id, $quantity);
+    
+    // Step 3: Apply wholesale discount
+    $final_price = $price_after_sale;
+    if ($wholesale_discount > 0) {
+        $final_price = $price_after_sale * (1 - $wholesale_discount / 100);
+    }
+    
+    return [
+        'original_price' => round($original_price, 2),
+        'sale_discount' => round($sale_discount, 2),
+        'price_after_sale' => round($price_after_sale, 2),
+        'wholesale_discount' => round($wholesale_discount, 2),
+        'final_price' => round($final_price, 2)
+    ];
+}
+
+/**
+ * Get wholesale discount based on quantity purchased
+ */
+function getWholesaleDiscount($conn, $shoe_id, $quantity) {
+    $query = "SELECT wholesale_discount 
+              FROM wholesale_tiers 
+              WHERE shoe_id = ? 
+                AND ? BETWEEN min_quantity AND max_quantity 
+              ORDER BY wholesale_discount DESC 
+              LIMIT 1";
+    
+    $stmt = $conn->prepare($query);
+    $stmt->bind_param('ii', $shoe_id, $quantity);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    
+    if ($row = $result->fetch_assoc()) {
+        $stmt->close();
+        return floatval($row['wholesale_discount']);
+    }
+    
+    $stmt->close();
+    return 0;
+}
+
+/**
+ * Get the product image path
+ */
+function getProductImage($shoe_image) {
+    $default_image = './images/placeholder.jpg';
+    
+    if (empty($shoe_image)) {
+        return $default_image;
+    }
+    
+    // Decode JSON array of images
+    $images = json_decode($shoe_image, true);
+    
+    if (!is_array($images) || empty($images)) {
+        return $default_image;
+    }
+    
+    // Get first image
+    $first_image = $images[0];
+    
+    // Build correct path
+    if (strpos($first_image, 'uploads/') === 0) {
+        return '../../SellerCodes/' . $first_image;
+    } else {
+        return '../../SellerCodes/uploads/items/' . basename($first_image);
+    }
+}
+
+/**
+ * Send JSON response and exit
+ */
+function sendJsonResponse($success, $message, $items = [], $subtotal = 0, $total_quantity = 0, $cart_id = null, $buyer_id = null) {
+    // Clear any buffered output
+    ob_clean();
+    
+    // Set header for JSON
+    header('Content-Type: application/json; charset=utf-8');
+    
+    // Prepare response
+    $response = [
+        'success' => $success,
+        'message' => $message,
+        'items' => $items,
         'totals' => [
             'subtotal' => round($subtotal, 2),
             'total' => round($subtotal, 2),
             'formatted_subtotal' => '₱' . number_format($subtotal, 2),
             'formatted_total' => '₱' . number_format($subtotal, 2)
         ],
-        'item_count' => count($cart_items),
+        'item_count' => count($items),
         'total_quantity' => $total_quantity
-    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-} catch (Exception $e) {
-    echo json_encode([
-        'success' => false,
-        'message' => 'Failed to load cart: ' . $e->getMessage(),
-        'items' => [],
-        'totals' => [ 'subtotal' => 0, 'total' => 0 ],
-        'item_count' => 0,
-        'error_details' => [
-            'message' => $e->getMessage(),
-            'buyer_id' => getCurrentUser(),
-            'timestamp' => date('Y-m-d H:i:s')
-        ]
-    ]);
+    ];
+    
+    // Add cart_id and buyer_id if provided
+    if ($cart_id !== null) {
+        $response['cart_id'] = $cart_id;
+    }
+    if ($buyer_id !== null) {
+        $response['buyer_id'] = $buyer_id;
+    }
+    
+    // Send JSON and exit
+    echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
 }
 ?>
