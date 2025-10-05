@@ -34,8 +34,8 @@ $payload = [
             ]],
             "payment_method_types" => ["gcash"],
             // ✅ just pass plan_id, session id will be looked up from DB
-            "success_url" => "http://localhost/LOGIN/SellerCodes/gcash_success.php?plan_id=$plan_id",
-            "cancel_url" => "http://localhost/LOGIN/SellerCodes/gcash_cancel.php"
+            "success_url" => "http://localhost:3000/LOGIN/SellerCodes/gcash_success.php?plan_id=$plan_id",
+            "cancel_url" => "http://localhost:3000/LOGIN/SellerCodes/gcash_cancel.php"
         ]
     ]
 ];

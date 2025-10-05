@@ -14,25 +14,35 @@ try {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $name = trim($_POST['name']);
-    $price = isset($_POST['price']) ? floatval($_POST['price']) : 0;
-    $billing = trim($_POST['billing']);
-    $popular = isset($_POST['popular']) ? 1 : 0;
-    $features = isset($_POST['features']) ? array_filter($_POST['features']) : [];
+    // Sanitize and validate input
+    $name        = trim($_POST['name'] ?? '');
+    $price       = isset($_POST['price']) ? floatval($_POST['price']) : 0;
+    $billing     = trim($_POST['billing'] ?? '');
+    $popular     = isset($_POST['popular']) ? 1 : 0;
+    $description = trim($_POST['description'] ?? '');
+    $features    = isset($_POST['features']) ? array_filter(array_map('trim', $_POST['features'])) : [];
+
+    // Validate required fields
+    if ($name === '' || $billing === '' || empty($features)) {
+        $_SESSION['error'] = "Please fill in all required fields and add at least one feature.";
+        header("Location: admin_subscription3.php");
+        exit;
+    }
 
     try {
         $pdo->beginTransaction();
 
-        // Insert into subscription_plans
+        // Insert into subscription_plans (add description)
         $stmt = $pdo->prepare("
-            INSERT INTO subscription_plans (name, price, billing, popular)
-            VALUES (:name, :price, :billing, :popular)
+            INSERT INTO subscription_plans (name, price, billing, popular, description)
+            VALUES (:name, :price, :billing, :popular, :description)
         ");
         $stmt->execute([
-            ':name'    => $name,
-            ':price'   => $price,
-            ':billing' => $billing,
-            ':popular' => $popular
+            ':name'        => $name,
+            ':price'       => $price,
+            ':billing'     => $billing,
+            ':popular'     => $popular,
+            ':description' => $description
         ]);
 
         // Get the last inserted plan ID
@@ -45,10 +55,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 VALUES (:plan_id, :feature)
             ");
             foreach ($features as $feature) {
-                $stmtFeature->execute([
-                    ':plan_id' => $planId,
-                    ':feature' => trim($feature)
-                ]);
+                if ($feature !== '') {
+                    $stmtFeature->execute([
+                        ':plan_id' => $planId,
+                        ':feature' => $feature
+                    ]);
+                }
             }
         }
 

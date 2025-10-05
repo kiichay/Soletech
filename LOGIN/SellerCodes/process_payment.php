@@ -28,10 +28,21 @@ $payment_status = "success";
 $stmt = $pdo->prepare(" INSERT INTO payments (user_id, plan_id, amount, payment_method, payment_status, transaction_id) VALUES (?, ?, ?, ?, ?, ?) ");
 $stmt->execute([$user_id, $plan_id, $plan['price'], $payment_method, $payment_status, $transaction_id]);
 
-// Update user subscription 
 $next_billing = date('Y-m-d', strtotime("+1 month"));
-$stmt = $pdo->prepare("UPDATE users SET plan_id = ?, next_billing = ?, status = 'active' WHERE id = ?");
-$stmt->execute([$plan_id, $next_billing, $user_id]);
+
+$userCheck = $pdo->prepare("SELECT seller_id FROM users WHERE seller_id = ?");
+$userCheck->execute([$user_id]);
+if ($userCheck->fetch()) {
+    // Update existing user
+    $stmt = $pdo->prepare("UPDATE users 
+                                   SET plan_id = ?, next_billing = ?, status = 'active' 
+                                   WHERE seller_id = ?");
+    $stmt->execute([$plan_id, $next_billing, $user_id]);
+} else {
+    // Insert new user (minimal fields, expand if needed)
+    $stmt = $pdo->prepare("INSERT INTO users (seller_id, plan_id, next_billing, status) VALUES (?, ?, ?, 'active')");
+    $stmt->execute([$user_id, $plan_id, $next_billing]);
+}
 
 echo "<h1>Payment Successful!</h1>";
 echo "<p>You are now subscribed to the {$plan['name']} plan.</p>";

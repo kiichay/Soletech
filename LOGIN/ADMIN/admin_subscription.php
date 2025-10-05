@@ -25,7 +25,9 @@ if (isset($_SESSION['error'])) {
 /* ==========================
    FETCH SUBSCRIPTION PLANS
    ========================== */
-$sql = "SELECT sp.id, sp.name, sp.price, sp.billing, sp.popular, COUNT(u.id) as users
+$sql = "SELECT sp.id, sp.name, sp.price, sp.billing, sp.popular,
+               COALESCE(COUNT(u.id),0) AS total_users,
+               COALESCE(SUM(CASE WHEN u.status = 'active' THEN 1 ELSE 0 END),0) AS active_users
         FROM subscription_plans sp
         LEFT JOIN users u ON u.plan_id = sp.id
         GROUP BY sp.id";
@@ -50,10 +52,11 @@ $users = $stmtUsers->fetchAll(PDO::FETCH_ASSOC);
 /* ==========================
    CALCULATE TOTALS
    ========================== */
-$totalUsers = array_sum(array_column($subscriptionPlans, 'users'));
+$totalUsers = array_sum(array_column($subscriptionPlans, 'total_users'));
+$totalActive = array_sum(array_column($subscriptionPlans, 'active_users'));
 $totalRevenue = 0;
 foreach ($subscriptionPlans as $plan) {
-    $totalRevenue += $plan['users'] * $plan['price'];
+    $totalRevenue += $plan['active_users'] * $plan['price']; // Only include paying active users
 }
 ?>
 
@@ -146,8 +149,12 @@ foreach ($subscriptionPlans as $plan) {
 
                         <div class="plan-stats">
                             <div class="stat">
-                                <span class="stat-value"><?php echo number_format($plan['users']); ?></span>
+                                <span class="stat-value"><?php echo number_format($plan['active_users']); ?></span>
                                 <span class="stat-label">Active Users</span>
+                            </div>
+                            <div class="stat">
+                                <span class="stat-value"><?php echo number_format($plan['total_users']); ?></span>
+                                <span class="stat-label">Total Users</span>
                             </div>
                         </div>
                     </div>
@@ -200,11 +207,11 @@ foreach ($subscriptionPlans as $plan) {
                         <?php foreach ($subscriptionPlans as $plan): ?>
                             <div class="distribution-item">
                                 <div class="distribution-bar">
-                                    <div class="bar-fill <?php echo strtolower($plan['name']); ?>" style="width: <?php echo ($totalUsers > 0) ? ($plan['users'] / $totalUsers) * 100 : 0; ?>%"></div>
+                                    <div class="bar-fill <?php echo strtolower($plan['name']); ?>" style="width: <?php echo ($totalUsers > 0) ? ($plan['active_users'] / $totalUsers) * 100 : 0; ?>%"></div>
                                 </div>
                                 <div class="distribution-info">
                                     <span class="plan-name"><?php echo htmlspecialchars($plan['name']); ?></span>
-                                    <span class="plan-percentage"><?php echo ($totalUsers > 0) ? round(($plan['users'] / $totalUsers) * 100, 1) : 0; ?>%</span>
+                                    <span class="plan-percentage"><?php echo ($totalUsers > 0) ? round(($plan['active_users'] / $totalUsers) * 100, 1) : 0; ?>%</span>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -230,6 +237,10 @@ foreach ($subscriptionPlans as $plan) {
                     <div class="form-group">
                         <label for="planPrice">Price *</label>
                         <input type="number" id="planPrice" name="price" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="planDescription">Plan Description</label>
+                        <textarea id="planDescription" name="description" rows="2" placeholder="Describe this plan"></textarea>
                     </div>
                 </div>
                 <div class="form-row">
