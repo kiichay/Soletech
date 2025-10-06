@@ -1,7 +1,7 @@
 <?php
 session_start();
 
- if (!isset($_SESSION['user_id'])) {
+if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
@@ -11,6 +11,7 @@ $seller_Id = $_SESSION["user_id"];
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -22,6 +23,7 @@ $seller_Id = $_SESSION["user_id"];
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
+
 <body>
     <div class="app-container">
         <!-- Sidebar -->
@@ -33,12 +35,12 @@ $seller_Id = $_SESSION["user_id"];
                 <ul>
                     <li><a href="home.php">Home</a></li>
                     <li><a href="myitems.php">My Items</a></li>
-                    <li><a href="inventory.php" class="active">Inventory</a></li>
+                    <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox</a></li>
                     <li><a href="notification.php">Notification</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
-                    <li><a href="designs.php">Designs</a></li>
+                    <li><a href="designs.php" class="active">Designs</a></li>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
             </nav>
@@ -60,7 +62,7 @@ $seller_Id = $_SESSION["user_id"];
                 <!-- Best Selling Designs Section -->
                 <div class="designs-container">
                     <!-- <div class="designs-header">Best Selling Designs</div> -->
-                    
+
                     <div class="designs-list">
                         <!-- Design Item 1 -->
                         <div class="design-item">
@@ -102,7 +104,7 @@ $seller_Id = $_SESSION["user_id"];
                                 </div>
                             </div>
                         </div>
-                        
+
                         <!-- Design Item 2 -->
                         <div class="design-item">
                             <img src="images/12.jpg" alt="Rose 5 PF" class="design-image">
@@ -143,10 +145,10 @@ $seller_Id = $_SESSION["user_id"];
                                 </div>
                             </div>
                         </div>
-                        
-                        
-                        
-                        
+
+
+
+
                     </div>
                 </div>
 
@@ -155,4 +157,5 @@ $seller_Id = $_SESSION["user_id"];
 
     </div>
 </body>
+
 </html>

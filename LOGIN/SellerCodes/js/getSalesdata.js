@@ -113,17 +113,59 @@ function filterByMonth(value) {
                     }]
                 },
                 options: {
-                    plugins: {
                         legend: { display: false },
                         title: {
                             display: true,
                             text: "Monthly Income"
                         }
-                    }
+                    
                 }
             });
         })
         .catch(err => {
             console.error("Error fetching income data:", err);
+        });
+
+
+        // Inventory data
+    fetch("get_inventory_data.php?month=" + encodeURIComponent(value))
+        .then(res => {
+            if (!res.ok) throw new Error("Network response was not ok");
+            return res.json();
+        })
+        .then(data => {
+            if (data.error) {
+                alert(data.error);
+                return;
+            }
+
+            // Safely extract objects (fallback to empty objects)
+            const inv = data.inventory_stats || {};
+            const stock_in = data.stock_in || {};
+            const out_del = data.out_delivery || {};
+            const out_pick = data.out_pickup || {};
+
+            // Update item counts
+            document.getElementById('total-items').textContent = Number(inv.total_items ?? 0).toLocaleString();
+            document.getElementById('in-stock').textContent = Number(inv.in_stock ?? 0).toLocaleString();
+            document.getElementById('low-stock').textContent = Number(inv.low_stock ?? 0).toLocaleString();
+            document.getElementById('out-of-stock').textContent = Number(inv.out_of_stock ?? 0).toLocaleString();
+
+            // Stock movement
+            document.getElementById('production-in').textContent = '+' + Number(stock_in.item_quantity ?? 0).toLocaleString();
+            document.getElementById('consumption-out').textContent = '-' + Number(out_del.out_delivery ?? 0).toLocaleString();
+            document.getElementById('transfers-out').textContent = '-' + Number(out_pick.out_pickup ?? 0).toLocaleString();
+
+            // Values with peso format
+            const pesoFormat = (value) =>
+                '₱' + Number(value ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
+
+            document.getElementById('total-value').textContent = pesoFormat(inv.total_value);
+            document.getElementById('low-stock-value').textContent = pesoFormat(inv.low_stock_value);
+            document.getElementById('dead-stock-value').textContent = pesoFormat(inv.total_value * 0.05);
+        })
+        .catch(err => {
+            console.error('Fetch error:', err);
+            alert('Server error: please check your console or network tab.');
         });
 }

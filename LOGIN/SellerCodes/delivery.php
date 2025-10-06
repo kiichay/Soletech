@@ -189,7 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         // Get payment method for the delivery (to decide if pickup)
         $method_sql = "SELECT c.payment_method FROM checkout c JOIN deliveries d ON c.checkout_id = d.checkout_id WHERE d.delivery_id = ?";
         if (!$method_stmt = $conn->prepare($method_sql)) {
-            echo json_encode(['success' => false, 'message' => 'Prepare failed (method): '.$conn->error]);
+            echo json_encode(['success' => false, 'message' => 'Prepare failed (method): ' . $conn->error]);
             exit;
         }
         $method_stmt->bind_param("i", $delivery_id);
@@ -206,7 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         $update_sql = "UPDATE deliveries SET delivery_status = ?, shipping_fee = ?, driver_name = ? WHERE delivery_id = ?";
         if (!$update_stmt = $conn->prepare($update_sql)) {
-            echo json_encode(['success' => false, 'message' => 'Prepare failed (update): '.$conn->error]);
+            echo json_encode(['success' => false, 'message' => 'Prepare failed (update): ' . $conn->error]);
             exit;
         }
 
@@ -217,14 +217,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $did = $delivery_id;
 
         if (!$update_stmt->bind_param("sdsi", $ns, $sf, $dn, $did)) {
-            echo json_encode(['success' => false, 'message' => 'Bind failed: '.$update_stmt->error]);
+            echo json_encode(['success' => false, 'message' => 'Bind failed: ' . $update_stmt->error]);
             exit;
         }
 
         if (!$update_stmt->execute()) {
             // Log server-side for debugging
-            error_log('Delivery update failed: '.$update_stmt->error);
-            echo json_encode(['success' => false, 'message' => 'Execute failed: '.$update_stmt->error]);
+            error_log('Delivery update failed: ' . $update_stmt->error);
+            echo json_encode(['success' => false, 'message' => 'Execute failed: ' . $update_stmt->error]);
             exit;
         }
 
@@ -236,7 +236,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $checkout_stmt->execute();
                 $checkout_stmt->close();
             } else {
-                error_log('Prepare failed (checkout complete): '.$conn->error);
+                error_log('Prepare failed (checkout complete): ' . $conn->error);
             }
         } else if ($new_status === 'Cancelled' && $checkout_id) {
             $checkout_sql = "UPDATE checkout SET status = 'Cancelled-order' WHERE checkout_id = ?";
@@ -245,7 +245,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $checkout_stmt->execute();
                 $checkout_stmt->close();
             } else {
-                error_log('Prepare failed (checkout cancel): '.$conn->error);
+                error_log('Prepare failed (checkout cancel): ' . $conn->error);
             }
         }
 
@@ -282,11 +282,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <ul>
                     <li><a href="home.php">Home</a></li>
                     <li><a href="myitems.php">My Items</a></li>
-                    <li><a href="inventory.php" class="active">Inventory</a></li>
+                    <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox</a></li>
                     <li><a href="notification.php">Notification</a></li>
-                    <li><a href="delivery.php">Delivery</a></li>
+                    <li><a href="delivery.php" class="active">Delivery</a></li>
                     <li><a href="designs.php">Designs</a></li>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
