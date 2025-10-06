@@ -1,5 +1,7 @@
+// buyer-dashboard.js
+
 // =====================================================
-// DASHBOARD SYSTEM - COMPLETE FIXED VERSION WITH CHECKOUT
+// DASHBOARD SYSTEM - 
 // =====================================================
 
 // Global variables for modal functionality

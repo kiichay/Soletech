@@ -175,7 +175,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                         <button class="nav-btn prev" onclick="previousImage()"></button>
                         <button class="nav-btn next" onclick="nextImage()"></button>
                     </div>
-                    <div class="thumbnail-images"></div>
+                    <div class="thumbnail-images" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 15px; padding: 0 10px;"></div>
                 </div>
 
                 <div class="product-details">
@@ -273,11 +273,6 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
 
 
 <!-- pop up sa seller view products -->
- 
-<!--  -->
-
-
-
 
 
   <!-- Cart Modal HTML -->
@@ -328,11 +323,6 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
         <!-- Footer/Summary -->
         <div id="cartFooter" class="cart-footer" style="display: none;">
             <div class="cart-summary">
-                <!-- <div class="summary-line">
-                    <span>Subtotal:</span>
-                    <span id="cartSubtotal">₱0.00</span>
-                </div> -->
-                <!-- Removed shipping line as requested -->
                 <div class="summary-line total">
                     <span>Total:</span>
                     <span id="cartTotal">₱0.00</span>
@@ -445,118 +435,8 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
     </div> 
 </div>
 
-<!-- JavaScript to handle dynamic location selection -->
 
-<script>
 
-// Get all the select elements
-const regionSelect = document.getElementById('region');
-const provinceSelect = document.getElementById('province');
-const citySelect = document.getElementById('city');
-const barangaySelect = document.getElementById('barangay');
-
-// A helper function to clear and populate a select element
-function populateSelect(selectElement, data, placeholder) {
-  selectElement.innerHTML = `<option value="">${placeholder}</option>`;
-  if (data) {
-    data.forEach(item => {
-      const option = document.createElement('option');
-      option.value = item.code;
-      option.textContent = item.name;
-      selectElement.appendChild(option);
-    });
-  }
-}
-
-// 1. Fetch and populate regions on page load
-function fetchRegions() {
-  fetch("https://psgc.gitlab.io/api/regions/")
-    .then(response => response.json())
-    .then(data => {
-      populateSelect(regionSelect, data, 'Select Region');
-    })
-    .catch(error => console.error('Error fetching regions:', error));
-}
-
-// 2. Fetch and populate provinces when a region is selected
-function fetchProvinces(regionCode) {
-  fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`)
-    .then(response => response.json())
-    .then(data => {
-      populateSelect(provinceSelect, data, 'Select Province');
-      // Reset lower-level dropdowns
-      populateSelect(citySelect, null, 'Select City');
-      populateSelect(barangaySelect, null, 'Select Barangay');
-    })
-    .catch(error => console.error('Error fetching provinces:', error));
-}
-
-// 3. Fetch and populate cities when a province is selected
-function fetchCities(provinceCode) {
-  fetch(`https://psgc.gitlab.io/api/provinces/${provinceCode}/cities-municipalities/`)
-    .then(response => response.json())
-    .then(data => {
-      populateSelect(citySelect, data, 'Select City');
-      // Reset lower-level dropdown
-      populateSelect(barangaySelect, null, 'Select Barangay');
-    })
-    .catch(error => console.error('Error fetching cities:', error));
-}
-
-// 4. Fetch and populate barangays when a city is selected
-function fetchBarangays(cityCode) {
-  fetch(`https://psgc.gitlab.io/api/cities-municipalities/${cityCode}/barangays/`)
-    .then(response => response.json())
-    .then(data => {
-      populateSelect(barangaySelect, data, 'Select Barangay');
-    })
-    .catch(error => console.error('Error fetching barangays:', error));
-}
-
-// Add event listeners to trigger the functions
-regionSelect.addEventListener('change', (e) => {
-  const selectedRegionCode = e.target.value;
-  if (selectedRegionCode) {
-    fetchProvinces(selectedRegionCode);
-  } else {
-    // If no region is selected, reset all dependent dropdowns
-    populateSelect(provinceSelect, null, 'Select Province');
-    populateSelect(citySelect, null, 'Select City');
-    populateSelect(barangaySelect, null, 'Select Barangay');
-  }
-});
-
-provinceSelect.addEventListener('change', (e) => {
-  const selectedProvinceCode = e.target.value;
-  if (selectedProvinceCode) {
-    fetchCities(selectedProvinceCode);
-  } else {
-    // If no province is selected, reset lower dropdowns
-    populateSelect(citySelect, null, 'Select City');
-    populateSelect(barangaySelect, null, 'Select Barangay');
-  }
-});
-
-citySelect.addEventListener('change', (e) => {
-  const selectedCityCode = e.target.value;
-  if (selectedCityCode) {
-    fetchBarangays(selectedCityCode);
-  } else {
-    // If no city is selected, reset the barangay dropdown
-    populateSelect(barangaySelect, null, 'Select Barangay');
-  }
-});
-
-// Initial call to load the regions when the page is ready
-document.addEventListener('DOMContentLoaded', fetchRegions);
-
-// Make buyer ID available globally for JavaScript
-window.currentUserId = '<?php echo $current_buyer_id; ?>';
-window.currentBuyerId = '<?php echo $current_buyer_id; ?>';
-console.log('Current buyer ID set:', window.currentUserId);
-
-</script>
-  
     <script src="./scripts/buyer-products.js"></script>
    
 

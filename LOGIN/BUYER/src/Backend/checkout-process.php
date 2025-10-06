@@ -140,12 +140,12 @@ if (!in_array($payment_method, $valid_payment_methods)) {
 }
 
 // Debug log
-error_log('Processed order data:');
-error_log('buyer_id: ' . $buyer_id);
-error_log('full_name: ' . $full_name);
-error_log('payment_method: ' . $payment_method);
-error_log('is_pickup: ' . ($is_pickup ? 'yes' : 'no'));
-error_log('order_items count: ' . count($order_items));
+// error_log('Processed order data:');
+// error_log('buyer_id: ' . $buyer_id);
+// error_log('full_name: ' . $full_name);
+// error_log('payment_method: ' . $payment_method);
+// error_log('is_pickup: ' . ($is_pickup ? 'yes' : 'no'));
+// error_log('order_items count: ' . count($order_items));
 
 // Validate required fields
 $required_fields = ['buyer_id' => $buyer_id, 'payment_method' => $payment_method];
