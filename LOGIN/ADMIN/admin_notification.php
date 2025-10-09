@@ -1,5 +1,12 @@
 <?php
 // Database connection
+session_start();
+
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    exit;
+}
+
 $pdo = new PDO("mysql:host=localhost;dbname=capstone;charset=utf8", "root", "1234");
 
 // Fetch notifications

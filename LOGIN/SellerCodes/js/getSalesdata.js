@@ -59,7 +59,7 @@ function filterByMonth(value) {
                         maintainAspectRatio: false,
                         title: {
                             display: true,
-                            text: "TOP 5 SELLING ITEMS"
+                            text: "TOP 5 BEST SELLING ITEMS"
                         },
                         // If using datalabels plugin v2.x, you can configure here
                         plugins: {
