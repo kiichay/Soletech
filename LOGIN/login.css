@@ -43,7 +43,7 @@ body {
     font-weight: 900; /* Bolder font */
     margin: 0;
     line-height: 1.1;
-    color: #000000; /* Dark brown text for this section only */
+    color: #000000; 
 }
 
 .branding-container p {

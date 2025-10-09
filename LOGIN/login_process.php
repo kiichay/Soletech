@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-// 1. DATABASE CONNECTION
+// DATABASE CONNECTION
 $db_server = "localhost";
 $db_user = "root";
 $db_pass = "1234";
@@ -12,7 +12,7 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-// 2. FUNCTION TO REDIRECT WITH ERROR
+// FUNCTION TO REDIRECT WITH ERROR
 function login_error() {
     // Adds ?error=1 to the URL to signal a failed login
     header("Location: /LOGIN/login.php?error=1");
@@ -98,3 +98,4 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     exit();
 }
 ?>
+

@@ -4,14 +4,14 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
-// --- MODIFICATION START ---
+
 // Start the session to access session variables
 session_start();
 // Get the success message from the session if it exists
 $success = $_SESSION['success'] ?? null;
 // Unset the message so it doesn't show again on page refresh
 unset($_SESSION['success']);
-// --- MODIFICATION END ---
+
 ?>
 <!DOCTYPE html>
 <html lang="en">

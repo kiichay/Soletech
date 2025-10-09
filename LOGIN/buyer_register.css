@@ -55,7 +55,7 @@ body {
     flex-direction: column;
 }
 
-/* Form elements styling */
+/* Form elements styling. */
 .form-container label {
     font-weight: 700;
     margin-bottom: 8px;

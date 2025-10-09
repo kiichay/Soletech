@@ -83,7 +83,7 @@ unset($_SESSION['errors'], $_SESSION['old']); // We also stop unsetting the succ
   </div>
 
   <script>
-    // === Profile photo preview ===
+    // === Profile photo preview
     const photoInput = document.getElementById("photo");
     const photoPreview = document.getElementById("photo-preview");
     const photoPlaceholder = document.getElementById("photo-placeholder");

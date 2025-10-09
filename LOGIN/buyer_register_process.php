@@ -3,7 +3,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
-// --- DATABASE CONNECTION ---
+// DATABASE CONNECTION 
 $servername = "localhost";
 $db_username = "root"; // Your database username
 $db_password = "1234";     // Your database password
