@@ -22,6 +22,7 @@ unset($_SESSION['success']);
     <link rel="stylesheet" href="login.css">
     <link rel="stylesheet" href="forgotpass.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 </head>
 <body>
     <div class="main-container">
@@ -53,7 +54,12 @@ unset($_SESSION['success']);
                 <input type="text" id="username" name="username" placeholder="Username" required>
 
                 <label for="password">Password :</label>
-                <input type="password" id="password" name="password" placeholder="••••••" required>
+                <div class="password-container">
+                    <input type="password" id="password" name="password" placeholder="••••••" required style="padding-right: 50px;">
+                    <button type="button" id="togglePassword">
+                        <i class="fas fa-eye" id="eyeIcon"></i>
+                    </button>
+                </div>
 
                 <button type="submit">Login</button>
             </form>
@@ -129,6 +135,24 @@ unset($_SESSION['success']);
             msg.innerHTML = data.message;
             msg.style.color = data.status === "success" ? "green" : "red";
         };
+
+        /* ... your existing scripts for signup/forgot password ... */
+
+        // 👁️ Toggle password visibility
+        document.getElementById("togglePassword").addEventListener("click", function() {
+            const passwordField = document.getElementById("password"); // Targeting the password field
+            const eyeIcon = document.getElementById("eyeIcon");       // Targeting the icon
+
+            if (passwordField.type === "password") {
+                passwordField.type = "text";
+                // Change from 'eye' to 'eye-slash' (hidden)
+                eyeIcon.classList.replace("fa-eye", "fa-eye-slash");
+            } else {
+                passwordField.type = "password";
+                // Change from 'eye-slash' back to 'eye' (visible)
+                eyeIcon.classList.replace("fa-eye-slash", "fa-eye");
+            }
+        });
 
         
     </script>

@@ -87,6 +87,7 @@ body {
     color: #4a2c2a;
 }
 
+/* Base styling for all text/password inputs */
 .form-container input[type="text"],
 .form-container input[type="password"] {
     width: 100%;
@@ -99,6 +100,62 @@ body {
     color: #4a2c2a;
     box-sizing: border-box;
 }
+
+/* ------------------------------------------- */
+/* --- NEW STYLES FOR PASSWORD TOGGLE ICON --- */
+/* ------------------------------------------- */
+
+/* 1. Container for Relative Positioning */
+.password-container {
+    position: relative;
+    /* Move the bottom margin from the input to the container */
+    margin-bottom: 25px; 
+}
+
+/* 2. Remove default margin from the input inside the container */
+.password-container input[type="text"],
+.password-container input[type="password"] {
+    margin-bottom: 0; 
+    /* The padding-right is now best handled with an inline style on the input in login.php
+       to ensure it's always applied, or you can add it here: */
+    /* padding-right: 50px; */ 
+}
+
+/* 3. Position and Style the Toggle Button */
+#togglePassword {
+    position: absolute;
+    top: 50%; /* Center vertically */
+    right: 15px; /* Position from the right edge of the input */
+    transform: translateY(-50%); /* Fine-tune vertical centering */
+    
+    /* REMOVE default button styling to show ONLY the icon */
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    
+    /* Override global button styles */
+    width: auto; 
+    font-size: 1rem; 
+    transition: none; 
+}
+
+/* 4. Style the Icon */
+#togglePassword i {
+    font-size: 1.2rem; 
+    color: #4a2c2a; 
+}
+
+/* 5. Fix Login Button Hover */
+/* Re-target the main login button to keep its original hover effect */
+.form-container form button[type="submit"]:hover {
+    background-color: #4a2c2a;
+}
+
+/* ------------------------------------------- */
+/* --- END NEW STYLES --- */
+/* ------------------------------------------- */
+
 
 .form-container button {
     width: 100%;
@@ -116,6 +173,7 @@ body {
 .form-container button:hover {
     background-color: #4a2c2a;
 }
+
 
 /* Signup Section */
 .signup-section {
