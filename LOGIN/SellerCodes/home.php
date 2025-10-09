@@ -60,15 +60,16 @@ if (!isset($_SESSION['user_id'])) {
                         <span class="date-label">Select Month:</span>
                         <input type="month" onchange="filterByMonth(this.value)" id="eventDate" name="eventDate">
                     </div>
+                    <div class="row-column" style="display: flex; flex-direction: row;">
+                        <table id="salesTable"
+                            class="tab-content sales-container hidden">
+                        </table>
 
-                    <table id="salesTable"
-                        class="tab-content sales-container hidden">
-                    </table>
-
-                    <!-- Chart wrapper (hidden initially) -->
-                    <div id="chartWrapper"
-                        class="tab-content sales-container hidden">
-                        <canvas id="myChart"></canvas>
+                        <!-- Chart wrapper (hidden initially) -->
+                        <div id="chartWrapper"
+                            class="tab-content sales-container hidden">
+                            <canvas id="myChart"></canvas>
+                        </div>
                     </div>
 
                     <div id="incomeTable"
@@ -436,19 +437,19 @@ if (!isset($_SESSION['user_id'])) {
             const isCurrentPlan = subscriptionData.current_subscription &&
                 subscriptionData.current_subscription.plan_id == plan.id;
 
-            if (isCurrentPlan) {
-                planDiv.classList.add('current');
-            }
-
             planDiv.innerHTML = `
-            <div style="font-weight: bold; font-size: 16px; margin-bottom: 5px;">${plan.name} ${isCurrentPlan ? '(Current)' : ''}</div>
-            <div style="font-size: 14px; color: #5d4e37; margin-bottom: 8px;">₱${parseFloat(plan.price).toFixed(2)}/month</div>
-            <div style="font-size: 12px; color: #666;">
+            <div class="plan-title">${plan.name}</div>
+            <div class="plan-price">₱${parseFloat(plan.price).toFixed(2)}/month</div>
+            <div class="plan-features">
                 ${features.map(feature => `• ${feature.trim()}`).join('<br>')}
             </div>
+            ${isCurrentPlan ? '<span class="current-badge">Current Plan</span>' : ''}
         `;
 
-            if (!isCurrentPlan) {
+            if (isCurrentPlan) {
+                planDiv.classList.add('current');
+                planDiv.style.cursor = "default";
+            } else {
                 planDiv.onclick = () => subscribeToPlan(plan.id, plan.name);
             }
 

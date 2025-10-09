@@ -38,7 +38,7 @@ fetch("latestOrder.php")
             tableContainer.innerHTML = table;
             tableContainer.style.display = "block";
         } else {
-            tableContainer.innerHTML = `<p style="padding:10px; color:#555; font-size: 15px;">No data found.</p>`;
+            tableContainer.innerHTML = `<p style="padding:10px; color:#555; font-size: 15px;">No order found.</p>`;
             tableContainer.style.display = "block";
         }
     })
