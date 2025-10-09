@@ -132,6 +132,27 @@ if (empty($errors)) {
     
     // This is line 117
     if ($stmt->execute()) {
+
+        $seller_id = $stmt->insert_id;
+
+        // ✅ Step 2: Insert into seller_verification
+        $sqlVerification = "INSERT INTO seller_verification 
+                                    (SELLER_ID, IS_VERIFIED, VERIFIED_BY, VERIFIED_AT, DECLINE_ID)
+                                VALUES (?, 0, NULL, NULL, NULL)";
+        $stmtVerification = $conn->prepare($sqlVerification);
+        if ($stmtVerification) {
+            $stmtVerification->bind_param("i", $seller_id);
+            $stmtVerification->execute();
+            $stmtVerification->close();
+        }
+
+        $notifVerification = "INSERT INTO admin_notifications (title, message, type, link)
+                              VALUES ('New Seller Verification Request', 'A new seller has submitted documents for verification.', 'verification', '/admin_verification.php'
+                            )";
+        $Verification = $conn->prepare($notifVerification);
+        $Verification->execute();
+        $Verification->close();
+
         $_SESSION['success'] = "Seller account created successfully! You may now log in.";
         $stmt->close();
         $conn->close();
