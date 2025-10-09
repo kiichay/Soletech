@@ -108,12 +108,31 @@ if (!isset($_FILES['document']) || $_FILES['document']['error'] !== UPLOAD_ERR_O
 
 // === INSERT INTO DATABASE ===
 if (empty($errors)) {
-    $stmt = $conn->prepare("INSERT INTO seller (seller_username, seller_password, seller_firstname, seller_lastname, seller_middleInitial, seller_contactnumber, seller_address, seller_profileImage, seller_legitimacy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    // CRITICAL FIX: Add 'seller_email' to the column list and a '?' to the VALUES list.
+    // This is required because the column is NOT NULL in the database.
+    $sql = "INSERT INTO seller (seller_username, seller_password, seller_firstname, seller_lastname, seller_middleInitial, seller_contactnumber, seller_address, seller_profileImage, seller_legitimacy, seller_email) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    
+    $stmt = $conn->prepare($sql);
     
     // WARNING: Storing passwords as plain text is a major security risk.
-    // This is implemented as per your request to not use hashing.
-    $stmt->bind_param("sssssssss", $username, $password, $firstname, $lastname, $middleinitial, $contactnumber, $address, $profileImagePath, $documentPath);
+    // (Reminder: Use password_hash() for security.)
     
+    // CRITICAL FIX: Add 's' to the type string and $email to the variable list (10 total variables/placeholders).
+    $stmt->bind_param("ssssssssss", 
+        $username, 
+        $password, 
+        $firstname, 
+        $lastname, 
+        $middleinitial, 
+        $contactnumber, 
+        $address, 
+        $profileImagePath, 
+        $documentPath,
+        $email // <-- This is the value for seller_email
+    );
+    
+    // This is line 117
     if ($stmt->execute()) {
         $_SESSION['success'] = "Seller account created successfully! You may now log in.";
         $stmt->close();
@@ -122,9 +141,10 @@ if (empty($errors)) {
         exit;
     } else {
         // Generic error for database insertion failure
-        $errors['general'] = "Could not create account. Please try again later.";
+        $errors['general'] = "Could not create account. Please try again later. Database Error: " . $stmt->error;
     }
 }
+
 
 // === REDIRECT WITH ERRORS ===
 // If we reach here, it means there were errors.

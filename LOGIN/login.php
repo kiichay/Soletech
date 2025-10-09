@@ -20,6 +20,7 @@ unset($_SESSION['success']);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - SOLETECH</title>
     <link rel="stylesheet" href="login.css">
+    <link rel="stylesheet" href="forgotpass.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -57,11 +58,10 @@ unset($_SESSION['success']);
                 <button type="submit">Login</button>
             </form>
 
-            <div class="forgot=pass">
+           <div class="forgot-pass">
+                <a href="#" id="forgot-link">Forgot Password?</a>
+           </div>
 
-                <a href="forgotpass.php"> Forgot Password? </a>
-
-            </div>
 
             <div class="signup-section">
                 <p>Don't have an account? <a href="#" id="signup-link">Signup</a></p>
@@ -75,6 +75,20 @@ unset($_SESSION['success']);
                     </select>
                 </div>
             </div>
+        </div>          
+    </div>
+
+    <!-- Forgot Password Modal -->
+    <div id="forgotModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" id="closeModal">&times;</span>
+            <h2>Forgot Password</h2>
+            <form id="forgotForm" method="POST">
+            <label for="email">Enter Gmail:</label>
+            <input type="email" name="email" id="email" required>
+            <button type="submit">Send Password</button>
+            </form>
+            <p id="forgotMsg"></p>
         </div>
     </div>
 
@@ -82,6 +96,11 @@ unset($_SESSION['success']);
         const signupLink = document.getElementById('signup-link');
         const roleDropdown = document.getElementById('role-dropdown');
         const roleSelect = document.getElementById('role-select');
+        const modal = document.getElementById("forgotModal");
+        const link = document.getElementById("forgot-link");
+        const closeBtn = document.getElementById("closeModal");
+        const form = document.getElementById("forgotForm");
+        const msg = document.getElementById("forgotMsg");
 
         signupLink.addEventListener('click', function(event) {
             event.preventDefault();
@@ -96,6 +115,22 @@ unset($_SESSION['success']);
                 window.location.href = 'buyer_register.php';
             }
         });
+
+        link.onclick = (e) => { e.preventDefault(); modal.style.display = "block"; };
+        closeBtn.onclick = () => { modal.style.display = "none"; msg.innerHTML = ""; };
+        window.onclick = (e) => { if (e.target == modal) { modal.style.display = "none"; msg.innerHTML = ""; } };
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            msg.innerHTML = "Sending...";
+            let formData = new FormData(form);
+            let res = await fetch("forgotpass.php", { method: "POST", body: formData });
+            let data = await res.json();
+            msg.innerHTML = data.message;
+            msg.style.color = data.status === "success" ? "green" : "red";
+        };
+
+        
     </script>
 </body>
 </html>

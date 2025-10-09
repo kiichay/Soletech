@@ -1,0 +1,37 @@
+------------------------------------dl vs code----------------------------------
+
+------------------------------------dl node.js----------------------------------
+run in cmd:
+C:\Users\User>node -v
+v22.18.0
+
+C:\Users\User>npm -v
+10.9.3
+
+------------------------------------dl XAMPP------------------------------------
+✔ Apache
+✔ MySQL
+✔ PHP
+✔ phpMyAdmin
+Open your browser and go to:
+👉 http://localhost/
+
+You should see the XAMPP Welcome page. 🎉
+(This confirms Apache + PHP is working.)
+
+To test MySQL, go to:
+👉 http://localhost/phpmyadmin
+(This opens the MySQL web admin tool.)
+
+------------------------------------dl MySQL Workbench---------------------------
+1. Open MySQL Workbench.
+2. On the main screen, click the + symbol next to MySQL Connections.
+3. Fill in:
+Connection Name: SoleTechDB
+Hostname: 127.0.0.1
+Port: 3306 (default for XAMPP)
+Username: root
+Password: leave blank (unless you set one in XAMPP).
+4. Click Test Connection → You should see “Successfully made the MySQL connection”.
+5. Click OK to save.
+
