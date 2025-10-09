@@ -1,6 +1,7 @@
 <?php
 // File: forgotpass.php
 
+
 $servername = "localhost";
 $db_username = "root";
 $db_password = "1234";

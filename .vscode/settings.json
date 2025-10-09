@@ -5,6 +5,7 @@
                 "authProtocol": "default",
                 "enableSsl": "Disabled"
             },
+            "ssh": "Disabled",
             "previewLimit": 50,
             "server": "localhost",
             "port": 3306,
@@ -12,7 +13,7 @@
             "name": "soletech",
             "database": "capstone",
             "username": "root",
-            "password": "ai_22"
+            "password": "1234"
         }
     ]
 }

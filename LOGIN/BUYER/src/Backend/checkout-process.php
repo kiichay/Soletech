@@ -1,5 +1,5 @@
 <?php
-// FIXED checkout-process.php with simplified color handling and NO shipping_fee
+// UPDATED checkout-process.php with pickup location handling and buyer name auto-fill
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 error_reporting(E_ALL);
@@ -49,17 +49,15 @@ if (!isset($data['action']) || $data['action'] !== 'place_order') {
     exit;
 }
 
-// SIMPLIFIED: No color conversion since database stores text colors
+// Color processing function
 function processColor($color, $isCustomColor) {
     error_log("processColor called with: color='$color', isCustomColor=" . ($isCustomColor ? 'true' : 'false'));
     
-    // Handle custom colors
     if ($isCustomColor == 1 || $isCustomColor === true || $isCustomColor === '1') {
         error_log("Detected custom color");
         return 'Custom Color';
     }
     
-    // Handle empty colors
     if (empty($color) || $color === '0' || $color === 0) {
         error_log("Empty color value");
         return $isCustomColor ? 'Custom Color' : 'Unknown Color';
@@ -71,53 +69,110 @@ function processColor($color, $isCustomColor) {
         return 'Custom Color';
     }
     
-    // Return color as-is since database already stores text colors
     error_log("Returning color as-is: '$color'");
     return $color;
 }
 
 // Sanitize and validate input data
 $buyer_id = trim(strip_tags($data['buyer_id'] ?? ''));
-$full_name = trim(strip_tags($data['full_name'] ?? ''));
-$phone_number = trim(strip_tags($data['phone_number'] ?? ''));
-$region = trim(strip_tags($data['region'] ?? ''));
-$province = trim(strip_tags($data['province'] ?? ''));
-$city = trim(strip_tags($data['city'] ?? ''));
-$barangay = trim(strip_tags($data['barangay'] ?? ''));
-$postal_code = trim(strip_tags($data['postal_code'] ?? ''));
-$street_address = trim(strip_tags($data['street_address'] ?? ''));
-$address_label = trim(strip_tags($data['address_label'] ?? 'Home'));
-$payment_method = strtolower(trim(strip_tags($data['payment_method'] ?? '')));
+$payment_method = trim(strip_tags($data['payment_method'] ?? ''));
 $subtotal = (float)($data['subtotal'] ?? 0);
 $total = (float)($data['total'] ?? 0);
 $order_items = $data['order_items'] ?? [];
 
-// Debug log the processed data
-error_log('Processed order data:');
-error_log('buyer_id: ' . $buyer_id);
-error_log('full_name: ' . $full_name);
-error_log('payment_method: ' . $payment_method);
-error_log('order_items count: ' . count($order_items));
+// Determine if this is a pickup order
+$is_pickup = (strpos($payment_method, 'pickup') !== false);
+
+// Initialize address variables
+$full_name = '';
+$phone_number = '';
+$region = '';
+$province = '';
+$city = '';
+$barangay = '';
+$postal_code = '';
+$street_address = '';
+$address_label = 'Home';
+$pickup_location = null;
+
+// Fetch buyer's full name from database for ALL orders (pickup and delivery)
+if (!empty($buyer_id)) {
+    $buyer_query = $conn->prepare("SELECT BUYER_FIRSTNAME, BUYER_LASTNAME FROM buyer WHERE BUYER_ID = ? LIMIT 1");
+    $buyer_query->bind_param("s", $buyer_id);
+    $buyer_query->execute();
+    $buyer_result = $buyer_query->get_result();
+    
+    if ($buyer_result->num_rows > 0) {
+        $buyer_data = $buyer_result->fetch_assoc();
+        $first_name = trim($buyer_data['BUYER_FIRSTNAME'] ?? '');
+        $last_name = trim($buyer_data['BUYER_LASTNAME'] ?? '');
+        
+        // Build full name (first name + last name only)
+        $full_name = trim($first_name . ' ' . $last_name);
+        
+        error_log("Fetched buyer full name: $full_name");
+    }
+    $buyer_query->close();
+}
+
+// For delivery orders, get remaining address details
+if (!$is_pickup) {
+    // full_name already fetched from database, but can be overridden if provided
+    if (!empty($data['full_name'])) {
+        $full_name = trim(strip_tags($data['full_name']));
+    }
+    
+    $phone_number = trim(strip_tags($data['phone_number'] ?? ''));
+    $region = trim(strip_tags($data['region'] ?? ''));
+    $province = trim(strip_tags($data['province'] ?? ''));
+    $city = trim(strip_tags($data['city'] ?? ''));
+    $barangay = trim(strip_tags($data['barangay'] ?? ''));
+    $postal_code = trim(strip_tags($data['postal_code'] ?? ''));
+    $street_address = trim(strip_tags($data['street_address'] ?? ''));
+    $address_label = trim(strip_tags($data['address_label'] ?? 'Home'));
+}
+
+// Validate payment method format
+$valid_payment_methods = ['gcash-delivery', 'gcash-pickup', 'cash-delivery', 'cash-pickup'];
+if (!in_array($payment_method, $valid_payment_methods)) {
+    echo json_encode(['success' => false, 'message' => 'Invalid payment method: ' . $payment_method]);
+    exit;
+}
+
+// Debug log
+// error_log('Processed order data:');
+// error_log('buyer_id: ' . $buyer_id);
+// error_log('full_name: ' . $full_name);
+// error_log('payment_method: ' . $payment_method);
+// error_log('is_pickup: ' . ($is_pickup ? 'yes' : 'no'));
+// error_log('order_items count: ' . count($order_items));
 
 // Validate required fields
-$required_fields = [
-    'buyer_id' => $buyer_id,
-    'full_name' => $full_name,
-    'phone_number' => $phone_number,
-    'region' => $region,
-    'province' => $province,
-    'city' => $city,
-    'barangay' => $barangay,
-    'postal_code' => $postal_code,
-    'street_address' => $street_address,
-    'payment_method' => $payment_method
-];
+$required_fields = ['buyer_id' => $buyer_id, 'payment_method' => $payment_method];
+
+// Only require address fields for delivery orders
+if (!$is_pickup) {
+    $required_fields = array_merge($required_fields, [
+        'phone_number' => $phone_number,
+        'region' => $region,
+        'province' => $province,
+        'city' => $city,
+        'barangay' => $barangay,
+        'postal_code' => $postal_code,
+        'street_address' => $street_address
+    ]);
+}
 
 $missing_fields = [];
 foreach ($required_fields as $field => $value) {
     if (empty($value)) {
         $missing_fields[] = $field;
     }
+}
+
+// Always require full_name regardless of order type
+if (empty($full_name)) {
+    $missing_fields[] = 'full_name';
 }
 
 if (!empty($missing_fields) || !is_array($order_items) || count($order_items) === 0) {
@@ -143,7 +198,6 @@ try {
         $cart_row = $cart_result->fetch_assoc();
         $cart_id = $cart_row['cart_id'];
     } else {
-        // Create a new cart if none exists
         $create_cart = $conn->prepare("INSERT INTO cart (buyer_id, cart_status, cart_created_at) VALUES (?, 'Active', NOW())");
         $create_cart->bind_param("s", $buyer_id);
         $create_cart->execute();
@@ -154,35 +208,97 @@ try {
     
     error_log("Using cart_id: $cart_id");
 
-    // 1. Insert into checkout table - SIMPLIFIED AND SAFE
-    $stmt_checkout = $conn->prepare("INSERT INTO checkout (
-        cart_id, buyer_id, full_name, phone_number, region, province, city, barangay, 
-        postal_code, street_address, address_label, payment_method, subtotal, total
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    // For pickup orders, fetch seller's address from the first item
+    if ($is_pickup && !empty($order_items)) {
+        $first_product_id = isset($order_items[0]['shoe_id']) ? (int)$order_items[0]['shoe_id'] : (int)($order_items[0]['product_id'] ?? 0);
+        
+        if ($first_product_id > 0) {
+            $seller_query = $conn->prepare("
+                SELECT 
+                    s.seller_username,
+                    s.seller_firstname,
+                    s.seller_lastname,
+                    s.seller_address,
+                    s.seller_contactnumber
+                FROM items i
+                INNER JOIN seller s ON i.seller_id = s.seller_id
+                WHERE i.shoe_id = ?
+                LIMIT 1
+            ");
+            $seller_query->bind_param("i", $first_product_id);
+            $seller_query->execute();
+            $seller_result = $seller_query->get_result();
+            
+            if ($seller_result->num_rows > 0) {
+                $seller_data = $seller_result->fetch_assoc();
+                
+                // Build seller name
+                $seller_name = '';
+                // if (!empty($seller_data['seller_firstname'])) {
+                //     $seller_name = $seller_data['seller_firstname'.'seller_lastname'];
+                if (!empty($seller_data['seller_firstname']) || !empty($seller_data['seller_lastname'])) {
+                    $seller_name = trim(($seller_data['seller_firstname'] ?? '') . ' ' . ($seller_data['seller_lastname'] ?? ''));
+
+                } else {
+                    $first = trim($seller_data['seller_firstname'] ?? '');
+                    $last = trim($seller_data['seller_lastname'] ?? '');
+                    $seller_name = trim("$first $last");
+                }
+                
+                // Build pickup location string
+                $pickup_location = $seller_data['seller_address'] ?? 'Address not available';
+                if (!empty($seller_name)) {
+                    $pickup_location = $seller_name . " - " . $pickup_location;
+                }
+                if (!empty($seller_data['seller_contactnumber'])) {
+                    $pickup_location .= " (Contact: " . $seller_data['seller_contactnumber'] . ")";
+                }
+                
+                error_log("Pickup location set: $pickup_location");
+            }
+            $seller_query->close();
+        }
+    }
+
+    // Insert into checkout table - now full_name is always included
+    if ($is_pickup) {
+        // For pickup orders - include full_name and pickup location
+        $stmt_checkout = $conn->prepare("INSERT INTO checkout (
+            cart_id, buyer_id, full_name, pickup_location, payment_method, subtotal, total, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending')");
+        
+        $stmt_checkout->bind_param("issssdd",
+            $cart_id, $buyer_id, $full_name, $pickup_location, $payment_method, $subtotal, $total
+        );
+    } else {
+        // For delivery orders - full address details including full_name
+        $stmt_checkout = $conn->prepare("INSERT INTO checkout (
+            cart_id, buyer_id, full_name, phone_number, region, province, city, barangay, 
+            postal_code, street_address, address_label, payment_method, subtotal, total, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')");
+        
+        $stmt_checkout->bind_param("isssssssssssdd",
+            $cart_id, $buyer_id, $full_name, $phone_number, $region, $province, $city, $barangay,
+            $postal_code, $street_address, $address_label, $payment_method, $subtotal, $total
+        );
+    }
 
     if ($stmt_checkout === false) {
         throw new Exception('Prepare statement failed for checkout: ' . $conn->error);
     }
-    
-    // 14 parameters: 1 int + 11 strings + 2 decimals
-    $stmt_checkout->bind_param("isssssssssssdd",
-        $cart_id, $buyer_id, $full_name, $phone_number, $region, $province, $city, $barangay,
-        $postal_code, $street_address, $address_label, $payment_method, $subtotal, $total
-    );
 
     if (!$stmt_checkout->execute()) {
         $error_msg = 'Execute statement failed for checkout: ' . $stmt_checkout->error;
         error_log('CHECKOUT INSERT ERROR: ' . $error_msg);
-        error_log('Parameters: cart_id=' . $cart_id . ', buyer_id=' . $buyer_id . ', subtotal=' . $subtotal . ', total=' . $total);
         throw new Exception($error_msg);
     }
 
     $checkout_id = $conn->insert_id;
     $stmt_checkout->close();
     
-    error_log("Created checkout with ID: $checkout_id");
+    error_log("Created checkout with ID: $checkout_id (type: " . ($is_pickup ? 'pickup' : 'delivery') . ", buyer: $full_name)");
 
-    // 2. Insert each item into checkout_items table - FIXED: Remove shipping_fee references
+    // Insert each item into checkout_items table
     $stmt_items = $conn->prepare("INSERT INTO checkout_items (
         checkout_id, product_id, product_name, quantity, product_price, selected_size, 
         selected_color, is_custom_color, custom_color_details, general_customization, 
@@ -201,13 +317,12 @@ try {
         $product_price = (float)($item['product_price'] ?? 0);
         $selected_size = trim(strip_tags($item['selected_size'] ?? ''));
         
-        // SIMPLIFIED: Get color data directly from database
         $raw_selected_color = '';
         $is_custom_color = 0;
         $custom_color_details = trim(strip_tags($item['custom_color_details'] ?? ''));
         $general_customization = trim(strip_tags($item['general_customization'] ?? ''));
         
-        // Fetch the actual color from the database - don't trust frontend data
+        // Fetch color from database if cart_item_id exists
         if (isset($item['cart_item_id']) && $item['cart_item_id'] > 0) {
             $color_query = $conn->prepare("SELECT selected_color, is_custom_color, custom_color_details, general_customization FROM cart_items WHERE cart_item_id = ?");
             $color_query->bind_param("i", $item['cart_item_id']);
@@ -218,7 +333,6 @@ try {
                 $raw_selected_color = $color_row['selected_color'] ?? '';
                 $is_custom_color = intval($color_row['is_custom_color'] ?? 0);
                 
-                // Use database values if frontend values are empty
                 if (empty($custom_color_details)) {
                     $custom_color_details = trim(strip_tags($color_row['custom_color_details'] ?? ''));
                 }
@@ -228,49 +342,35 @@ try {
                 
                 error_log("FETCHED from DB - cart_item_id: {$item['cart_item_id']}, selected_color: '$raw_selected_color', is_custom_color: $is_custom_color");
             } else {
-                error_log("WARNING: No cart_item found for ID: {$item['cart_item_id']}");
-                // Fall back to frontend data if DB fetch fails
                 $raw_selected_color = trim(strip_tags($item['selected_color'] ?? ''));
                 $is_custom_color = intval($item['is_custom_color'] ?? 0);
             }
             $color_query->close();
         } else {
-            error_log("WARNING: No cart_item_id provided, using frontend data");
-            // Use frontend data as fallback
             $raw_selected_color = trim(strip_tags($item['selected_color'] ?? ''));
             $is_custom_color = intval($item['is_custom_color'] ?? 0);
         }
         
-        // SIMPLIFIED: Process color without conversion (database already stores text)
+        // Process color
         if (empty($raw_selected_color) || $raw_selected_color === '0') {
             $selected_color = $is_custom_color ? 'Custom Color' : 'Unknown Color';
-            error_log("Empty color detected, using fallback: '$selected_color'");
         } else {
             $selected_color = processColor($raw_selected_color, $is_custom_color);
-            error_log("Color processed: '$raw_selected_color' -> '$selected_color'");
         }
         
         $item_subtotal = (float)($item['item_subtotal'] ?? ($product_price * $quantity));
         
-        // Enhanced debug logging
         error_log("=== Processing item $index ===");
         error_log("  Product: $product_name (ID: $product_id)");
-        error_log("  Cart Item ID: " . ($item['cart_item_id'] ?? 'none'));
-        error_log("  Raw color from DB: '$raw_selected_color'");
-        error_log("  Is custom color: $is_custom_color");
-        error_log("  Final color for storage: '$selected_color'");
+        error_log("  Final color: '$selected_color'");
         error_log("  Size: $selected_size, Qty: $quantity");
-        error_log("  Custom details: '$custom_color_details'");
-        error_log("  General customization: '$general_customization'");
-        error_log("  Item subtotal: $item_subtotal");
         
         // Validate essential item data
         if (empty($product_name) || $product_id <= 0 || $quantity <= 0) {
-            error_log("SKIPPING invalid item $index: product_name='$product_name', product_id=$product_id, quantity=$quantity");
+            error_log("SKIPPING invalid item $index");
             continue;
         }
         
-        // FIXED: Bind parameters without shipping_fee - 11 parameters total
         $stmt_items->bind_param("iisdsssissd",
             $checkout_id, $product_id, $product_name, $quantity, $product_price,
             $selected_size, $selected_color, $is_custom_color, $custom_color_details, 
@@ -283,7 +383,7 @@ try {
         }
         
         $processed_items++;
-        error_log("SUCCESS: Inserted item $index with color '$selected_color'");
+        error_log("SUCCESS: Inserted item $index");
     }
     
     $stmt_items->close();
@@ -294,7 +394,7 @@ try {
     
     error_log("Processed $processed_items items successfully");
 
-    // 3. Update cart items status to 'Ordered'
+    // Update cart items status to 'Ordered'
     $cart_item_ids = [];
     foreach ($order_items as $item) {
         $cart_item_id = intval($item['cart_item_id'] ?? 0);
@@ -324,7 +424,7 @@ try {
         error_log("Updated $updated_rows cart items to 'Ordered' status");
     }
 
-    // 4. Update cart totals
+    // Update cart totals
     $update_cart_totals = $conn->prepare("UPDATE cart SET 
         total_items = (SELECT COUNT(*) FROM cart_items WHERE cart_id = ? AND item_status = 'Active'),
         total_amount = (SELECT COALESCE(SUM(product_price * quantity), 0) FROM cart_items WHERE cart_id = ? AND item_status = 'Active'),
@@ -340,15 +440,16 @@ try {
     
     $response = [
         'success' => true, 
-        'message' => 'Order placed successfully!', 
+        'message' => $is_pickup ? 'Pickup order placed successfully!' : 'Delivery order placed successfully!', 
         'checkout_id' => $checkout_id,
-        'items_processed' => $processed_items
+        'items_processed' => $processed_items,
+        'order_type' => $is_pickup ? 'pickup' : 'delivery',
+        'buyer_name' => $full_name
     ];
     
-    error_log("Order completed successfully. Checkout ID: $checkout_id");
+    error_log("Order completed successfully. Checkout ID: $checkout_id, Type: " . ($is_pickup ? 'pickup' : 'delivery') . ", Buyer: $full_name");
 
 } catch (Exception $e) {
-    // Rollback the transaction on any error
     $conn->rollback();
     error_log('Order placement failed: ' . $e->getMessage());
     $response = [
@@ -357,10 +458,7 @@ try {
     ];
 }
 
-// Close database connection
 $conn->close();
-
-// Return JSON response
 echo json_encode($response);
 exit;
 ?>

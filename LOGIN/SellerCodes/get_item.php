@@ -28,6 +28,7 @@ if (!isset($_GET['shoe_id']) || !is_numeric($_GET['shoe_id'])) {
 
 $shoe_id = (int) $_GET['shoe_id'];
 $include_tiers = isset($_GET['include_tiers']);
+$include_colors = isset($_GET['include_colors']) && $_GET['include_colors'] == 1; // new added
 
 try {
     // Query item (removed wholesale_price since we're using tiers now)

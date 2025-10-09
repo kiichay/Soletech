@@ -1,40 +1,61 @@
+<?php
+session_start();
+
+if (!isset($_SESSION['user_id'])) {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    exit;
+}
+?>
+
 <!DOCTYPE html>
 <html>
+
 <head>
-<link rel="stylesheet" href="css/admin.css">
-<link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-<script src="admin_users.js"></script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/admin.css">
+    <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
 
 <body>
+    <?php include './sidebar.php'; ?>
+    <?php include './admin_account.php'; ?>
+
     <div class="bar-home">
         <h1>Users</h1>
         <div class="search-box">
-            <input type="text" placeholder="Search">
+            <input type="text" id="searchInput" placeholder="Search users..." value="<?php echo htmlspecialchars($_GET['search'] ?? ''); ?>" onkeyup="filterUsers()">
             <i class="fa fa-search"></i>
         </div>
-        <i class="fa fa-user-circle-o" style="font-size:70px"></i>
+        <div class="admin-profile">
+            <i class="fa fa-user-circle-o"></i>
+            <span><?php echo htmlspecialchars($admin_username); ?></span>
+        </div>
     </div>
 
-    <div class="nav-bar">
-        <img src="images/logo.png" alt="Logo" style="width: 15vw; height: fit-content;">
-        <a href="admin_users.php" class="active">Users</a>
-        <a href="admin_verification.php">Verification</a>
-        <a href="admin_subscription.php">Subscription</a>
-        <a href="admin_notification.php">Notification</a>
-        <a href="admin_logout.php" style=" position: absolute; bottom: 5%; padding-right: 40%;">Logout</a></a>
-    </div>
-
-    <div class="users-section">
-        <div class="function-buttons" style="margin-bottom: 50px;">
-            <a href="?type=seller"><button id="seller-button" style="display:flex; position:absolute; padding: 10px; font-size: 20px; border: none; background-color: #ffffffec; border-radius: 10px; cursor: pointer;">Seller</button></a>
-            <a href="?type=buyer"><button id="buyer-button" style="display:flex; position:absolute; padding: 10px; font-size: 20px; left: 10%; border: none; background-color: #ffffffec; border-radius: 10px; cursor: pointer;">Buyer</button></a>
+    <div class=" main-content">
+        <div class="content-header">
+            <div class="filter-tabs">
+                <a href="?type=seller<?php echo isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : ''; ?>"
+                    class="filter-tab <?php echo ($_GET['type'] ?? 'seller') === 'seller' ? 'active' : ''; ?>">
+                    <i class="fa fa-store"></i>
+                    <span>Sellers</span>
+                    <div class="tab-indicator"></div>
+                </a>
+                <a href="?type=buyer<?php echo isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : ''; ?>"
+                    class="filter-tab <?php echo ($_GET['type'] ?? 'seller') === 'buyer' ? 'active' : ''; ?>">
+                    <i class="fa fa-user"></i>
+                    <span>Buyers</span>
+                    <div class="tab-indicator"></div>
+                </a>
+            </div>
         </div>
 
         <?php
-        $type = $_GET['type'] ?? 'seller'; // Default to seller if not specified
+        $type = $_GET['type'] ?? 'seller';
+        $page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
+        $limit = 5; // Users per page
+        $offset = ($page - 1) * $limit;
 
         $servername = "localhost";
         $username = "root";
@@ -47,124 +68,472 @@
         }
 
         if ($type === 'seller') {
-            $sql = "SELECT * FROM seller e 
-            LEFT JOIN seller_verification s ON s.seller_id = e.seller_id 
-            LEFT JOIN admin a ON a.admin_id = s.VERIFIED_BY";
+            $countSql = "SELECT COUNT(*) as total FROM seller";
+            $sql = "SELECT 
+                e.seller_id AS seller_id,
+                e.seller_username,
+                e.seller_firstname,
+                e.seller_lastname,
+                e.seller_middleinitial,
+                e.seller_password,
+                e.seller_contactnumber,
+                e.seller_email,
+                e.seller_address,
+                e.seller_profileimage,
+                s.verification_id,
+                s.is_verified AS verification_status,
+                s.verified_by,
+                s.verified_at,
+                a.admin_username AS verified_by_admin
+            FROM seller e
+            LEFT JOIN seller_verification s ON s.seller_id = e.seller_id
+            LEFT JOIN admin a ON a.admin_id = s.verified_by
+            WHERE s.is_verified = 1
+            ORDER BY verification_status DESC,e.seller_username
+            LIMIT $limit OFFSET $offset";
         } else {
-            $sql = "SELECT * FROM buyer";
+            $countSql = "SELECT COUNT(*) as total FROM buyer";
+            $sql = "SELECT 
+                b.buyer_id   AS buyer_id,
+                b.buyer_username,
+                b.buyer_firstname,
+                b.buyer_lastname,
+                b.buyer_middleinitial,
+                b.buyer_password,
+                b.buyer_contactnumber,
+                b.buyer_address,
+                b.buyer_profileimage,
+                b.buyer_email
+            FROM buyer b
+            ORDER BY b.buyer_username
+            LIMIT $limit OFFSET $offset";
         }
+
+        $countResult = $conn->query($countSql);
+        $totalUsers = $countResult->fetch_assoc()['total'];
+        $totalPages = ceil($totalUsers / $limit);
+
         $result = $conn->query($sql);
 
         if ($result->num_rows > 0) {
-            echo "<table class='seller-table'>";
-            echo "<tr><th>Image</th><th>Firstname</th><th>Lastname</th><th>Contact</th></tr>";
+            echo "<div class='table-container' id='tableContainer'>";
+            echo "<table class='users-table'>";
+            echo "<thead>";
+            echo "<tr>";
+            echo "<th>Profile</th>";
+            echo "<th>Name</th>";
+            echo "<th>Username</th>";
+            echo "<th>Contact</th>";
+            echo "<th>Address</th>";
+            if ($type === 'seller') {
+                echo "<th>Status</th>";
+            }
+            echo "<th>Actions</th>";
+            echo "</tr>";
+            echo "</thead>";
+            echo "<tbody id='usersTableBody'>";
 
             while ($row = $result->fetch_assoc()) {
-                $data = [
-                    'username' => $row[$type === 'seller' ? 'SELLER_USERNAME' : 'BUYER_USERNAME'],
-                    'firstname' => $row[$type === 'seller' ? 'SELLER_FIRSTNAME' : 'BUYER_FIRSTNAME'],
-                    'lastname' => $row[$type === 'seller' ? 'SELLER_LASTNAME' : 'BUYER_LASTNAME'],
-                    'contact' => $row[$type === 'seller' ? 'SELLER_CONTACTNUMBER' : 'BUYER_CONTACTNUMBER'],
-                    'address' => $row[$type === 'seller' ? 'SELLER_ADDRESS' : 'BUYER_ADDRESS'],
-                    'image' => './uploads/' . $row[$type === 'seller' ? 'SELLER_PROFILEIMAGE' : 'BUYER_PROFILEIMAGE'],
-                    'id' => $row[$type === 'seller' ? 'SELLER_ID' : 'BUYER_ID'],
-                    'middle' => $row[$type === 'seller' ? 'SELLER_MIDDLEINITIAL' : 'BUYER_MIDDLEINITIAL'],
-                    'password' => $row[$type === 'seller' ? 'SELLER_PASSWORD' : 'BUYER_PASSWORD'],
-                ];
-
                 if ($type === 'seller') {
-                    $data['verified'] = (isset($row['IS_VERIFIED']) && $row['IS_VERIFIED']) ? 1 : 0;
-                    $data['verifiedby'] = $row['ADMIN_USERNAME'] ?? '';
-                    $data['verifiedat'] = $row['VERIFIED_AT'] ?? '';
+                    $id        = $row['seller_id'];
+                    $username  = $row['seller_username'];
+                    $firstname = $row['seller_firstname'];
+                    $lastname  = $row['seller_lastname'];
+                    $middle    = $row['seller_middleinitial'];
+                    $password  = $row['seller_password'];
+                    $contact   = $row['seller_contactnumber'];
+                    $email     = $row['seller_email'];
+                    $address   = $row['seller_address'];
+                    $image     = './uploads/' . $row['seller_profileimage'];
+                    $verified  = $row['verification_status'] == 1 ? 1 : 0;
+                    $verifiedBy = $row['verified_by_admin'] ?? '';
+                    $verifiedAt = $row['verified_at'] ?? '';
+                } else {
+                    $id        = $row['buyer_id'];
+                    $username  = $row['buyer_username'];
+                    $firstname = $row['buyer_firstname'];
+                    $lastname  = $row['buyer_lastname'];
+                    $middle    = $row['buyer_middleinitial'];
+                    $password  = $row['buyer_password'];
+                    $contact   = $row['buyer_contactnumber'];
+                    $address   = $row['buyer_address'];
+                    $email     = $row['buyer_email'];
+                    $image     = './uploads/' . $row['buyer_profileimage'];
+                    $verified  = 0;
+                    $verifiedBy = '';
+                    $verifiedAt = '';
                 }
 
-                $json = htmlspecialchars(json_encode($data));
+                $fullName   = htmlspecialchars($firstname . ' ' . $lastname);
+                $searchData = strtolower($fullName . ' ' . $username . ' ' . $contact);
 
-                echo "<tr onclick='showUserPanel($json)'>";
-                echo "<td><img class='seller-image' src='./uploads/" . ($type === 'seller' ? $row["SELLER_PROFILEIMAGE"] : $row["BUYER_PROFILEIMAGE"]) . "' alt='Image'>";
-                echo "<td>" . htmlspecialchars($row[$type === 'seller' ? "SELLER_FIRSTNAME" : "BUYER_FIRSTNAME"]) . "</td>";
-                echo "<td>" . htmlspecialchars($row[$type === 'seller' ? "SELLER_LASTNAME" : "BUYER_LASTNAME"]) . "</td>";
-                echo "<td>" . htmlspecialchars($row[$type === 'seller' ? "SELLER_CONTACTNUMBER" : "BUYER_CONTACTNUMBER"]) . "</td>";
+                echo "<tr class='user-row' 
+                        data-id='" . htmlspecialchars($id) . "'
+                        data-username='" . htmlspecialchars($username) . "'
+                        data-firstname='" . htmlspecialchars($firstname) . "'
+                        data-lastname='" . htmlspecialchars($lastname) . "'
+                        data-middle='" . htmlspecialchars($middle) . "'
+                        data-password='" . htmlspecialchars($password) . "'
+                        data-contact='" . htmlspecialchars($contact) . "'
+                        data-address='" . htmlspecialchars($address) . "'
+                        data-email='" . htmlspecialchars($email) . "'
+                        data-image='" . htmlspecialchars($image) . "'
+                        data-verified='" . htmlspecialchars($verified) . "'
+                        data-verifiedby='" . htmlspecialchars($verifiedBy) . "'
+                        data-verifiedat='" . htmlspecialchars($verifiedAt) . "'
+                        data-search='{$searchData}'>";
+
+                // Profile column
+                echo "<td class='profile-cell'>";
+                echo "<div class='profile-avatar'>";
+                echo "<img src='" . htmlspecialchars($image) . "' alt='Profile' onerror=\"this.src='images/default-avatar.jpg'\">";
+                if ($type === 'seller' && $verified === 1) {
+                    echo "<div class='verified-badge'><i class='fa fa-check-circle'></i></div>";
+                }
+                echo "</div>";
+                echo "</td>";
+
+                // Name column
+                echo "<td class='name-cell'>";
+                echo "<div class='user-name'>{$fullName}</div>";
+                echo "</td>";
+
+                // Username column
+                echo "<td class='username-cell'>";
+                echo "<span class='username'>@" . htmlspecialchars($username) . "</span>";
+                echo "</td>";
+
+                // Contact column
+                echo "<td class='contact-cell'>";
+                echo "<div class='contact-info'>";
+                echo "<i class='fa fa-phone'></i> " . htmlspecialchars($contact);
+                echo "</div>";
+                echo "</td>";
+
+                // Address column
+                echo "<td class='address-cell'>";
+                echo "<div class='address-text'>" . htmlspecialchars($address) . "</div>";
+                echo "</td>";
+
+                // Status column (only for sellers)
+                if ($type === 'seller') {
+                    echo "<td class='status-cell'>";
+                    if ($verified === 1) {
+                        echo "<span class='status-badge verified'><i class='fa fa-check-circle'></i> Verified</span>";
+                    } else {
+                        echo "<span class='status-badge pending'><i class='fa fa-clock-o'></i> Pending</span>";
+                    }
+                    echo "</td>";
+                }
+
+                // Actions column
+                echo "<td class='actions-cell'>";
+                echo "<button class='view-btn' onclick='showUserDetails(this.closest(\".user-row\"))'>";
+                echo "<i class='fa fa-eye'></i> View";
+                echo "</button>";
+                echo "</td>";
+
                 echo "</tr>";
             }
 
+            echo "</tbody>";
             echo "</table>";
+            echo "</div>"; // table-container
+
+            if ($totalPages > 1) {
+                echo "<div class='pagination-container'>";
+                echo "<div class='pagination-info'>";
+                echo "Showing " . (($page - 1) * $limit + 1) . " to " . min($page * $limit, $totalUsers) . " of {$totalUsers} users";
+                echo "</div>";
+                echo "<div class='pagination-controls'>";
+
+                // Previous button
+                if ($page > 1) {
+                    $prevPage = $page - 1;
+                    $prevUrl = "?type={$type}&page={$prevPage}";
+                    if (isset($_GET['search'])) {
+                        $prevUrl .= "&search=" . urlencode($_GET['search']);
+                    }
+                    echo "<a href='{$prevUrl}' class='pagination-btn'>";
+                    echo "<i class='fa fa-chevron-left'></i> Previous";
+                    echo "</a>";
+                }
+
+                // Page numbers
+                $startPage = max(1, $page - 2);
+                $endPage = min($totalPages, $page + 2);
+
+                if ($startPage > 1) {
+                    $firstUrl = "?type={$type}&page=1";
+                    if (isset($_GET['search'])) {
+                        $firstUrl .= "&search=" . urlencode($_GET['search']);
+                    }
+                    echo "<a href='{$firstUrl}' class='pagination-number'>1</a>";
+                    if ($startPage > 2) {
+                        echo "<span class='pagination-dots'>...</span>";
+                    }
+                }
+
+                for ($i = $startPage; $i <= $endPage; $i++) {
+                    $pageUrl = "?type={$type}&page={$i}";
+                    if (isset($_GET['search'])) {
+                        $pageUrl .= "&search=" . urlencode($_GET['search']);
+                    }
+                    $activeClass = ($i == $page) ? ' active' : '';
+                    echo "<a href='{$pageUrl}' class='pagination-number{$activeClass}'>{$i}</a>";
+                }
+
+                if ($endPage < $totalPages) {
+                    if ($endPage < $totalPages - 1) {
+                        echo "<span class='pagination-dots'>...</span>";
+                    }
+                    $lastUrl = "?type={$type}&page={$totalPages}";
+                    if (isset($_GET['search'])) {
+                        $lastUrl .= "&search=" . urlencode($_GET['search']);
+                    }
+                    echo "<a href='{$lastUrl}' class='pagination-number'>{$totalPages}</a>";
+                }
+
+                // Next button
+                if ($page < $totalPages) {
+                    $nextPage = $page + 1;
+                    $nextUrl = "?type={$type}&page={$nextPage}";
+                    if (isset($_GET['search'])) {
+                        $nextUrl .= "&search=" . urlencode($_GET['search']);
+                    }
+                    echo "<a href='{$nextUrl}' class='pagination-btn'>";
+                    echo "Next <i class='fa fa-chevron-right'></i>";
+                    echo "</a>";
+                }
+
+                echo "</div>";
+                echo "</div>";
+            }
         } else {
-            echo "No " . htmlspecialchars($type) . "s found.";
+            echo "<div class='empty-state'>";
+            echo "<i class='fa fa-users'></i>";
+            echo "<h3>No " . htmlspecialchars($type) . "s found</h3>";
+            echo "<p>There are currently no " . htmlspecialchars($type) . "s in the system.</p>";
+            echo "</div>";
         }
 
         $conn->close();
         ?>
-        <div id="userDetailPanel" class="user-detail-panel">
-            <button class="close-btn" onclick="closeUserPanel()">
-                <</button>
-                    <div class="user-detail-content">
-                        <div class="user-info">
-                            <p><strong>ID:</strong> <span id="detail-id" style="margin-left: 32%;"></span></p>
-                            <p><strong>Password:</strong> <span id="detail-password" style="margin-left: 22%;"></span></p>
-                            <p><strong>Username:</strong> <span id="detail-username" style="margin-left: 21.3%;"></span></p>
-                            <p><strong>Firstname:</strong> <span id="detail-firstname" style="margin-left: 21.7%;"></span></p>
-                            <p><strong>Lastname:</strong> <span id="detail-lastname" style="margin-left: 21.7%;"></span></p>
-                            <p><strong>Middle Initial:</strong> <span id="detail-middleinit" style="margin-left: 18%;"></span></p>
-                            <p><strong>Contact Number:</strong> <span id="detail-contactnum" style="margin-left: 12%;"></span></p>
-                            <p><strong>Address:</strong> <span id="detail-address" style="margin-left: 23.8%;"></span></p>
+
+        <!-- User Detail Modal -->
+        <div id="userDetailModal" class="modal-overlay">
+            <div class="modal-container">
+                <div class="modal-header">
+                    <h2><i class="fa fa-user"></i> User Details</h2>
+                    <button class="close-btn" onclick="closeUserPanel()">
+                        <i class="fa fa-times"></i>
+                    </button>
+                </div>
+
+                <div class="modal-content">
+                    <div class="user-profile-section">
+                        <div class="profile-image-container">
+                            <img id="detail-image" src="/placeholder.svg" alt="Profile Image">
+                            <div id="verified-badge" class="verified-badge-large">
+                                <i class="fa fa-check-circle"></i>
+                            </div>
                         </div>
-                        <div class="user-image-container">
-                            <img id="detail-image" src="" alt="Profile Image">
-                        </div>
-                        <div class="verified">
-                            <img id="verified-user" src="" alt="Not Verified">
-                        </div>
-                        <div class="verifiedBy" >
-                            <p><strong>Verified By:</strong> <span id="detail-verifiedBy" style="margin-left: 14.2%; "></span></p>
-                            <p><strong>Verified Date:</strong> <span id="detail-verifiedDate" style="margin-left: 9%; "></span></p>
+                        <div class="profile-info">
+                            <h3 id="detail-fullname"></h3>
+                            <p class="username">@<span id="detail-username"></span></p>
+                            <p class="user-id">ID: <span id="detail-id"></span></p>
                         </div>
                     </div>
-        </div>
 
+                    <div class="details-grid">
+                        <div class="detail-section">
+                            <h4><i class="fa fa-phone"></i> Contact Information</h4>
+                            <div class="detail-item">
+                                <label>Phone Number:</label>
+                                <span id="detail-contactnum"></span>
+                            </div>
+                            <div class="detail-item">
+                                <label>Address:</label>
+                                <span id="detail-address"></span>
+                            </div>
+                            <div class="detail-item">
+                                <label>Email Address:</label>
+                                <span id="detail-email"></span>
+                            </div>
+                        </div>
+
+                        <div class="detail-section">
+                            <h4><i class="fa fa-user"></i> Personal Details</h4>
+                            <div class="detail-item">
+                                <label>First Name:</label>
+                                <span id="detail-firstname"></span>
+                            </div>
+                            <div class="detail-item">
+                                <label>Last Name:</label>
+                                <span id="detail-lastname"></span>
+                            </div>
+                            <div class="detail-item">
+                                <label>Middle Initial:</label>
+                                <span id="detail-middleinit"></span>
+                            </div>
+                        </div>
+
+                        <div class="detail-section verification-section" id="verificationInfo">
+                            <h4><i class="fa fa-check-circle"></i> Verification Status</h4>
+                            <div class="detail-item">
+                                <label>Verified By:</label>
+                                <span id="detail-verifiedBy"></span>
+                            </div>
+                            <div class="detail-item">
+                                <label>Verified Date:</label>
+                                <span id="detail-verifiedDate"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
+    <script>
+        function updateURL() {
+            const searchTerm = document.getElementById('searchInput').value;
+            const urlParams = new URLSearchParams(window.location.search);
+
+            if (searchTerm.trim() !== '') {
+                urlParams.set('search', searchTerm);
+            } else {
+                urlParams.delete('search');
+            }
+
+            // Reset to page 1 when searching
+            urlParams.set('page', '1');
+
+            const newURL = window.location.pathname + '?' + urlParams.toString();
+            window.history.replaceState({}, '', newURL);
+        }
+
+        function filterUsers() {
+            const searchInput = document.getElementById('searchInput');
+            const searchTerm = searchInput.value.toLowerCase();
+            const userRows = document.querySelectorAll('.user-row');
+            let visibleCount = 0;
+
+            updateURL();
+
+            userRows.forEach(row => {
+                const searchData = row.getAttribute('data-search');
+                if (searchData.includes(searchTerm)) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            // Show/hide no results message
+            const tableContainer = document.getElementById('tableContainer');
+            let noResultsMsg = document.querySelector('.search-no-results');
+
+            if (visibleCount === 0 && searchTerm !== '') {
+                if (!noResultsMsg) {
+                    noResultsMsg = document.createElement('div');
+                    noResultsMsg.className = 'search-no-results';
+                    noResultsMsg.innerHTML = `
+                <i class="fa fa-search"></i>
+                <h3>No users found</h3>
+                <p>No users match your search for "${searchTerm}"</p>
+            `;
+                    tableContainer.parentNode.appendChild(noResultsMsg);
+                }
+                noResultsMsg.style.display = 'block';
+                tableContainer.style.display = 'none';
+            } else {
+                if (noResultsMsg) {
+                    noResultsMsg.style.display = 'none';
+                }
+                tableContainer.style.display = 'block';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput.value.trim() !== '') {
+                filterUsers();
+            }
+        });
+
+        function showUserDetails(row) {
+            const data = {
+                id: row.dataset.id,
+                username: row.dataset.username,
+                firstname: row.dataset.firstname,
+                lastname: row.dataset.lastname,
+                middle: row.dataset.middle,
+                password: row.dataset.password,
+                contact: row.dataset.contact,
+                address: row.dataset.address,
+                email: row.dataset.email,
+                image: row.dataset.image,
+                verified: parseInt(row.dataset.verified, 10),
+                verifiedby: row.dataset.verifiedby,
+                verifiedat: row.dataset.verifiedat
+            };
+            showUserPanel(data);
+        }
+
+        function showUserPanel(data) {
+            // Fill in the details
+            document.getElementById('detail-username').innerText = data.username;
+            document.getElementById('detail-firstname').innerText = data.firstname;
+            document.getElementById('detail-lastname').innerText = data.lastname;
+            document.getElementById('detail-middleinit').innerText = data.middle || 'N/A';
+            document.getElementById('detail-contactnum').innerText = data.contact;
+            document.getElementById('detail-email').innerText = data.email;
+            document.getElementById('detail-address').innerText = data.address;
+            document.getElementById('detail-image').src = data.image;
+            document.getElementById('detail-id').innerText = data.id;
+            document.getElementById('detail-fullname').innerText = data.firstname + ' ' + data.lastname;
+
+            // Handle verification info
+            const verificationInfo = document.getElementById('verificationInfo');
+            const verifiedBadge = document.getElementById('verified-badge');
+
+            if (data.verified === 1) {
+                document.getElementById('detail-verifiedBy').innerText = data.verifiedby || 'N/A';
+                document.getElementById('detail-verifiedDate').innerText = data.verifiedat || 'N/A';
+                verificationInfo.style.display = 'block';
+                verifiedBadge.style.display = 'flex';
+            } else {
+                verificationInfo.style.display = 'none';
+                verifiedBadge.style.display = 'none';
+            }
+
+            // Show the modal
+            document.getElementById('userDetailModal').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeUserPanel() {
+            document.getElementById('userDetailModal').style.display = 'none';
+            document.body.style.overflow = 'auto';
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('userDetailModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeUserPanel();
+            }
+        });
+
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeUserPanel();
+            }
+        });
+    </script>
 
 </body>
 
 </html>
-
-<script>
-    function showUserPanel(data) {
-        // Fill in the details
-        document.getElementById('detail-username').innerText = data.username;
-        document.getElementById('detail-firstname').innerText = data.firstname;
-        document.getElementById('detail-lastname').innerText = data.lastname;
-        document.getElementById('detail-contactnum').innerText = data.contact;
-        document.getElementById('detail-address').innerText = data.address;
-        document.getElementById('detail-image').src = data.image;
-        document.getElementById('detail-id').innerText = data.id;
-        document.getElementById('detail-middleinit').innerText = data.middle;
-        document.getElementById('detail-password').innerText = data.password;
-        document.getElementById('detail-verifiedBy').innerText = data.verifiedby;
-        document.getElementById('detail-verifiedDate').innerText = data.verifiedat;
-
-
-        // Show or hide verified icon
-        const verifiedIcon = document.getElementById('verified-user');
-        const verifiedUser = document.getElementById('detail-image');
-        const verifiedBy = document.getElementsByClassName('verifiedBy')[0];
-        verifiedUser.style.border = '3px solid #cccccc';
-        if (data.verified === 1) {
-            verifiedIcon.src = './images/verified-icon.png';
-            verifiedIcon.style.display = 'block';
-            verifiedUser.style.border = '3px solid #4b9deb';
-            verifiedBy.style.display = 'block';
-        } else {
-            verifiedIcon.style.display = 'none';
-            verifiedBy.style.display = 'none';
-        }
-
-        // Show the panel
-        document.getElementById('userDetailPanel').style.display = 'block';
-    }
-
-    function closeUserPanel() {
-        document.getElementById('userDetailPanel').style.display = 'none';
-    }
-</script>

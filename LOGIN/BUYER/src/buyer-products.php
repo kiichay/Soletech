@@ -113,6 +113,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                             $sellerDisplayName = getSellerDisplayName($productData);
                             $sellerFullName = getSellerFullName($productData);
                 ?>
+                <!-- In the product card's data attributes section -->
                 <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative" 
                     data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>" 
                     data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>" 
@@ -126,6 +127,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                     data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>" 
                     data-product-colors="<?= htmlspecialchars($productData['shoe_color']) ?>"
                     data-product-stock="<?= htmlspecialchars($productData['shoe_stock']) ?>"
+                    data-wholesale-tiers="<?= htmlspecialchars($productData['wholesale_tiers'] ?? '') ?>"
                     data-seller-id="<?= htmlspecialchars($productData['seller_id']) ?>"
                     data-seller-name="<?= htmlspecialchars($productData['seller_username']) ?>"
                     data-seller-firstname="<?= htmlspecialchars($productData['seller_firstname']) ?>"
@@ -149,15 +151,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                                 <p class="regular-price text-sm font-semibold line-through text-gray-500">Php <?= number_format(round($productData['shoe_price']), 0) ?></p>
                             <?php else: ?>
                                 <p class="regular-price text-xl font-bold text-[#3E2723]">Php <?= number_format(round($productData['shoe_price']), 0) ?></p>
-                            <?php endif; ?>
-                        
-                        <!-- Add stock indicator -->
-                         
-                        <!-- Optional: Add seller info preview -->
-                            <!-- <div class="seller-preview mt-2 text-xs text-gray-600">
-                                <span>by <?= htmlspecialchars($sellerDisplayName) ?></span>
-                            </div> -->
-                       
+                            <?php endif; ?>                                                
                     </div>
                 </div>
                 <?php
@@ -181,7 +175,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                         <button class="nav-btn prev" onclick="previousImage()"></button>
                         <button class="nav-btn next" onclick="nextImage()"></button>
                     </div>
-                    <div class="thumbnail-images"></div>
+                    <div class="thumbnail-images" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 15px; padding: 0 10px;"></div>
                 </div>
 
                 <div class="product-details">
@@ -192,26 +186,26 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                     </div>
 
                      <!-- ✅ SELLER SECTION HERE -->
-        <div class="seller-info-section">
-            <div class="seller-avatar">
-                <img id="modalSellerImage" src="" alt="Seller" class="seller-img" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">
-                <div id="modalSellerInitials" class="seller-initials" style="display: none; width: 50px; height: 50px; border-radius: 50%; background: #8B4513; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold;">S</div>
-            </div>
-            <div class="seller-details">
-                <h4 class="seller-name" id="modalSellerName" onclick="openSellerShop(currentProduct?.sellerId, this.textContent)" style="cursor: pointer; color: #8B4513; text-decoration: underline;">
-                    Loading seller...
-                </h4>
-               
-            </div>
-            <div class="seller-actions">
-                <button class="btn-message" onclick="messageSeller(currentProduct?.sellerId)">
-                    <i class="fas fa-comment"></i> Message
-                </button>
-                <!-- <button class="btn-view-shop" onclick="openSellerShop(currentProduct?.sellerId)">
-                    <i class="fas fa-store"></i> View Shop
-                </button> -->
-            </div>
-        </div>
+                  <div class="seller-info-section">
+                      <div class="seller-avatar">
+                          <img id="modalSellerImage" src="" alt="Seller" class="seller-img" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">
+                          <div id="modalSellerInitials" class="seller-initials" style="display: none; width: 50px; height: 50px; border-radius: 50%; background: #8B4513; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold;">S</div>
+                      </div>
+                      <div class="seller-details">
+                          <h4 class="seller-name" id="modalSellerName" onclick="openSellerShop(currentProduct?.sellerId, this.textContent)" style="cursor: pointer; color: #8B4513; text-decoration: underline;">
+                              Loading seller...
+                          </h4>
+                        
+                      </div>
+                      <div class="seller-actions">
+                          <button class="btn-message" onclick="messageSeller(currentProduct?.sellerId)">
+                              <i class="fas fa-comment"></i> Message
+                          </button>
+                          <!-- <button class="btn-view-shop" onclick="openSellerShop(currentProduct?.sellerId)">
+                              <i class="fas fa-store"></i> View Shop
+                          </button> -->
+                      </div>
+                  </div>
 
                     <div class="product-description">
                         <h3 class="description-title">Product Details</h3>
@@ -251,9 +245,18 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                           <span class="stock-unit">pcs</span>
                         </div>
                     </div>
+                    <!-- Special Requests -->
                     <div class="option-group">
-                        <label class="option-label">Customization<span style="color: #666; font-weight: normal;">(optional)</span></label>
-                        <textarea class="customization-input" placeholder="Any special customization requests..."></textarea>
+                        <label class="option-label">customization <span style="color: #666; font-weight: normal;">(optional)</span></label>
+                        
+                        <div style="background: #fffbf0; border: 1px solid #ffd966; padding: 10px 12px; margin-bottom: 10px; border-radius: 6px; display: flex; gap: 10px; align-items: start;">
+                            <span style="color: #ff9800; font-size: 16px; flex-shrink: 0;">💰</span>
+                            <p style="margin: 0; font-size: 12px; color: #7d5c00; line-height: 1.4;">
+                                <strong>Customization Notice:</strong> Additional fees may apply. The seller will contact you to confirm pricing and details before processing your order.
+                            </p>
+                        </div>
+                        
+                        <textarea class="customization-input" placeholder="Describe your customization request..."></textarea>
                     </div>
                     <div class="action-buttons">
                         <button class="btn btn-cart" onclick="addToCart()">🛒 ADD TO CART</button>
@@ -270,11 +273,6 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
 
 
 <!-- pop up sa seller view products -->
- 
-<!--  -->
-
-
-
 
 
   <!-- Cart Modal HTML -->
@@ -325,11 +323,6 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
         <!-- Footer/Summary -->
         <div id="cartFooter" class="cart-footer" style="display: none;">
             <div class="cart-summary">
-                <!-- <div class="summary-line">
-                    <span>Subtotal:</span>
-                    <span id="cartSubtotal">₱0.00</span>
-                </div> -->
-                <!-- Removed shipping line as requested -->
                 <div class="summary-line total">
                     <span>Total:</span>
                     <span id="cartTotal">₱0.00</span>
@@ -349,186 +342,101 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
     </div>
 </div>
 
+   <!-- Remove item modal -->
+      <div id="removeItemModal" class="remove-modal-overlay" style="display: none;">
+        <div class="remove-modal-container">
+            <h3 class="remove-modal-title">Remove Item</h3>
+            <p class="remove-modal-message">Are you sure you want to remove this item from your cart?</p>
+            <div class="remove-modal-actions">
+                <button class="btn-cancel-remove" onclick="closeRemoveModal()">Cancel</button>
+                <button class="btn-confirm-remove" onclick="confirmRemoveItem()">Remove</button>
+            </div>
+        </div>
+    </div>
+
 <!-- PARA SA CHECKOUT POP UP -->
 
 <!-- Checkout Button (to open modal) -->
-<!-- Checkout Modal Overlay -->
-<div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
-  <div class="checkout-modal-container">
-    <span class="checkout-modal-close" onclick="closeCheckoutModal()">&times;</span>
-    <h2>Checkout</h2>
-    <hr>
-    <!-- Address Form -->
-   <form id="addressForm" class="checkout-section">
-      <h3>Delivery Address</h3>
-      <div class="form-row">
-       <input type="text" id="fullName" placeholder="Full Name">
-       <input type="tel" id="phoneNumber" placeholder="Phone Number">
-      </div>
-      <div class="form-row">
-        <select name="region" id="region" required>
-          <option value="">Select Region</option>
-        </select>
-        <select name="province" id="province" required>
-          <option value="">Select Province</option>
-        </select>
-        <select name="city" id="city" required>
-          <option value="">Select City</option>
-        </select>
-        <select name="barangay" id="barangay" required>
-          <option value="">Select Barangay</option>
-        </select>
-        <input type="text" name="postal_code" placeholder="Postal Code" required>
-      </div>
-      <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
-      <div class="address-label">
-        <label>Label As:</label>
-        <input type="radio" name="address_label" value="Home" checked> Home
-        <input type="radio" name="address_label" value="Work"> Work
-      </div>
-      <div class="form-actions">
-        <button type="submit" class="btn-submit">Save Address</button>
-      </div>
-    </form>
-    <hr>
 
-    <!-- Products Ordered -->
-    <div class="checkout-section" id="productsOrdered">
-      <h3>Products Ordered</h3>
-      <div id="orderedItems"></div>
-    </div>
-    <hr>
-    <!-- Payment Methods -->
-    <div class="checkout-section">
-  <h3>Payment Method</h3>
-  <label><input type="radio" name="payment_method" value="gcash" checked> GCash</label>
-  <label><input type="radio" name="payment_method" value="cod"> Cash on Delivery</label>
-  <label><input type="radio" name="payment_method" value="cop"> Cash on Pick-up</label>
-  </div>
-    <hr>
-    <!-- Order Summary -->
-    <div class="checkout-section">
-      <h3>Order Summary</h3>
-      <!-- <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div> -->
-      <!-- <div class="summary-row"><span>Shipping:</span><span id="checkoutShipping">₱0.00</span></div> -->
-      <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
-      <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
-    </div>
-  </div>
+<!-- Checkout Modal -->
+<div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
+    <div class="checkout-modal-container">
+        <span class="checkout-modal-close" onclick="closeCheckoutModal()">&times;</span>
+        <h2>Checkout</h2>
+        <hr>
+        
+        <!-- Address Form -->
+        <form id="addressForm" class="checkout-section">
+            <h3>Delivery Address</h3>
+            <div class="form-row">
+                <input type="text" id="fullName" placeholder="Full Name">
+                <input type="tel" id="phoneNumber" placeholder="Phone Number">
+            </div>
+            <div class="form-row">
+                <select name="region" id="region" required>
+                    <option value="">Select Region</option>
+                </select>
+                <select name="province" id="province" required>
+                    <option value="">Select Province</option>
+                </select>
+                <select name="city" id="city" required>
+                    <option value="">Select City</option>
+                </select>
+                <select name="barangay" id="barangay" required>
+                    <option value="">Select Barangay</option>
+                </select>
+                <input type="text" name="postal_code" placeholder="Postal Code" required>
+            </div>
+            <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
+            <div class="address-label">
+                <label>Label As:</label>
+                <input type="radio" name="address_label" value="Home" checked> Home
+                <input type="radio" name="address_label" value="Work"> Work
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn-submit">Save Address</button>
+            </div>
+        </form>
+        <hr>
+        
+        <!-- Products Ordered -->
+        <div class="checkout-section" id="productsOrdered">
+            <h3>Products Ordered</h3>
+            <div id="orderedItems"></div>
+        </div>
+        <hr>
+        
+        <!-- Payment & Delivery Method -->
+        <div class="checkout-section">
+            <h3>Payment & Delivery Method</h3>
+            <div class="form-row" style="grid-template-columns: 1fr;">
+                <div class="form-field">
+                    <label for="paymentMethod">Select Payment and Delivery Option</label>
+                    <select id="paymentMethod" name="payment_method" required onchange="toggleAddressSection()">
+                        <option value="">Select Payment Method</option>
+                        <option value="gcash-delivery">GCash - Delivery</option>
+                        <option value="gcash-pickup">GCash - Pick-up</option>
+                        <option value="cash-delivery">Cash - Delivery</option>
+                        <option value="cash-pickup">Cash - Pick-up</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <hr>
+        
+        <!-- Order Summary -->
+        <div class="checkout-section">
+            <h3>Order Summary</h3>
+            <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
+            <div id="discountBreakdown" style="display: none;"></div>
+            <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
+            <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
+        </div>
+    </div> 
 </div>
 
-<!-- JavaScript to handle dynamic location selection -->
 
-<script>
 
-// Get all the select elements
-const regionSelect = document.getElementById('region');
-const provinceSelect = document.getElementById('province');
-const citySelect = document.getElementById('city');
-const barangaySelect = document.getElementById('barangay');
-
-// A helper function to clear and populate a select element
-function populateSelect(selectElement, data, placeholder) {
-  selectElement.innerHTML = `<option value="">${placeholder}</option>`;
-  if (data) {
-    data.forEach(item => {
-      const option = document.createElement('option');
-      option.value = item.code;
-      option.textContent = item.name;
-      selectElement.appendChild(option);
-    });
-  }
-}
-
-// 1. Fetch and populate regions on page load
-function fetchRegions() {
-  fetch("https://psgc.gitlab.io/api/regions/")
-    .then(response => response.json())
-    .then(data => {
-      populateSelect(regionSelect, data, 'Select Region');
-    })
-    .catch(error => console.error('Error fetching regions:', error));
-}
-
-// 2. Fetch and populate provinces when a region is selected
-function fetchProvinces(regionCode) {
-  fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`)
-    .then(response => response.json())
-    .then(data => {
-      populateSelect(provinceSelect, data, 'Select Province');
-      // Reset lower-level dropdowns
-      populateSelect(citySelect, null, 'Select City');
-      populateSelect(barangaySelect, null, 'Select Barangay');
-    })
-    .catch(error => console.error('Error fetching provinces:', error));
-}
-
-// 3. Fetch and populate cities when a province is selected
-function fetchCities(provinceCode) {
-  fetch(`https://psgc.gitlab.io/api/provinces/${provinceCode}/cities-municipalities/`)
-    .then(response => response.json())
-    .then(data => {
-      populateSelect(citySelect, data, 'Select City');
-      // Reset lower-level dropdown
-      populateSelect(barangaySelect, null, 'Select Barangay');
-    })
-    .catch(error => console.error('Error fetching cities:', error));
-}
-
-// 4. Fetch and populate barangays when a city is selected
-function fetchBarangays(cityCode) {
-  fetch(`https://psgc.gitlab.io/api/cities-municipalities/${cityCode}/barangays/`)
-    .then(response => response.json())
-    .then(data => {
-      populateSelect(barangaySelect, data, 'Select Barangay');
-    })
-    .catch(error => console.error('Error fetching barangays:', error));
-}
-
-// Add event listeners to trigger the functions
-regionSelect.addEventListener('change', (e) => {
-  const selectedRegionCode = e.target.value;
-  if (selectedRegionCode) {
-    fetchProvinces(selectedRegionCode);
-  } else {
-    // If no region is selected, reset all dependent dropdowns
-    populateSelect(provinceSelect, null, 'Select Province');
-    populateSelect(citySelect, null, 'Select City');
-    populateSelect(barangaySelect, null, 'Select Barangay');
-  }
-});
-
-provinceSelect.addEventListener('change', (e) => {
-  const selectedProvinceCode = e.target.value;
-  if (selectedProvinceCode) {
-    fetchCities(selectedProvinceCode);
-  } else {
-    // If no province is selected, reset lower dropdowns
-    populateSelect(citySelect, null, 'Select City');
-    populateSelect(barangaySelect, null, 'Select Barangay');
-  }
-});
-
-citySelect.addEventListener('change', (e) => {
-  const selectedCityCode = e.target.value;
-  if (selectedCityCode) {
-    fetchBarangays(selectedCityCode);
-  } else {
-    // If no city is selected, reset the barangay dropdown
-    populateSelect(barangaySelect, null, 'Select Barangay');
-  }
-});
-
-// Initial call to load the regions when the page is ready
-document.addEventListener('DOMContentLoaded', fetchRegions);
-
-// Make buyer ID available globally for JavaScript
-window.currentUserId = '<?php echo $current_buyer_id; ?>';
-window.currentBuyerId = '<?php echo $current_buyer_id; ?>';
-console.log('Current buyer ID set:', window.currentUserId);
-
-</script>
-  
     <script src="./scripts/buyer-products.js"></script>
    
 

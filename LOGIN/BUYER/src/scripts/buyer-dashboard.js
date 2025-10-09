@@ -1,5 +1,7 @@
+// buyer-dashboard.js
+
 // =====================================================
-// DASHBOARD SYSTEM - COMPLETE FIXED VERSION WITH CHECKOUT
+// DASHBOARD SYSTEM - 
 // =====================================================
 
 // Global variables for modal functionality
@@ -270,6 +272,39 @@ function initializeAddressSystem() {
 
 function setupAddressForm() {
     const addressForm = document.getElementById('addressForm');
+    const phoneInput = document.getElementById('phoneNumber');
+    
+    // Add real-time phone number formatting and validation
+    if (phoneInput) {
+        phoneInput.addEventListener('input', function(e) {
+            // Remove all non-digit characters
+            let value = e.target.value.replace(/\D/g, '');
+            
+            // Limit to 11 digits
+            if (value.length > 11) {
+                value = value.slice(0, 11);
+            }
+            
+            e.target.value = value;
+            
+            // Visual feedback
+            if (value.length > 0 && value.length < 11) {
+                e.target.style.borderColor = '#ffc107';
+            } else if (value.length === 11 && isValidPhilippineNumber(value)) {
+                e.target.style.borderColor = '#28a745';
+            } else if (value.length === 11) {
+                e.target.style.borderColor = '#dc3545';
+            } else {
+                e.target.style.borderColor = '#e9ecef';
+            }
+        });
+        
+        // Set input attributes
+        phoneInput.setAttribute('maxlength', '11');
+        phoneInput.setAttribute('pattern', '[0-9]{11}');
+        phoneInput.setAttribute('placeholder', '09XXXXXXXXX');
+    }
+    
     if (addressForm) {
         addressForm.onsubmit = function(e) {
             e.preventDefault();
@@ -297,6 +332,26 @@ function setupAddressForm() {
                 showToast(`Please fill in: ${missingFields.join(', ')}`, 'warning');
                 return false;
             }
+            
+            // Validate phone number length first
+            if (phoneNumber.length !== 11) {
+                showToast('Phone number must be exactly 11 digits', 'error');
+                if (phoneInput) {
+                    phoneInput.focus();
+                    phoneInput.style.borderColor = '#dc3545';
+                }
+                return false;
+            }
+            
+            // Validate Philippine phone number format
+            if (!isValidPhilippineNumber(phoneNumber)) {
+                showToast('Invalid phone number. Must start with 09 and match a valid network prefix.', 'error');
+                if (phoneInput) {
+                    phoneInput.focus();
+                    phoneInput.style.borderColor = '#dc3545';
+                }
+                return false;
+            }
 
             const savedAddress = saveAddress();
             console.log('Address submitted and saved:', savedAddress);
@@ -305,6 +360,38 @@ function setupAddressForm() {
             return false;
         };
     }
+}
+
+/**
+ * Validate if a phone number is a valid Philippine mobile number
+ * @param {string} phoneNumber - Phone number to validate
+ * @returns {boolean} True if valid Philippine number
+ */
+function isValidPhilippineNumber(phoneNumber) {
+    // Remove all non-digit characters
+    const cleaned = phoneNumber.replace(/\D/g, '');
+    
+    // Must be exactly 11 digits
+    if (cleaned.length !== 11) {
+        return false;
+    }
+    
+    // Must start with 09
+    if (!cleaned.startsWith('09')) {
+        return false;
+    }
+    
+    // Valid Philippine mobile prefixes (Globe, Smart, Sun, DITO, TNT, etc.)
+    const validPrefixes = [
+        '0813', '0817', '0905', '0906', '0915', '0916', '0917', '0926', '0927', '0935', '0936', '0945', '0953', '0954', '0955', '0956', '0965', '0966', '0967', '0975', '0976', '0977', '0978', '0979', '0995', '0996', '0997', // Globe
+        '0908', '0909', '0910', '0912', '0918', '0919', '0920', '0921', '0928', '0929', '0930', '0938', '0939', '0946', '0947', '0948', '0949', '0950', '0951', '0961', '0962', '0963', '0964', '0968', '0969', '0970', '0971', '0980', '0981', '0989', '0992', '0993', '0994', '0998', '0999', // Smart
+        '0922', '0923', '0924', '0925', '0931', '0932', '0933', '0934', '0940', '0941', '0942', '0943', // Sun
+        '0895', '0896', '0897', '0898', '0991' // DITO
+    ];
+    
+    // Check if the first 4 digits match any valid prefix
+    const prefix = cleaned.substring(0, 4);
+    return validPrefixes.includes(prefix);
 }
 
 // ====== PRODUCT MODAL FUNCTIONS ======
@@ -401,7 +488,7 @@ function populateModalData(product) {
     let currentPrice = originalPrice;
     
     if (salePercentage > 0) {
-        const discountAmount = originalPrice * (salePercentage / 100);
+        const discountAmount = Math.round(originalPrice * (salePercentage / 100));
         currentPrice = Math.round(originalPrice - discountAmount);
     }
     
@@ -430,20 +517,27 @@ function populateModalData(product) {
     
     // Update prices
     if (modalCurrentPrice) modalCurrentPrice.textContent = `₱${currentPrice.toLocaleString()}`;
-    
     if (modalOriginalPrice) {
         if (salePercentage > 0) {
-            modalOriginalPrice.textContent = `₱${originalPrice.toLocaleString()}`;
+            modalOriginalPrice.textContent = `₱${originalPrice.toLocaleString('en-PH', { 
+                maximumFractionDigits: 0 
+            })}`;
             modalOriginalPrice.style.display = 'inline';
         } else {
             modalOriginalPrice.style.display = 'none';
         }
     }
-    
-    // Update rating
-    if (modalRatingValue) modalRatingValue.textContent = product.average_rating ? parseFloat(product.average_rating).toFixed(1) : '0.0';
-    if (modalRatingText) modalRatingText.textContent = `${product.total_sales_quantity || 0} Sold`;
-    
+
+    // Display star rating
+    const rating = parseFloat(product.average_rating) || 0;
+    displayStarRating(rating, 'modalStars');
+
+    // Update rating text
+    if (modalRatingText) {
+        const totalSales = parseInt(product.total_sales_quantity) || 0;
+        modalRatingText.textContent = `${totalSales} Sold`;
+    }
+  
     // Update stock
     if (modalStockQuantity) {
         const stockQuantity = parseInt(product.shoe_stock) || 0;
@@ -466,6 +560,7 @@ function populateModalData(product) {
     updateColorOptions(product.shoe_color);
     updateSizeOptions(product.shoe_size);
     updateSellerInfo(product);
+    loadProductReviews(product.shoe_id);
 }
 
 function updateModalImages() {
@@ -795,11 +890,20 @@ function addToCart() {
     const customizationText = customBox?.value.trim() || '';
     
     // Calculate final price
-    let finalPrice = parseFloat(currentProductData.shoe_price) || 0;
+    // Calculate final price with wholesale discount
+    const originalPrice = parseFloat(currentProductData.shoe_price) || 0;
     const salePercentage = parseFloat(currentProductData.shoe_sale) || 0;
+
+    // Step 1: Apply sale discount first
+    let priceAfterSale = originalPrice;
     if (salePercentage > 0) {
-        finalPrice = finalPrice * (1 - salePercentage / 100);
+        priceAfterSale = originalPrice * (1 - salePercentage / 100);
     }
+
+    // Step 2: Apply wholesale discount on the price after sale
+    const wholesaleTiers = currentProductData.wholesale_tiers || '';
+    const wholesaleInfo = calculateWholesaleDiscount(quantity, priceAfterSale, wholesaleTiers);
+    const finalPrice = wholesaleInfo.finalPrice;
     
     const cartRequestData = {
         action: 'add_to_cart',
@@ -878,16 +982,18 @@ function buyNow() {
     const customizationText = customBox?.value.trim() || '';
     
     // Calculate final price with wholesale discount
-    let finalPrice = parseFloat(currentProductData.shoe_price) || 0;
+    const originalPrice = parseFloat(currentProductData.shoe_price) || 0;
     const salePercentage = parseFloat(currentProductData.shoe_sale) || 0;
     
+    let priceAfterSale = originalPrice;
     if (salePercentage > 0) {
-        finalPrice = finalPrice * (1 - salePercentage / 100);
+        priceAfterSale = originalPrice * (1 - salePercentage / 100);
     }
     
     // Apply wholesale discount if applicable
-    const wholesaleInfo = calculateWholesaleDiscount(quantity, finalPrice);
-    finalPrice = wholesaleInfo.finalPrice;
+    const wholesaleTiers = currentProductData.wholesale_tiers || '';
+    const wholesaleInfo = calculateWholesaleDiscount(quantity, priceAfterSale, wholesaleTiers);
+    const finalPrice = wholesaleInfo.finalPrice;
     
     // Create checkout item
     const buyNowItem = {
@@ -896,7 +1002,8 @@ function buyNow() {
         shoe_id: currentProductData.shoe_id,
         product_name: currentProductData.shoe_name,
         product_price: Math.round(finalPrice),
-        original_price: Math.round(parseFloat(currentProductData.shoe_price)),
+        original_price: Math.round(originalPrice),
+        price_after_sale: Math.round(priceAfterSale),
         product_image: productImages[0],
         selected_size: selectedSize,
         selected_color: isCustomColor ? 'Custom Color' : selectedColor,
@@ -907,7 +1014,9 @@ function buyNow() {
         quantity: quantity,
         sale_discount: salePercentage,
         wholesale_discount: wholesaleInfo.discount,
-        item_subtotal: Math.round(finalPrice) * quantity
+        wholesale_tier: wholesaleInfo.tier,
+        item_subtotal: Math.round(finalPrice) * quantity,
+        original_subtotal: Math.round(originalPrice) * quantity
     };
     
     window.checkoutItems = [buyNowItem];
@@ -923,32 +1032,383 @@ function buyNow() {
 }
 
 // Wholesale discount calculator
-function calculateWholesaleDiscount(quantity, basePrice) {
+/**
+ * Calculate wholesale discount based on quantity and product's wholesale tiers
+ * @param {number} quantity - Quantity being purchased
+ * @param {number} basePrice - Base price per item (after sale discount if applicable)
+ * @param {string} wholesaleTiers - Wholesale tiers string from database (format: "10-19:5|20-49:10|50-99:15")
+ * @returns {object} Object containing discount percentage, final price, and savings
+ */
+function calculateWholesaleDiscount(quantity, basePrice, wholesaleTiers) {
+    console.log('Calculating wholesale discount:', { quantity, basePrice, wholesaleTiers });
+    
     let discountPercent = 0;
+    let applicableTier = null;
     
-    const discountTiers = [
-        { minQty: 50, discount: 25 },
-        { minQty: 30, discount: 15 },
-        { minQty: 20, discount: 10 },
-        { minQty: 10, discount: 5 }
-    ];
-    
-    for (const tier of discountTiers) {
-        if (quantity >= tier.minQty) {
-            discountPercent = tier.discount;
-            break;
+    // Parse wholesale tiers from the database format
+    // Format example: "10-19:5|20-49:10|50-99:15"
+    // This means: 10-19 items = 5% off, 20-49 items = 10% off, 50-99 items = 15% off
+    if (wholesaleTiers && typeof wholesaleTiers === 'string' && wholesaleTiers.trim() !== '') {
+        const tiers = wholesaleTiers.split('|');
+        
+        for (const tier of tiers) {
+            // Split each tier into range and discount
+            const parts = tier.split(':');
+            if (parts.length !== 2) continue;
+            
+            const [range, discount] = parts;
+            const rangeParts = range.split('-');
+            if (rangeParts.length !== 2) continue;
+            
+            const minQty = parseInt(rangeParts[0]);
+            const maxQty = parseInt(rangeParts[1]);
+            const discountValue = parseFloat(discount);
+            
+            // Check if quantity falls within this tier's range
+            if (quantity >= minQty && quantity <= maxQty) {
+                discountPercent = discountValue;
+                applicableTier = {
+                    minQty: minQty,
+                    maxQty: maxQty,
+                    discount: discountValue
+                };
+                console.log('Applicable tier found:', applicableTier);
+                break;
+            }
         }
     }
     
-    const finalPrice = discountPercent > 0 ? basePrice * (1 - discountPercent / 100) : basePrice;
+    // Calculate final price with discount applied
+    const finalPrice = discountPercent > 0 
+        ? basePrice * (1 - discountPercent / 100) 
+        : basePrice;
+    
+    const savings = basePrice - finalPrice;
+    
+    const result = {
+        discount: discountPercent,
+        finalPrice: Math.round(finalPrice),
+        originalPrice: Math.round(basePrice),
+        savings: Math.round(savings),
+        tier: applicableTier
+    };
+    
+    console.log('Wholesale discount calculation result:', result);
+    
+    return result;
+}
+
+/**
+ * Calculate the complete final price including both sale and wholesale discounts
+ * @param {number} originalPrice - Original product price
+ * @param {number} salePercentage - Sale discount percentage
+ * @param {number} quantity - Quantity being purchased
+ * @param {string} wholesaleTiers - Wholesale tiers from database
+ * @returns {object} Complete price breakdown
+ */
+function calculateCompletePricing(originalPrice, salePercentage, quantity, wholesaleTiers) {
+    console.log('Calculating complete pricing:', { 
+        originalPrice, 
+        salePercentage, 
+        quantity, 
+        wholesaleTiers 
+    });
+    
+    let priceAfterSale = originalPrice;
+    
+    // Step 1: Apply sale discount first (if any)
+    if (salePercentage > 0) {
+        priceAfterSale = originalPrice * (1 - salePercentage / 100);
+    }
+    
+    // Step 2: Apply wholesale discount on the sale price
+    const wholesaleInfo = calculateWholesaleDiscount(quantity, priceAfterSale, wholesaleTiers);
     
     return {
-        discount: discountPercent,
-        finalPrice: finalPrice,
-        originalPrice: basePrice,
-        savings: basePrice - finalPrice
+        originalPrice: Math.round(originalPrice),
+        priceAfterSale: Math.round(priceAfterSale),
+        finalPrice: wholesaleInfo.finalPrice,
+        saleDiscount: salePercentage,
+        wholesaleDiscount: wholesaleInfo.discount,
+        totalSavingsPerItem: Math.round(originalPrice - wholesaleInfo.finalPrice),
+        totalSubtotal: wholesaleInfo.finalPrice * quantity,
+        wholesaleTier: wholesaleInfo.tier
     };
 }
+
+// Make functions globally available
+window.calculateCompletePricing = calculateCompletePricing;
+
+// REVIEWS FUNCTIONS
+
+function displayStarRating(rating, elementId) {
+    const starsContainer = document.getElementById(elementId);
+    if (!starsContainer) return;
+    
+    const fullStars = Math.floor(rating);
+    const hasHalfStar = rating % 1 >= 0.5;
+    const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+    
+    // Create star string (matching review section format)
+    let starString = '';
+    
+    // Full stars
+    starString += '★'.repeat(fullStars);
+    
+    // Half star (if needed)
+    if (hasHalfStar) {
+        starString += '★';
+    }
+    
+    // Empty stars
+    starString += '☆'.repeat(emptyStars);
+    
+    // Build HTML with same structure as reviews
+    let starsHTML = `
+        <span class="star" style="color: #ffd700; font-size: 18px; letter-spacing: 2px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);">
+            ${starString}
+        </span>
+        <span class="rating-value" style="font-weight: 700; color: #2c3e50; font-size: 16px; margin-left: 4px;">
+            ${rating.toFixed(1)}
+        </span>
+    `;
+    
+    starsContainer.innerHTML = starsHTML;
+}
+
+// Load reviews from database
+function loadProductReviews(productId) {
+    console.log('Loading reviews for product:', productId);
+    
+    const productDetails = document.querySelector('.product-details');
+    if (!productDetails) {
+        console.log('Product details section not found');
+        return;
+    }
+    
+    const reviewsHTML = `
+        <div class="product-reviews-section" style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #e0d0b8;">
+            <h3 style="font-size: 18px; font-weight: bold; color: #5d4037; margin-bottom: 15px;">
+                Customer Reviews
+            </h3>
+            <div id="reviewsContainer">
+                <p style="text-align: center; color: #999; padding: 20px;">Loading reviews...</p>
+            </div>
+        </div>
+    `;
+    
+    productDetails.insertAdjacentHTML('beforeend', reviewsHTML);
+    
+    // Fetch reviews with better error handling
+    fetch('./Backend/get-product-reviews.php?product_id=' + productId)
+        .then(response => {
+            console.log('Response status:', response.status);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Reviews data received:', data);
+            if (data.success) {
+                showReviews(data.reviews, data.average_rating);
+            } else {
+                throw new Error(data.message || 'Failed to load reviews');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading reviews:', error);
+            document.getElementById('reviewsContainer').innerHTML = `
+                <div style="text-align: center; padding: 20px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 8px;">
+                    <p style="color: #856404; margin-bottom: 10px; font-weight: 600;">Unable to load reviews</p>
+                    <p style="color: #856404; font-size: 13px; margin: 0;">Error: ${error.message}</p>
+                    <p style="color: #666; font-size: 12px; margin-top: 10px;">Check browser console for details</p>
+                </div>
+            `;
+        });
+}
+
+// Global variable to store carousel interval
+let reviewCarouselInterval = null;
+
+// Display reviews in carousel
+function showReviews(reviews, averageRating) {
+    const container = document.getElementById('reviewsContainer');
+    
+    // No reviews case
+    if (reviews.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 40px; background: #fafafa; border-radius: 8px;">
+                <p style="font-size: 16px; color: #666; margin-bottom: 5px;">No reviews yet</p>
+                <p style="font-size: 13px; color: #999;">Be the first to review this product!</p>
+            </div>
+        `;
+        return;
+    }
+    
+    // Build carousel HTML
+    let html = `
+        <div style="position: relative; min-height: 200px;">
+            <div id="reviewSlides" style="position: relative; overflow: hidden;">
+    `;
+    
+    // Loop through each review
+    reviews.forEach((review, index) => {
+        const stars = createStars(review.rating);
+        const date = formatDate(review.feedback_date);
+        const buyerName = review.buyer_name || 'Anonymous';
+        
+        // Profile image or initials
+        let avatarHTML = '';
+        
+        if (review.buyer_profile_image) {
+            // Show image with fallback to initials
+            avatarHTML = `
+                <img src="${escapeHtml(review.buyer_profile_image)}" 
+                     alt="${escapeHtml(buyerName)}" 
+                     style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid #8B4513;"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                     
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: #8B4513; color: white; display: none; align-items: center; justify-content: center; font-weight: bold;">
+                    ${getInitials(buyerName)}
+                </div>
+            `;
+        } else {
+            // Show initials only
+            avatarHTML = `
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: #8B4513; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+                    ${getInitials(buyerName)}
+                </div>
+            `;
+        }
+        
+        // Build review slide
+        html += `
+            <div class="review-slide" data-slide="${index}" 
+                 style="display: ${index === 0 ? 'block' : 'none'}; padding: 15px 0;">
+                <div style="display: flex; gap: 12px;">
+                    <div style="flex-shrink: 0;">
+                        ${avatarHTML}
+                    </div>
+                    
+                    <div style="flex: 1;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                            <div style="font-weight: 600; color: #5d4037;">
+                                ${escapeHtml(buyerName)}
+                            </div>
+                            <div style="font-size: 12px; color: #999;">
+                                ${date}
+                            </div>
+                        </div>
+                        
+                        <div style="color: #ffd700; font-size: 16px; margin-bottom: 8px;">
+                            ${stars}
+                        </div>
+                        
+                        ${review.review ? `
+                            <p style="color: #5d4037; line-height: 1.6; margin: 0; font-size: 14px;">
+                                ${escapeHtml(review.review)}
+                            </p>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    html += `</div>`;
+    
+    // Add navigation dots
+    html += `<div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px;">`;
+    
+    for (let i = 0; i < reviews.length; i++) {
+        html += `
+            <div class="review-dot" data-dot="${i}" 
+                 style="width: 8px; height: 8px; border-radius: 50%; 
+                        background: ${i === 0 ? '#8B4513' : '#e0d0b8'}; 
+                        cursor: pointer; transition: background 0.3s;">
+            </div>
+        `;
+    }
+    
+    html += `</div></div>`;
+    
+    container.innerHTML = html;
+    initializeCarousel(reviews.length);
+}
+
+// Initialize carousel functionality
+function initializeCarousel(totalSlides) {
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.review-slide');
+    const dots = document.querySelectorAll('.review-dot');
+    
+    // Function to show specific slide
+    function showSlide(index) {
+        slides.forEach((slide, i) => {
+            slide.style.display = i === index ? 'block' : 'none';
+        });
+        
+        dots.forEach((dot, i) => {
+            dot.style.background = i === index ? '#8B4513' : '#e0d0b8';
+        });
+        
+        currentSlide = index;
+    }
+    
+    // Function to go to next slide
+    function nextSlide() {
+        const next = (currentSlide + 1) % totalSlides;
+        showSlide(next);
+    }
+    
+    // Add click handlers to dots
+    dots.forEach((dot, index) => {
+        dot.addEventListener('click', () => {
+            showSlide(index);
+            // Reset auto-slide timer when user manually navigates
+            clearInterval(reviewCarouselInterval);
+            reviewCarouselInterval = setInterval(nextSlide, 5000);
+        });
+    });
+    
+    // Clear any existing interval
+    if (reviewCarouselInterval) {
+        clearInterval(reviewCarouselInterval);
+    }
+    
+    // Auto-slide every 5 seconds
+    reviewCarouselInterval = setInterval(nextSlide, 5000);
+}
+
+// Helper function: Create star symbols based on rating
+function createStars(rating) {
+    const fullStars = Math.floor(rating);
+    const emptyStars = 5 - fullStars;
+    return '★'.repeat(fullStars) + '☆'.repeat(emptyStars);
+}
+
+// Helper function: Format date nicely
+function formatDate(dateString) {
+    const date = new Date(dateString);
+    const options = { year: 'numeric', month: 'short', day: 'numeric' };
+    return date.toLocaleDateString('en-US', options);
+}
+
+// Helper function: Get initials from name
+function getInitials(name) {
+    if (!name || name === 'Anonymous') return 'A';
+    
+    const parts = name.split(' ');
+    if (parts.length >= 2) {
+        return parts[0][0] + parts[1][0];
+    }
+    return name[0];
+}
+
+// Make functions available globally
+window.loadProductReviews = loadProductReviews;
+window.showReviews = showReviews;
 
 // =====================================================
 // CART SYSTEM
@@ -1110,28 +1570,16 @@ function displayCartItems(items) {
                 </div>`;
         }
 
-        let discountMessage = '';
-        if (item.wholesale_discount > 0) {
-            discountMessage = `
-                <div style="background: #e6f3ff; color: #3498db; font-size: 12px; font-weight: bold; padding: 4px 8px; border-radius: 4px; margin-bottom: 6px;">
-                    Bulk discount: ${item.wholesale_discount}% OFF
-                </div>
-            `;
-        }
+        const originalPrice = Math.round(parseFloat(item.original_price || item.product_price));
 
-        let priceDisplay;
+        let discountBadges = '';
+        if (item.sale_discount > 0) {
+            const saleDiscount = Math.round(parseFloat(item.sale_discount));
+            discountBadges += `<span style="background: #ff6b6b; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; margin-right: 4px; font-weight: 600;">Sale -${saleDiscount}%</span>`;
+        }
         if (item.wholesale_discount > 0) {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(item.product_price)}
-                </div>
-            `;
-        } else {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(item.product_price)}
-                </div>
-            `;
+            const bulkDiscount = Math.round(parseFloat(item.wholesale_discount));
+            discountBadges += `<span style="background: #4caf50; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;">Bulk -${bulkDiscount}%</span>`;
         }
 
         html += `
@@ -1157,14 +1605,13 @@ function displayCartItems(items) {
                             ${colorText}
                         </span>
                     </div>
+                    ${discountBadges ? `<div style="margin-bottom: 8px;">${discountBadges}</div>` : ''}
                     ${specialRequest}
-                    ${discountMessage}
-                    ${priceDisplay}
-                    <div class="cart-item-controls" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div class="cart-item-controls" style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px;">
                         <div class="quantity-control" style="display: flex; align-items: center; gap: 8px; background: #f5f5f5; border-radius: 6px; padding: 2px;">
                             <button onclick="updateItemQuantity(${item.cart_item_id}, ${item.quantity - 1})"
                                 ${item.quantity <= 1 ? 'disabled' : ''}
-                                style="width: 28px; height: 28px; border: none; background: ${item.quantity <= 1 ? '#ccc' : '#654321'}; color: white; border-radius: 4px;">
+                                style="width: 28px; height: 28px; border: none; background: ${item.quantity <= 1 ? '#ccc' : '#654321'}; color: white; border-radius: 4px; cursor: ${item.quantity <= 1 ? 'not-allowed' : 'pointer'};">
                                 -
                             </button>
                             <input type="number" value="${item.quantity}" min="1" max="${item.stock_available}"
@@ -1172,14 +1619,19 @@ function displayCartItems(items) {
                                 style="width: 50px; text-align: center; border: 1px solid #ddd; border-radius: 4px; padding: 4px;">
                             <button onclick="updateItemQuantity(${item.cart_item_id}, ${item.quantity + 1})"
                                 ${item.quantity >= item.stock_available ? 'disabled' : ''}
-                                style="width: 28px; height: 28px; border: none; background: ${item.quantity >= item.stock_available ? '#ccc' : '#654321'}; color: white; border-radius: 4px;">
+                                style="width: 28px; height: 28px; border: none; background: ${item.quantity >= item.stock_available ? '#ccc' : '#654321'}; color: white; border-radius: 4px; cursor: ${item.quantity >= item.stock_available ? 'not-allowed' : 'pointer'};">
                                 +
                             </button>
                         </div>
-                        <button onclick="removeCartItem(${item.cart_item_id})" 
-                            style="background: #dc3545; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">
-                           🗑️ Remove
-                        </button>
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+                            <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321;">
+                                ₱${Math.round(originalPrice).toLocaleString()}
+                            </div>
+                            <button onclick="removeCartItem(${item.cart_item_id})" 
+                                style="background: #dc3545; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                                Remove
+                            </button>
+                        </div>
                     </div>
                     <div style="font-size: 10px; color: #666; margin-top: 4px;">
                         ${item.stock_available} pcs available
@@ -1223,9 +1675,185 @@ function updateItemQuantity(cartItemId, newQuantity) {
     });
 }
 
-function removeCartItem(cartItemId) {
-    if (!confirm('Remove this item from your cart?')) return;
+// Global variable to track item to remove
+let itemToRemove = null;
+
+/**
+ * Initialize remove modal when DOM is ready
+ */
+document.addEventListener('DOMContentLoaded', function() {
+    // Add click outside modal to close
+    const modal = document.getElementById('removeItemModal');
+    if (modal) {
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                closeRemoveModal();
+            }
+        });
+    }
     
+    // Add ESC key to close modal
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && itemToRemove !== null) {
+            closeRemoveModal();
+        }
+    });
+});
+
+/**
+ * Trigger remove modal for a specific cart item
+ * @param {number} cartItemId - The cart item ID to remove
+ */
+function removeCartItem(cartItemId) {
+    console.log('Remove cart item triggered for ID:', cartItemId);
+    
+    // Convert to number and validate
+    const itemId = parseInt(cartItemId);
+    
+    if (!itemId || itemId <= 0 || isNaN(itemId)) {
+        console.error('Invalid cart item ID:', cartItemId);
+        if (typeof showToast === 'function') {
+            showToast('Invalid item selected', 'error');
+        }
+        return;
+    }
+    
+    itemToRemove = itemId;
+    openRemoveModal();
+}
+
+/**
+ * Open the remove confirmation modal with animation
+ */
+function openRemoveModal() {
+    console.log('Opening remove confirmation modal');
+    
+    const modal = document.getElementById('removeItemModal');
+    if (!modal) {
+        console.error('Remove modal element not found');
+        return;
+    }
+    
+    // Hide the cart modal but keep it in memory
+    const cartModal = document.getElementById('cartViewModal');
+    if (cartModal) {
+        cartModal.style.visibility = 'hidden';
+        cartModal.style.opacity = '0';
+        console.log('Cart modal hidden');
+    }
+    
+    // Keep body scroll locked
+    document.body.style.overflow = 'hidden';
+    
+    // Display remove modal with animation
+    modal.style.display = 'flex';
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '0';
+    
+    // Trigger animation
+    requestAnimationFrame(() => {
+        modal.style.opacity = '1';
+        const container = modal.querySelector('.remove-modal-container');
+        if (container) {
+            container.style.transform = 'scale(1)';
+            container.style.opacity = '1';
+        }
+    });
+    
+    console.log('Remove modal opened');
+}
+
+/**
+ * Close the remove confirmation modal and show cart modal again
+ */
+function closeRemoveModal() {
+    console.log('Closing remove confirmation modal');
+    
+    const modal = document.getElementById('removeItemModal');
+    if (!modal) return;
+    
+    // Animate out
+    modal.style.opacity = '0';
+    const container = modal.querySelector('.remove-modal-container');
+    if (container) {
+        container.style.transform = 'scale(0.9)';
+        container.style.opacity = '0';
+    }
+    
+    // Hide after animation completes
+    setTimeout(() => {
+        modal.style.display = 'none';
+        modal.style.visibility = 'hidden';
+        itemToRemove = null;
+        
+        // Show the cart modal again
+        const cartModal = document.getElementById('cartViewModal');
+        if (cartModal) {
+            cartModal.style.display = 'flex';
+            cartModal.style.visibility = 'visible';
+            cartModal.style.opacity = '1';
+            console.log('Cart modal restored');
+        }
+        
+        // Keep body scroll hidden since cart modal is now visible
+        document.body.style.overflow = 'hidden';
+    }, 300);
+    
+    console.log('Remove modal closed');
+}
+
+/**
+ * Confirm and execute item removal
+ */
+function confirmRemoveItem() {
+    console.log('Confirming item removal for ID:', itemToRemove);
+    
+    if (!itemToRemove) {
+        console.error('No item selected for removal');
+        closeRemoveModal();
+        return;
+    }
+    
+    const cartItemId = itemToRemove;
+    
+    // Close remove modal with animation
+    const removeModal = document.getElementById('removeItemModal');
+    if (removeModal) {
+        removeModal.style.opacity = '0';
+        const container = removeModal.querySelector('.remove-modal-container');
+        if (container) {
+            container.style.transform = 'scale(0.9)';
+            container.style.opacity = '0';
+        }
+        
+        setTimeout(() => {
+            removeModal.style.display = 'none';
+            removeModal.style.visibility = 'hidden';
+        }, 300);
+    }
+    
+    // Show cart modal immediately with loading state
+    const cartModal = document.getElementById('cartViewModal');
+    if (cartModal) {
+        cartModal.style.display = 'flex';
+        cartModal.style.visibility = 'visible';
+        cartModal.style.opacity = '1';
+    }
+    
+    // Show loading state in cart
+    if (typeof showCartState === 'function') {
+        showCartState('loading');
+    }
+    
+    // Reset item to remove
+    itemToRemove = null;
+    
+    // Show loading toast
+    if (typeof showToast === 'function') {
+        showToast('Removing item...', 'info');
+    }
+    
+    // Send remove request to backend
     fetch('./Backend/add-to-cart-process.php', {
         method: 'POST',
         headers: {
@@ -1236,24 +1864,88 @@ function removeCartItem(cartItemId) {
             cart_item_id: cartItemId
         })
     })
-    .then(response => response.json())
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
     .then(data => {
         if (data.success) {
+            console.log('Item removed successfully');
+            
+            // Remove from selected items if selection feature exists
             if (window.cartData && window.cartData.selectedItems) {
                 window.cartData.selectedItems.delete(cartItemId);
             }
-            loadCartItems();
-            loadCartCount();
-            showToast('Item removed', 'success');
+            
+            // Show success message
+            if (typeof showToast === 'function') {
+                showToast(data.message || 'Item removed from cart', 'success');
+            }
+            
+            // Reload cart items to show updated list
+            if (typeof loadCartItems === 'function') {
+                setTimeout(() => {
+                    loadCartItems();
+                }, 300);
+            }
+            
+            // Update cart count in header/badge
+            if (typeof loadCartCount === 'function') {
+                loadCartCount();
+            } else if (data.cart_count !== undefined && typeof updateCartCountBadge === 'function') {
+                updateCartCountBadge(data.cart_count);
+            }
+            
+            // Ensure cart modal stays visible
+            const cartModal = document.getElementById('cartViewModal');
+            if (cartModal) {
+                cartModal.style.display = 'flex';
+                cartModal.style.visibility = 'visible';
+                cartModal.style.opacity = '1';
+                document.body.style.overflow = 'hidden';
+            }
         } else {
-            throw new Error(data.message);
+            throw new Error(data.message || 'Failed to remove item');
         }
     })
     .catch(error => {
         console.error('Remove item error:', error);
-        showToast(error.message, 'error');
+        if (typeof showToast === 'function') {
+            showToast(error.message || 'Failed to remove item. Please try again.', 'error');
+        }
+        
+        // Ensure cart modal is visible on error
+        const cartModal = document.getElementById('cartViewModal');
+        if (cartModal) {
+            cartModal.style.display = 'flex';
+            cartModal.style.visibility = 'visible';
+            cartModal.style.opacity = '1';
+            document.body.style.overflow = 'hidden';
+        }
+        
+        // Reload cart to ensure consistency
+        if (typeof loadCartItems === 'function') {
+            loadCartItems();
+        }
     });
 }
+
+/**
+ * Update cart count badge in navigation
+ * @param {number} count - New cart count
+ */
+function updateCartCountBadge(count) {
+    const badge = document.querySelector('.cart-count-badge');
+    if (badge) {
+        badge.textContent = count;
+        badge.style.display = count > 0 ? 'flex' : 'none';
+    }
+}
+
+
+
 
 function toggleSelectAll() {
     const selectAllCheckbox = document.getElementById('selectAllCart');
@@ -1311,6 +2003,41 @@ function toggleItemSelection(itemId) {
     renderCartSummary(window.cartData.totals);
 }
 
+// function renderCartSummary(totals) {
+//     const subtotalEl = document.getElementById('cartSubtotal');
+//     const totalEl = document.getElementById('cartTotal');
+//     const footer = document.getElementById('cartFooter');
+//     const checkoutBtn = document.getElementById('btnCheckout');
+
+//     let subtotal = 0;
+//     let itemsCount = 0;
+    
+//     if (window.cartData && window.cartData.selectedItems && window.cartData.items) {
+//         const selectedIds = Array.from(window.cartData.selectedItems);
+        
+//         window.cartData.items.forEach(item => {
+//             if (selectedIds.includes(item.cart_item_id)) {
+//                 // Calculate subtotal using original price (no discounts in cart view)
+//                 const originalPrice = parseFloat(item.original_price || item.product_price);
+//                 const quantity = parseInt(item.quantity) || 1;
+//                 subtotal += Math.round(originalPrice * quantity);
+//                 itemsCount++;
+//             }
+//         });
+//     }
+
+//     if (subtotalEl) subtotalEl.textContent = `₱${subtotal.toLocaleString()}`;
+//     if (totalEl) totalEl.textContent = `₱${subtotal.toLocaleString()}`;
+    
+//     if (footer) footer.style.display = 'block';
+//     if (checkoutBtn) {
+//         checkoutBtn.disabled = itemsCount === 0;
+//         checkoutBtn.innerHTML = itemsCount > 0 ?
+//             `Checkout (${itemsCount})` :
+//             'Select items to checkout';
+//     }
+// }
+
 function renderCartSummary(totals) {
     const subtotalEl = document.getElementById('cartSubtotal');
     const totalEl = document.getElementById('cartTotal');
@@ -1325,14 +2052,34 @@ function renderCartSummary(totals) {
         
         window.cartData.items.forEach(item => {
             if (selectedIds.includes(item.cart_item_id)) {
-                subtotal += parseFloat(item.item_subtotal) || 0;
+                // Get the original price
+                const originalPrice = Math.round(parseFloat(item.original_price || item.product_price));
+                const quantity = parseInt(item.quantity) || 1;
+                const saleDiscount = Math.round(parseFloat(item.sale_discount) || 0);
+                const wholesaleDiscount = Math.round(parseFloat(item.wholesale_discount) || 0);
+                
+                // Step 1: Apply sale discount
+                let priceAfterSale = originalPrice;
+                if (saleDiscount > 0) {
+                    priceAfterSale = Math.round(originalPrice * (1 - saleDiscount / 100));
+                }
+                
+                // Step 2: Apply wholesale discount
+                let finalPrice = priceAfterSale;
+                if (wholesaleDiscount > 0) {
+                    finalPrice = Math.round(priceAfterSale * (1 - wholesaleDiscount / 100));
+                }
+                
+                // Calculate item subtotal with final discounted price
+                const itemSubtotal = finalPrice * quantity;
+                subtotal += itemSubtotal;
                 itemsCount++;
             }
         });
     }
 
-    if (subtotalEl) subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
-    if (totalEl) totalEl.textContent = `₱${subtotal.toFixed(2)}`;
+    if (subtotalEl) subtotalEl.textContent = `₱${subtotal.toLocaleString()}`;
+    if (totalEl) totalEl.textContent = `₱${subtotal.toLocaleString()}`;
     
     if (footer) footer.style.display = 'block';
     if (checkoutBtn) {
@@ -1350,7 +2097,6 @@ function setupCheckoutButton() {
         const checkoutBtn = document.getElementById('btnCheckout');
         
         if (checkoutBtn) {
-            // Remove any existing event listeners
             const newCheckoutBtn = checkoutBtn.cloneNode(true);
             checkoutBtn.parentNode.replaceChild(newCheckoutBtn, checkoutBtn);
             
@@ -1375,23 +2121,14 @@ function setupCheckoutButton() {
                 window.checkoutItems = selectedCartItems.map(item => {
                     console.log('Converting cart item to checkout format:', item);
                     
-                    const originalSubtotal = parseFloat(item.item_subtotal) || 0;
-                    const wholesaleDiscountPercent = parseFloat(item.wholesale_discount) || 0;
-                    
-                    let originalPricePerItem = originalSubtotal / parseInt(item.quantity);
-                    let finalPricePerItem = originalPricePerItem;
-                    
-                    if (wholesaleDiscountPercent > 0) {
-                        originalPricePerItem = originalSubtotal / (parseInt(item.quantity) * (1 - wholesaleDiscountPercent / 100));
-                    }
-                    
                     return {
                         cart_item_id: item.cart_item_id,
                         product_id: item.product_id || item.shoe_id,
                         shoe_id: item.shoe_id || item.product_id,
                         product_name: item.product_name,
-                        product_price: parseFloat(item.product_price) || finalPricePerItem,
-                        original_price: originalPricePerItem,
+                        product_price: parseFloat(item.discounted_price || item.product_price),
+                        original_price: parseFloat(item.original_price || item.product_price),
+                        price_after_sale: parseFloat(item.price_after_sale || item.product_price),
                         product_image: item.product_image,
                         selected_size: item.selected_size,
                         selected_color: item.selected_color,
@@ -1400,13 +2137,11 @@ function setupCheckoutButton() {
                         general_customization: item.general_customization || '',
                         special_request: item.special_request || '',
                         quantity: parseInt(item.quantity),
-                        sale_discount: 0,
-                        wholesale_discount: wholesaleDiscountPercent,
-                        price_after_sale: originalPricePerItem,
-                        item_subtotal: originalSubtotal,
-                        original_subtotal: wholesaleDiscountPercent > 0 ? 
-                                         originalPricePerItem * parseInt(item.quantity) : originalSubtotal,
-                        formatted_subtotal: `₱${originalSubtotal.toFixed(2)}`
+                        sale_discount: parseFloat(item.sale_discount) || 0,
+                        wholesale_discount: parseFloat(item.wholesale_discount) || 0,
+                        item_subtotal: parseFloat(item.item_subtotal),
+                        original_subtotal: parseFloat(item.original_price || item.product_price) * parseInt(item.quantity),
+                        formatted_subtotal: `₱${parseFloat(item.item_subtotal).toFixed(2)}`
                     };
                 });
                 
@@ -1529,8 +2264,57 @@ function openCheckoutModal() {
         loadSavedAddress();
     }, 100);
     
+    // Initialize payment options display
+    setTimeout(() => {
+        togglePaymentOptions();
+    }, 150);
+    
     console.log('Checkout modal opened successfully');
 }
+
+function togglePaymentOptions() {
+    const paymentMethod = document.querySelector('input[name="payment_method"]:checked');
+    const deliveryOptionsDiv = document.getElementById('deliveryOptions');
+    
+    if (!paymentMethod || !deliveryOptionsDiv) return;
+    
+    // Show delivery options for all payment methods
+    deliveryOptionsDiv.style.display = 'flex';
+    
+    // Auto-select delivery if none selected
+    const deliveryRadios = document.querySelectorAll('input[name="delivery_option"]');
+    const hasSelected = Array.from(deliveryRadios).some(radio => radio.checked);
+    if (!hasSelected && deliveryRadios.length > 0) {
+        deliveryRadios[0].checked = true;
+    }
+    
+    // Toggle address section based on delivery selection
+    toggleAddressSection();
+}
+
+function toggleAddressSection() {
+    const paymentSelect = document.getElementById('paymentMethod');
+    const addressSection = document.getElementById('addressForm');
+    
+    if (!addressSection || !paymentSelect) return;
+    
+    const selectedValue = paymentSelect.value;
+    
+    // Show address only for delivery options
+    if (selectedValue.includes('delivery')) {
+        addressSection.style.display = 'block';
+        hidePickupAddress();
+    } else if (selectedValue.includes('pickup')) {
+        addressSection.style.display = 'none';
+        // Display pickup address when pickup is selected
+        displayPickupAddress();
+    } else {
+        // No selection yet - hide both
+        addressSection.style.display = 'none';
+        hidePickupAddress();
+    }
+}
+
 
 function closeCheckoutModal() {
     console.log('Closing checkout modal with cleanup...');
@@ -1562,7 +2346,6 @@ function closeCheckoutModal() {
         radio.checked = false;
     });
     
-    // Reset to default payment method
     const defaultPayment = document.querySelector('input[name="payment_method"][value="gcash"]');
     if (defaultPayment) defaultPayment.checked = true;
     
@@ -1586,42 +2369,51 @@ function renderOrderedItems() {
                 <p>No items selected for checkout</p>
             </div>
         `;
-        updateCheckoutTotals(0);
+        updateSimplifiedCheckoutTotals(0, 0, []);
         return;
     }
     
     let html = '';
-    let subtotal = 0;
+    let originalTotal = 0;
+    let finalTotal = 0;
+    let discountDetails = [];
     
     itemsToRender.forEach((item, index) => {
         console.log(`Processing item ${index}:`, item);
         
-        const originalPrice = parseFloat(item.original_price || item.product_price) || 0;
-        const finalPrice = parseFloat(item.product_price) || 0;
+        const originalPrice = parseFloat(item.original_price) || parseFloat(item.product_price) || 0;
+        const finalPrice = parseFloat(item.product_price) || originalPrice;
         const quantity = parseInt(item.quantity) || 1;
-        const itemTotal = parseFloat(item.item_subtotal) || (finalPrice * quantity);
-        
+
+        const itemOriginalTotal = originalPrice * quantity;
+        const itemFinalTotal = finalPrice * quantity;
+
+        originalTotal += itemOriginalTotal;
+        finalTotal += itemFinalTotal;
+
         const saleDiscount = parseFloat(item.sale_discount) || 0;
         const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
+
+        // Collect discount details for summary
+        if (saleDiscount > 0 || wholesaleDiscount > 0) {
+            discountDetails.push({
+                productName: item.product_name,
+                saleDiscount: saleDiscount,
+                wholesaleDiscount: wholesaleDiscount
+            });
+        }
         
         const productName = item.product_name || 'Unknown Product';
         const selectedSize = item.selected_size || 'N/A';
         const productImage = item.product_image || './images/placeholder.jpg';
         
-        let colorText = 'Unknown Color';
-        if (item.is_custom_color) {
-            colorText = 'Custom Color';
-        } else if (item.selected_color) {
-            colorText = item.selected_color;
-        }
-        
-        subtotal += itemTotal;
+        let colorText = item.is_custom_color ? 'Custom Color' : (item.selected_color || 'Unknown Color');
         
         const requestText = item.custom_color_details || item.general_customization || item.special_request || '';
         let specialRequest = '';
         if (requestText) {
-            const bgColor = item.is_custom_color ? '#fff3e0' : '#f9f7f4';
-            const textColor = item.is_custom_color ? '#f57c00' : '#8B4513';
+            const bgColor = item.is_custom_color ? '#f5e6d3' : '#f9f7f4';
+            const textColor = '#8B4513';
             const label = item.is_custom_color ? 'Custom Color' : 'Special Request';
             
             specialRequest = `
@@ -1632,87 +2424,117 @@ function renderOrderedItems() {
             `;
         }
         
-        let discountInfo = '';
-        if (saleDiscount > 0 || wholesaleDiscount > 0) {
-            let discountText = '';
-            
-            if (saleDiscount > 0 && wholesaleDiscount > 0) {
-                discountText = `Sale: ${saleDiscount}% + Bulk: ${wholesaleDiscount}%`;
-            } else if (saleDiscount > 0) {
-                discountText = `Sale: ${saleDiscount}% OFF`;
-            } else if (wholesaleDiscount > 0) {
-                discountText = `Bulk: ${wholesaleDiscount}% OFF`;
-            }
-            
-            discountInfo = `
-                <div style="background: #e8f5e8; border-left: 3px solid #28a745; 
-                           padding: 6px 8px; margin: 6px 0; border-radius: 4px;">
-                    <div style="color: #28a745; font-weight: bold; font-size: 11px;">
-                        ${discountText}
-                    </div>
-                </div>
-            `;
-        }
-        
-        let priceDisplay;
-        if (wholesaleDiscount > 0) {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(finalPrice)}
-                </div>
-    
-            `;
-        } else {
-            priceDisplay = `
-                <div class="cart-item-price" style="font-weight: 700; font-size: 16px; color: #654321; margin-bottom: 8px;">
-                    ₱${Math.round(finalPrice)}
-                </div>
-            `;
-        }
-        
         html += `
-            <div class="ordered-product-item" style="display: flex; padding: 16px; border-bottom: 1px solid #eee; 
-                                                        align-items: flex-start; gap: 12px; background: #f9f9f9; margin-bottom: 8px;">
+            <div class="ordered-product-item" style="display: flex; padding: 16px; border-bottom: 1px solid #e0d0b8; 
+                                                        align-items: flex-start; gap: 12px; background: #faf8f5; margin-bottom: 8px; border-radius: 4px;">
                 <img class="ordered-product-img" 
                      src="${escapeHtml(productImage)}" 
                      alt="${escapeHtml(productName)}"
-                     style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd;"
+                     style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 2px solid #d4a574;"
                      onerror="this.src='./images/placeholder.jpg'">
                 <div class="ordered-product-info" style="flex: 1; min-width: 0;">
-                    <div class="ordered-product-name" style="font-weight: 600; margin-bottom: 6px; color: #333; font-size: 14px;">
+                    <div class="ordered-product-name" style="font-weight: 600; margin-bottom: 6px; color: #5d4037; font-size: 14px;">
                         ${escapeHtml(productName)}
                     </div>
-                    <div class="ordered-product-variant" style="font-size: 12px; color: #666; margin-bottom: 4px;">
-                        <span style="background: #e3f2fd; color: #1976d2; padding: 2px 6px; border-radius: 10px; margin-right: 6px;">
+                    <div class="ordered-product-variant" style="font-size: 11px; color: #8B4513; margin-bottom: 4px;">
+                        <span style="background: #d4a574; color: white; padding: 2px 6px; border-radius: 10px; margin-right: 4px;">
                             Size: ${escapeHtml(selectedSize)}
                         </span>
-                        <span style="background: #f3e5f5; color: #7b1fa2; padding: 2px 6px; border-radius: 10px;">
-                            Color: ${escapeHtml(colorText)}
+                        <span style="background: #8B4513; color: white; padding: 2px 6px; border-radius: 10px;">
+                            ${escapeHtml(colorText)}
                         </span>
                     </div>
-                    <div class="ordered-product-qty" style="font-size: 13px; color: #333; margin-bottom: 6px;">
+                    <div class="ordered-product-qty" style="font-size: 12px; color: #5d4037;">
                         <strong>Quantity:</strong> ${quantity}
                     </div>
-                    ${discountInfo}
                     ${specialRequest}
                 </div>
-                ${priceDisplay}
+                <div style="font-weight: 700; font-size: 16px; color: #8B4513; text-align: right;">
+                    ₱${Math.round(originalPrice).toLocaleString()}
+                </div>
             </div>
         `;
     });
     
-    console.log('Final subtotal:', subtotal);
-    
     container.innerHTML = html;
-    updateCheckoutTotals(subtotal);
+    updateSimplifiedCheckoutTotals(originalTotal, finalTotal, discountDetails);
 }
 
-function updateCheckoutTotals(subtotal) {
+function updateSimplifiedCheckoutTotals(originalTotal, finalTotal, discountDetails = []) {
     const subtotalEl = document.getElementById('checkoutSubtotal');
     const totalEl = document.getElementById('checkoutTotal');
+    const discountContainer = document.getElementById('discountBreakdown');
     
-    if (subtotalEl) subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
-    if (totalEl) totalEl.textContent = `₱${subtotal.toFixed(2)}`;
+    const totalSavings = Math.round(originalTotal - finalTotal);
+    const hasDiscount = totalSavings > 0;
+    
+    // Update subtotal (original prices) - whole number
+    if (subtotalEl) {
+        subtotalEl.textContent = `₱${Math.round(originalTotal).toLocaleString()}`;
+        subtotalEl.style.color = '#8B4513';
+        subtotalEl.style.fontWeight = '600';
+    }
+    
+    // Show discount details as plain text - all whole numbers
+    if (hasDiscount && discountContainer) {
+        let discountHTML = '';
+        
+        // Group discounts by type
+        const saleDiscounts = discountDetails.filter(d => d.saleDiscount > 0);
+        const bulkDiscounts = discountDetails.filter(d => d.wholesaleDiscount > 0);
+        
+        // Show sale discounts FIRST - round percentages
+        if (saleDiscounts.length > 0) {
+            saleDiscounts.forEach(item => {
+                const roundedSaleDiscount = Math.round(parseFloat(item.saleDiscount));
+                discountHTML += `
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
+                        <span style="color: #5d4037; font-size: 13px;">Discount Sale (${item.productName}):</span>
+                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">-${roundedSaleDiscount}%</span>
+                    </div>
+                `;
+            });
+        }
+        
+        // Show bulk discounts SECOND - round percentages
+        if (bulkDiscounts.length > 0) {
+            bulkDiscounts.forEach(item => {
+                const roundedBulkDiscount = Math.round(parseFloat(item.wholesaleDiscount));
+                discountHTML += `
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
+                        <span style="color: #5d4037; font-size: 13px;">Discount Bulk (${item.productName}):</span>
+                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">-${roundedBulkDiscount}%</span>
+                    </div>
+                `;
+            });
+        }
+        
+        // Show total savings - whole number
+        discountHTML += `
+            <div style="display: flex; justify-content: space-between; padding: 4px 0; margin-top: 4px; border-top: 1px solid #e0d0b8;">
+                <span style="color: #8B4513; font-size: 14px; font-weight: 600;">Total Savings:</span>
+                <span style="color: #8B4513; font-size: 14px; font-weight: 700;">-₱${totalSavings.toLocaleString()}</span>
+            </div>
+        `;
+        
+        discountContainer.innerHTML = discountHTML;
+        discountContainer.style.display = 'block';
+        discountContainer.style.margin = '8px 0';
+        discountContainer.style.padding = '0';
+        discountContainer.style.background = 'transparent';
+        discountContainer.style.border = 'none';
+        discountContainer.style.borderRadius = '0';
+    } else if (discountContainer) {
+        discountContainer.style.display = 'none';
+    }
+    
+    // Update final total - whole number
+    if (totalEl) {
+        totalEl.textContent = `₱${Math.round(finalTotal).toLocaleString()}`;
+        totalEl.style.color = '#8B4513';
+        totalEl.style.fontWeight = 'bold';
+        totalEl.style.fontSize = '20px';
+    }
 }
 
 function placeOrder() {
@@ -1725,51 +2547,83 @@ function placeOrder() {
         return;
     }
 
-    console.log('Items to order:', itemsToOrder);
-
-    const paymentMethod = document.querySelector('input[name="payment_method"]:checked');
-    if (!paymentMethod) {
-        showToast('Please select a payment method', 'warning');
+    // Get payment method from dropdown
+    const paymentSelect = document.getElementById('paymentMethod');
+    const finalPaymentMethod = paymentSelect?.value;
+    
+    if (!finalPaymentMethod) {
+        showToast('Please select a payment and delivery method', 'warning');
+        paymentSelect?.focus();
         return;
     }
 
     // Get buyer_id
     const buyerId = window.currentBuyerId || window.currentUserId || window.buyerId || '1';
 
-    // Get form values
-    const fullName = document.getElementById('fullName')?.value?.trim();
-    const phoneNumber = document.getElementById('phoneNumber')?.value?.trim();
+    // Check if address is required (only for delivery)
+    const isDelivery = finalPaymentMethod.includes('delivery');
+    const isPickup = finalPaymentMethod.includes('pickup');
+    
+    // Initialize address variables
+    let fullName = '';
+    let phoneNumber = '';
+    let region = '';
+    let province = '';
+    let city = '';
+    let barangay = '';
+    let postalCode = '';
+    let streetAddress = '';
+    let addressLabel = 'Home';
 
-    const regionSelect = document.getElementById('region');
-    const provinceSelect = document.getElementById('province');
-    const citySelect = document.getElementById('city');
-    const barangaySelect = document.getElementById('barangay');
-    const postalCodeInput = document.querySelector('input[name="postal_code"]');
-    const streetAddressInput = document.querySelector('input[name="street_address"]');
-    const addressLabelInput = document.querySelector('input[name="address_label"]:checked');
+    // Only validate and collect address for delivery orders
+    if (isDelivery) {
+        fullName = document.getElementById('fullName')?.value?.trim();
+        phoneNumber = document.getElementById('phoneNumber')?.value?.trim();
 
-    const region = regionSelect?.options[regionSelect.selectedIndex]?.text?.trim();
-    const province = provinceSelect?.options[provinceSelect.selectedIndex]?.text?.trim();
-    const city = citySelect?.options[citySelect.selectedIndex]?.text?.trim();
-    const barangay = barangaySelect?.options[barangaySelect.selectedIndex]?.text?.trim();
-    const postalCode = postalCodeInput?.value?.trim();
-    const streetAddress = streetAddressInput?.value?.trim();
-    const addressLabel = addressLabelInput?.value || 'Home';
+        const regionSelect = document.getElementById('region');
+        const provinceSelect = document.getElementById('province');
+        const citySelect = document.getElementById('city');
+        const barangaySelect = document.getElementById('barangay');
+        const postalCodeInput = document.querySelector('input[name="postal_code"]');
+        const streetAddressInput = document.querySelector('input[name="street_address"]');
+        const addressLabelInput = document.querySelector('input[name="address_label"]:checked');
 
-    // Validate required fields
-    const missingFields = [];
-    if (!fullName) missingFields.push('Full Name');
-    if (!phoneNumber) missingFields.push('Phone Number');
-    if (!region || region === 'Select Region') missingFields.push('Region');
-    if (!province || province === 'Select Province') missingFields.push('Province');
-    if (!city || city === 'Select City') missingFields.push('City');
-    if (!barangay || barangay === 'Select Barangay') missingFields.push('Barangay');
-    if (!postalCode) missingFields.push('Postal Code');
-    if (!streetAddress) missingFields.push('Street Address');
+        region = regionSelect?.options[regionSelect.selectedIndex]?.text?.trim();
+        province = provinceSelect?.options[provinceSelect.selectedIndex]?.text?.trim();
+        city = citySelect?.options[citySelect.selectedIndex]?.text?.trim();
+        barangay = barangaySelect?.options[barangaySelect.selectedIndex]?.text?.trim();
+        postalCode = postalCodeInput?.value?.trim();
+        streetAddress = streetAddressInput?.value?.trim();
+        addressLabel = addressLabelInput?.value || 'Home';
 
-    if (missingFields.length > 0) {
-        showToast(`Please fill in all required fields: ${missingFields.join(', ')}`, 'warning');
-        return;
+        // Validate required fields for delivery
+        const missingFields = [];
+        if (!fullName) missingFields.push('Full Name');
+        if (!phoneNumber) missingFields.push('Phone Number');
+        if (!region || region === 'Select Region') missingFields.push('Region');
+        if (!province || province === 'Select Province') missingFields.push('Province');
+        if (!city || city === 'Select City') missingFields.push('City');
+        if (!barangay || barangay === 'Select Barangay') missingFields.push('Barangay');
+        if (!postalCode) missingFields.push('Postal Code');
+        if (!streetAddress) missingFields.push('Street Address');
+
+        if (missingFields.length > 0) {
+            showToast(`Please fill in: ${missingFields.join(', ')}`, 'warning');
+            return;
+        }
+
+        // Validate phone number for delivery
+        if (phoneNumber.length !== 11) {
+            showToast('Phone number must be exactly 11 digits', 'error');
+            document.getElementById('phoneNumber')?.focus();
+            return;
+        }
+
+        if (!isValidPhilippineNumber(phoneNumber)) {
+            showToast('Invalid Philippine phone number', 'error');
+            document.getElementById('phoneNumber')?.focus();
+            return;
+        }
     }
 
     // Calculate totals
@@ -1780,32 +2634,20 @@ function placeOrder() {
     const total = subtotal;
 
     // Prepare order items
-    const orderItems = itemsToOrder.map((item, index) => {
-        console.log(`Preparing order item ${index}:`, {
-            cart_item_id: item.cart_item_id,
-            product_id: item.product_id,
-            shoe_id: item.shoe_id,
-            selected_color: item.selected_color,
-            is_custom_color: item.is_custom_color
-        });
-
+    const orderItems = itemsToOrder.map(item => {
         const productId = parseInt(item.product_id || item.shoe_id) || 0;
-        
-        if (productId === 0) {
-            console.error('Invalid product ID for item:', item);
-        }
 
         return {
             product_id: productId,
             shoe_id: productId,
             product_name: item.product_name || '',
-            product_price: parseFloat(item.product_price || (item.item_subtotal / item.quantity) || 0),
+            product_price: parseFloat(item.product_price || 0),
             quantity: parseInt(item.quantity) || 1,
             selected_size: item.selected_size || '',
             selected_color: item.selected_color || '',
             is_custom_color: item.is_custom_color ? 1 : 0,
             custom_color_details: item.custom_color_details || '',
-            general_customization: item.general_customization || item.special_request || '',
+            general_customization: item.general_customization || '',
             item_subtotal: parseFloat(item.item_subtotal || 0),
             cart_item_id: item.cart_item_id && !item.cart_item_id.toString().startsWith('buynow_') 
                          ? parseInt(item.cart_item_id) 
@@ -1813,79 +2655,67 @@ function placeOrder() {
         };
     });
 
-    console.log('Processed order items:', orderItems);
+    // Save address only if delivery
+    if (isDelivery) {
+        saveAddress();
+    }
 
-    // Save address before placing order
-    saveAddress();
-
-    // Prepare order data
+    // Prepare order data - include all fields but they'll be null for pickup
     const orderData = {
         action: 'place_order',
         buyer_id: String(buyerId),
-        full_name: fullName,
-        phone_number: phoneNumber,
-        region: region,
-        province: province,
-        city: city,
-        barangay: barangay,
-        postal_code: postalCode,
-        street_address: streetAddress,
-        address_label: addressLabel,
-        payment_method: paymentMethod.value.toLowerCase(),
+        full_name: isDelivery ? fullName : '',
+        phone_number: isDelivery ? phoneNumber : '',
+        region: isDelivery ? region : '',
+        province: isDelivery ? province : '',
+        city: isDelivery ? city : '',
+        barangay: isDelivery ? barangay : '',
+        postal_code: isDelivery ? postalCode : '',
+        street_address: isDelivery ? streetAddress : '',
+        address_label: isDelivery ? addressLabel : '',
+        payment_method: finalPaymentMethod,
         subtotal: subtotal,
         total: total,
         order_items: orderItems
     };
 
-    console.log('Final order data being sent:', orderData);
-    console.log('Order items count:', orderData.order_items.length);
+    console.log('Order data:', orderData);
+    console.log('Order type:', isPickup ? 'PICKUP' : 'DELIVERY');
 
-    // Show loading state
     const placeOrderBtn = document.getElementById('btnPlaceOrder');
-    const originalText = placeOrderBtn ? placeOrderBtn.textContent : '';
+    const originalText = placeOrderBtn?.textContent || '';
     if (placeOrderBtn) {
         placeOrderBtn.disabled = true;
-        placeOrderBtn.textContent = 'Placing Order...';
+        placeOrderBtn.textContent = isPickup ? 'Placing Pickup Order...' : 'Placing Delivery Order...';
     }
 
-    // Send order to backend
     fetch('./Backend/checkout-process.php', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(orderData)
     })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return response.json();
-    })
+    .then(response => response.json())
     .then(data => {
-        console.log('Server response:', data);
-
         if (data.success) {
             showToast('Order placed successfully!', 'success');
+            // const orderType = data.order_type || (isPickup ? 'pickup' : 'delivery');
+            // showToast(`${orderType.charAt(0).toUpperCase() + orderType.slice(1)} order placed successfully!`, 'success');
             closeCheckoutModal();
-
-            if (window.cartData && window.cartData.selectedItems) {
+            
+            if (window.cartData?.selectedItems) {
                 window.cartData.selectedItems.clear();
             }
-
+            
             window.checkoutItems = [];
             checkoutItems = [];
-
-            setTimeout(() => {
-                window.location.reload();
-            }, 1000);
-
+            
+            setTimeout(() => window.location.reload(), 1000);
         } else {
             throw new Error(data.message || 'Failed to place order');
         }
     })
     .catch(error => {
-        console.error('Order placement error:', error);
+        console.error('Order error:', error);
         showToast('Error: ' + error.message, 'error');
     })
     .finally(() => {
@@ -2151,6 +2981,165 @@ async function loadLocationCascade(addressData) {
     }
 }
 
+// =====================================================
+// fectching address for checkout modal
+// =====================================================
+
+async function displayPickupAddress() {
+    const paymentSelect = document.getElementById('paymentMethod');
+    const selectedValue = paymentSelect?.value;
+    
+    // Check if it's a pickup option
+    if (selectedValue && selectedValue.includes('pickup')) {
+        // Get the product_id from checkout items
+        if (!window.checkoutItems || window.checkoutItems.length === 0) {
+            console.error('No checkout items available');
+            hidePickupAddress();
+            return;
+        }
+        
+        // Get product_id from first item (assuming all items are from same seller)
+        const firstItem = window.checkoutItems[0];
+        const productId = firstItem.product_id || firstItem.shoe_id;
+        
+        if (!productId) {
+            console.error('No product ID found');
+            hidePickupAddress();
+            return;
+        }
+        
+        try {
+            // Show loading state
+            showPickupAddress({
+                seller_username: 'Loading',
+                seller_fullname: '',
+                seller_address: 'Fetching pickup location...',
+                seller_contact: ''
+            });
+            
+            // Fetch seller address
+            const response = await fetch(`./Backend/get-seller-address.php?product_id=${productId}`);
+            const data = await response.json();
+            
+            if (data.success) {
+                showPickupAddress(data);
+            } else {
+                showPickupAddress({ 
+                    seller_username: 'Seller',
+                    seller_fullname: '',
+                    seller_address: 'Seller address not available. Please contact the seller.',
+                    seller_contact: ''
+                });
+            }
+        } catch (error) {
+            console.error('Error fetching seller address:', error);
+            showPickupAddress({ 
+                seller_username: 'Error',
+                seller_fullname: '',
+                seller_address: 'Unable to load pickup location. Please try again.',
+                seller_contact: ''
+            });
+        }
+    } else {
+        // Hide pickup address when switching to delivery
+        hidePickupAddress();
+    }
+}
+
+
+function showPickupAddress(sellerData) {
+    // Remove existing pickup info first
+    hidePickupAddress();
+    
+    // Find the payment method section container
+    const paymentMethodContainer = document.querySelector('#paymentMethod')?.closest('.checkout-section');
+    
+    if (!paymentMethodContainer) {
+        console.error('Payment method section not found');
+        return;
+    }
+    
+    // Create pickup info container
+    const pickupInfo = document.createElement('div');
+    pickupInfo.id = 'pickupLocationInfo';
+    pickupInfo.style.cssText = `
+        padding: 20px;
+        background: #fff8f3;
+        border: 2px solid #8B4513;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(139, 69, 19, 0.1);
+    `;
+
+    //  margin-top: 10px;
+    
+    // Build seller name display
+    let sellerNameHTML = '';
+    const shopName = sellerData.seller_username || sellerData.seller_name || 'Seller';
+    const fullName = sellerData.seller_fullname || '';
+    
+    if (fullName && fullName.trim() !== '') {
+        sellerNameHTML = `
+            <div style="margin-bottom: 12px;">
+                <p style="margin: 0 0 4px 0; font-weight: 700; color: #2d1810; font-size: 16px;">
+                    ${shopName}'s Shop
+                </p>
+                <p style="margin: 0; font-size: 13px; color: #666; font-style: italic;">
+                   Seller Name: ${fullName}
+                </p>
+            </div>
+        `;
+    } else {
+        sellerNameHTML = `
+            <p style="margin: 0 0 12px 0; font-weight: 700; color: #2d1810; font-size: 16px;">
+                ${shopName}'s Shop
+            </p>
+        `;
+    }
+    
+    // Build contact HTML
+    let contactHTML = '';
+    if (sellerData.seller_contact) {
+        contactHTML = `
+            <p style="margin: 8px 0 0 0; color: #8B4513; font-size: 14px; display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 16px;"></span> 
+                <strong>Contact:</strong> ${sellerData.seller_contact}
+            </p>
+        `;
+    }
+    
+    // Set the HTML content
+    pickupInfo.innerHTML = `
+        <h3 style="color: #8B4513; margin: 0 0 16px 0; font-size: 18px; display: flex; align-items: center; font-weight: 700;">
+            <span style="margin-right: 8px; font-size: 22px;">📍</span> Pickup Location
+        </h3>
+        <div style="background: white; padding: 18px; border-radius: 8px; border: 1px solid #e8ddd4;">
+            ${sellerNameHTML}
+            <p style="margin: 0 0 8px 0; color: #5d4037; line-height: 1.6; font-size: 14px;">
+                <strong>Address:</strong> ${sellerData.seller_address}
+            </p>
+            ${contactHTML}
+        </div>
+        <p style="margin: 16px 0 0 0; font-size: 12px; color: #666; font-style: italic; display: flex; align-items: start; gap: 6px;">
+            <span style="margin-top: 2px;">ℹ️</span> 
+            <span>Please coordinate with the seller for pickup schedule and payment details.</span>
+        </p>
+    `;
+    
+    // Insert the pickup info right after the payment method section
+    paymentMethodContainer.insertAdjacentElement('afterend', pickupInfo);
+    
+    console.log('Pickup location displayed successfully');
+}
+
+// Remove pickup address display when switching to delivery
+function hidePickupAddress() {
+    const pickupInfo = document.getElementById('pickupLocationInfo');
+    if (pickupInfo) {
+        pickupInfo.remove();
+        console.log('Pickup location hidden');
+    }
+}
+
 
 // =====================================================
 // SELLER INFO SYSTEM
@@ -2345,13 +3334,22 @@ window.loadCartItems = loadCartItems;
 window.displayCartItems = displayCartItems;
 window.updateItemQuantity = updateItemQuantity;
 window.removeCartItem = removeCartItem;
+window.openRemoveModal = openRemoveModal;
+window.closeRemoveModal = closeRemoveModal;
+window.confirmRemoveItem = confirmRemoveItem;
+window.updateCartCountBadge = updateCartCountBadge;
 window.toggleSelectAll = toggleSelectAll;
 window.toggleItemSelection = toggleItemSelection;
 window.openCheckoutModal = openCheckoutModal;
 window.closeCheckoutModal = closeCheckoutModal;
 window.renderOrderedItems = renderOrderedItems;
-window.updateCheckoutTotals = updateCheckoutTotals;
+window.updateSimplifiedCheckoutTotals = updateSimplifiedCheckoutTotals
 window.placeOrder = placeOrder;
+window.togglePaymentOptions = togglePaymentOptions;
+window.toggleAddressSection = toggleAddressSection;
+window.displayPickupAddress = displayPickupAddress;
+window.showPickupAddress = showPickupAddress;
+window.hidePickupAddress = hidePickupAddress;
 window.saveAddress = saveAddress;
 window.loadSavedAddress = loadSavedAddress;
 window.fetchRegions = fetchRegions;

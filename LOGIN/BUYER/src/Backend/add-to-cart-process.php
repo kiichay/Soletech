@@ -1,82 +1,90 @@
 <?php
-ini_set('display_errors', 0);
-error_reporting(0);
+/**
+ * SHOPPING CART HANDLER
+ * Handles: Add to cart, Update quantity, Remove item, Get cart count
+ */
+
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
 header('Content-Type: application/json; charset=utf-8');
 session_start();
 
-// Database connection
-$servername = "localhost";
-$username = "root";
-$password = "1234";
-$dbname = "capstone";
+// ===================================
+// DATABASE CONNECTION
+// ===================================
+$conn = new mysqli("localhost", "root", "1234", "capstone");
 
-try {
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    if ($conn->connect_error) {
-        throw new Exception('Database connection failed: ' . $conn->connect_error);
-    }
-    $conn->set_charset("utf8mb4");
-} catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => 'Database connection error']);
+if ($conn->connect_error) {
+    echo json_encode(['success' => false, 'message' => 'Database error']);
     exit;
 }
 
-// Get current user function
-function getCurrentUser() {
-    if (isset($_SESSION['buyer_id'])) return $_SESSION['buyer_id'];
-    if (isset($_SESSION['login'])) return $_SESSION['login'];
-    if (isset($_SESSION['user_id'])) return $_SESSION['user_id'];
-    if (isset($_SESSION['username'])) return $_SESSION['username'];
+$conn->set_charset("utf8mb4");
+
+// ===================================
+// GET LOGGED IN BUYER
+// ===================================
+function getLoggedInBuyer() {
+    // Check session for buyer ID
+    if (isset($_SESSION['buyer_id']) && !empty($_SESSION['buyer_id'])) {
+        return intval($_SESSION['buyer_id']);
+    }
+    if (isset($_SESSION['login']) && !empty($_SESSION['login'])) {
+        return intval($_SESSION['login']);
+    }
+    if (isset($_SESSION['user_id']) && !empty($_SESSION['user_id'])) {
+        return intval($_SESSION['user_id']);
+    }
     return null;
 }
 
-$buyer_id = getCurrentUser();
+$buyer_id = getLoggedInBuyer();
+
+// Check if user is logged in
 if (!$buyer_id) {
-    echo json_encode([
-        'success' => false, 
-        'message' => 'Please log in to add items to cart'
-    ]);
+    echo json_encode(['success' => false, 'message' => 'Please log in']);
     exit;
 }
 
-// Get action from POST
+// ===================================
+// PROCESS ACTION
+// ===================================
 $action = $_POST['action'] ?? '';
 
-// Handle different actions
 try {
     switch ($action) {
         case 'add_to_cart':
-            addToCart($conn, $buyer_id);
+            addItemToCart($conn, $buyer_id);
             break;
+            
         case 'update_quantity':
-            updateQuantity($conn, $buyer_id);
+            updateItemQuantity($conn, $buyer_id);
             break;
+            
         case 'remove_item':
-            removeItem($conn, $buyer_id);
+            removeItemFromCart($conn, $buyer_id);
             break;
+            
         case 'get_cart_count':
-            getCartCount($conn, $buyer_id);
+            getCartItemCount($conn, $buyer_id);
             break;
+            
         default:
-            throw new Exception('Invalid action specified');
+            throw new Exception('Invalid action');
     }
 } catch (Exception $e) {
-    echo json_encode([
-        'success' => false,
-        'message' => $e->getMessage()
-    ]);
-} finally {
-    if (isset($conn)) {
-        $conn->close();
-    }
+    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
 }
 
-// OPTION A: QUANTITY CONSOLIDATION ADD TO CART FUNCTION
-function addToCart($conn, $buyer_id) {
-    // Get and validate form data
+$conn->close();
+
+// ===================================
+// FUNCTION: ADD ITEM TO CART
+// ===================================
+function addItemToCart($conn, $buyer_id) {
+    // Get data from form
     $shoe_id = intval($_POST['shoe_id'] ?? 0);
     $product_name = trim($_POST['product_name'] ?? '');
-    $product_price = floatval($_POST['product_price'] ?? 0);
     $selected_color = trim($_POST['selected_color'] ?? '');
     $is_custom_color = intval($_POST['is_custom_color'] ?? 0);
     $custom_color_details = trim($_POST['custom_color_details'] ?? '');
@@ -84,311 +92,314 @@ function addToCart($conn, $buyer_id) {
     $selected_size = trim($_POST['selected_size'] ?? '');
     $quantity = intval($_POST['quantity'] ?? 1);
 
-    error_log("=== OPTION A: CONSOLIDATION ADD TO CART ===");
-    error_log("Adding: shoe_id=$shoe_id, color=$selected_color, size=$selected_size, qty=$quantity");
-
-    // Basic validation
-    if (!$shoe_id) throw new Exception('Product ID is required');
-    if (empty($product_name)) throw new Exception('Product name is required');
-    if (empty($selected_size)) throw new Exception('Please select a size');
+    // Validate required fields
+    if (!$shoe_id) throw new Exception('Product ID required');
+    if (empty($product_name)) throw new Exception('Product name required');
+    if (empty($selected_size)) throw new Exception('Please select size');
+    if (empty($selected_color)) throw new Exception('Please select color');
     if ($quantity <= 0) throw new Exception('Quantity must be greater than 0');
-    if (empty($selected_color)) throw new Exception('Please select a valid color');
     
-    // Process custom color logic
-    if ($is_custom_color == 1) {
-        if (empty($custom_color_details)) {
-            throw new Exception('Please describe your custom color preference');
-        }
-        $final_selected_color = 'Custom Color';
-        $final_is_custom = 1;
-    } else {
-        $final_selected_color = $selected_color;
-        $final_is_custom = 0;
+    // Validate custom color
+    if ($is_custom_color == 1 && empty($custom_color_details)) {
+        throw new Exception('Please describe your custom color');
+    }
+
+    // Set final color value
+    $final_color = $is_custom_color == 1 ? 'Custom Color' : $selected_color;
+    $final_is_custom = $is_custom_color == 1 ? 1 : 0;
+    
+    // Clear custom details if not custom
+    if (!$final_is_custom) {
         $custom_color_details = '';
     }
 
-    // Check product exists and get stock
-    $product_sql = "SELECT shoe_stock, shoe_status FROM items WHERE shoe_id = ?";
-    $product_stmt = $conn->prepare($product_sql);
-    $product_stmt->bind_param('i', $shoe_id);
-    $product_stmt->execute();
-    $product_result = $product_stmt->get_result();
-    $product_data = $product_result->fetch_assoc();
-    $product_stmt->close();
+    // Get product details from database
+    $product_query = "SELECT shoe_stock, shoe_status, shoe_price FROM items WHERE shoe_id = ?";
+    $stmt = $conn->prepare($product_query);
+    $stmt->bind_param('i', $shoe_id);
+    $stmt->execute();
+    $product = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
 
-    if (!$product_data || $product_data['shoe_status'] !== 'Active') {
+    // Check if product exists and is active
+    if (!$product || $product['shoe_status'] !== 'Active') {
         throw new Exception('Product not available');
     }
 
-    $conn->begin_transaction();
-    try {
-        $cart_id = getOrCreateCart($conn, $buyer_id);
-        error_log("Using cart_id: $cart_id");
+    $price = floatval($product['shoe_price']);
+    $stock = intval($product['shoe_stock']);
 
-        // STEP 1: Check if identical item exists in cart (ACTIVE only)
-        $check_sql = "SELECT cart_item_id, quantity, general_customization FROM cart_items 
-                      WHERE cart_id = ? AND shoe_id = ? AND selected_color = ? 
-                      AND selected_size = ? AND is_custom_color = ? AND item_status = 'Active'";
+    // Start transaction
+    $conn->begin_transaction();
+    
+    try {
+        // Get or create cart for this buyer
+        $cart_id = getOrCreateBuyerCart($conn, $buyer_id);
+
+        // Check if same item already in cart
+        $check_query = "SELECT ci.cart_item_id, ci.quantity, ci.general_customization 
+                        FROM cart_items ci
+                        JOIN cart c ON ci.cart_id = c.cart_id
+                        WHERE c.buyer_id = ? 
+                        AND ci.shoe_id = ? 
+                        AND ci.selected_color = ? 
+                        AND ci.selected_size = ? 
+                        AND ci.is_custom_color = ? 
+                        AND ci.item_status = 'Active'";
         
-        $check_stmt = $conn->prepare($check_sql);
-        $check_stmt->bind_param('iissi', $cart_id, $shoe_id, $final_selected_color, $selected_size, $final_is_custom);
-        $check_stmt->execute();
-        $existing_item = $check_stmt->get_result()->fetch_assoc();
-        $check_stmt->close();
+        $stmt = $conn->prepare($check_query);
+        $stmt->bind_param('iissi', $buyer_id, $shoe_id, $final_color, $selected_size, $final_is_custom);
+        $stmt->execute();
+        $existing_item = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
 
         if ($existing_item) {
-            // STEP 2A: UPDATE existing item (consolidate quantities)
-            $current_qty = $existing_item['quantity'];
-            $new_total_qty = $current_qty + $quantity;
+            // Item exists - UPDATE quantity
+            $current_quantity = intval($existing_item['quantity']);
+            $new_quantity = $current_quantity + $quantity;
             
-            error_log("Found existing item ID {$existing_item['cart_item_id']} with qty $current_qty");
-            error_log("Updating to new total qty: $new_total_qty");
-            
-            // Check stock limit
-            if ($new_total_qty > $product_data['shoe_stock']) {
-                throw new Exception("Cannot add $quantity items. Current cart quantity is $current_qty. Adding $quantity would exceed stock limit of {$product_data['shoe_stock']}.");
+            // Check stock
+            if ($new_quantity > $stock) {
+                throw new Exception("Cannot add $quantity. Cart has $current_quantity. Stock: $stock");
             }
 
-            // Merge customization notes if needed
-            $existing_custom = trim($existing_item['general_customization'] ?? '');
-            $new_custom = trim($general_customization);
-            $merged_custom = '';
-            
-            if (!empty($existing_custom) && !empty($new_custom)) {
-                $merged_custom = $existing_custom . '; ' . $new_custom;
-            } else {
-                $merged_custom = $existing_custom . $new_custom;
-            }
+            // Merge customization notes
+            $old_notes = trim($existing_item['general_customization'] ?? '');
+            $new_notes = trim($general_customization);
+            $merged_notes = ($old_notes && $new_notes) ? "$old_notes; $new_notes" : $old_notes . $new_notes;
 
-            $update_sql = "UPDATE cart_items SET 
-                          quantity = ?, 
-                          product_price = ?, 
-                          general_customization = ?,
-                          updated_at = CURRENT_TIMESTAMP 
-                          WHERE cart_item_id = ?";
+            // Update item
+            $update_query = "UPDATE cart_items 
+                           SET quantity = ?, 
+                               product_price = ?, 
+                               general_customization = ?, 
+                               updated_at = CURRENT_TIMESTAMP 
+                           WHERE cart_item_id = ?";
             
-            $update_stmt = $conn->prepare($update_sql);
-            $update_stmt->bind_param('idsi', $new_total_qty, $product_price, $merged_custom, $existing_item['cart_item_id']);
-            
-            if (!$update_stmt->execute()) {
-                throw new Exception('Failed to update cart item: ' . $update_stmt->error);
-            }
-            $update_stmt->close();
+            $stmt = $conn->prepare($update_query);
+            $stmt->bind_param('idsi', $new_quantity, $price, $merged_notes, $existing_item['cart_item_id']);
+            $stmt->execute();
+            $stmt->close();
 
-            $message = "Cart updated! Quantity increased from $current_qty to $new_total_qty";
-            $operation = 'CONSOLIDATED';
+            $message = "Updated quantity: $current_quantity → $new_quantity";
             
         } else {
-            // STEP 2B: INSERT new item (first time adding this specific combination)
-            error_log("No existing item found. Inserting new cart item.");
+            // New item - INSERT into cart
             
-            // Check stock for new item
-            if ($quantity > $product_data['shoe_stock']) {
-                throw new Exception("Cannot add $quantity items. Only {$product_data['shoe_stock']} available in stock.");
+            // Check stock
+            if ($quantity > $stock) {
+                throw new Exception("Cannot add $quantity. Stock: $stock");
             }
 
-            $insert_sql = "INSERT INTO cart_items 
-                          (cart_id, shoe_id, product_name, product_price, selected_color, 
-                           is_custom_color, custom_color_details, general_customization, 
-                           selected_size, quantity, item_status, added_at) 
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active', CURRENT_TIMESTAMP)";
+            $insert_query = "INSERT INTO cart_items 
+                           (cart_id, shoe_id, product_name, product_price, selected_color, 
+                            is_custom_color, custom_color_details, general_customization, 
+                            selected_size, quantity, item_status, added_at) 
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active', CURRENT_TIMESTAMP)";
 
-            $insert_stmt = $conn->prepare($insert_sql);
-            $insert_stmt->bind_param(
-                'iisdsisssi',
-                $cart_id, $shoe_id, $product_name, $product_price, $final_selected_color,
-                $final_is_custom, $custom_color_details, $general_customization,
+            $stmt = $conn->prepare($insert_query);
+            $stmt->bind_param('iisdsisssi', 
+                $cart_id, $shoe_id, $product_name, $price, $final_color, 
+                $final_is_custom, $custom_color_details, $general_customization, 
                 $selected_size, $quantity
             );
+            $stmt->execute();
+            $stmt->close();
 
-            if (!$insert_stmt->execute()) {
-                throw new Exception('Failed to add new cart item: ' . $insert_stmt->error);
-            }
-            $insert_stmt->close();
-
-            $message = "Item added to cart successfully";
-            $operation = 'NEW_ITEM';
+            $message = "Added to cart";
         }
 
-        // Update cart totals and get count
+        // Update cart totals
         updateCartTotals($conn, $cart_id);
-        $cart_count = getCartItemCount($conn, $cart_id);
         
+        // Get new cart count
+        $cart_count = countCartItems($conn, $cart_id);
+        
+        // Commit transaction
         $conn->commit();
-
-        error_log("=== SUCCESS: $operation ===");
-        error_log("Message: $message");
-        error_log("Total cart items: $cart_count");
 
         echo json_encode([
             'success' => true,
             'message' => $message,
-            'cart_count' => $cart_count,
-            'operation' => $operation
+            'cart_count' => $cart_count
         ]);
 
     } catch (Exception $e) {
         $conn->rollback();
-        error_log("TRANSACTION FAILED: " . $e->getMessage());
         throw $e;
     }
 }
 
-// UPDATE QUANTITY FUNCTION (unchanged)
-function updateQuantity($conn, $buyer_id) {
+// ===================================
+// FUNCTION: UPDATE ITEM QUANTITY
+// ===================================
+function updateItemQuantity($conn, $buyer_id) {
     $cart_item_id = intval($_POST['cart_item_id'] ?? 0);
-    $quantity = intval($_POST['quantity'] ?? 1);
+    $new_quantity = intval($_POST['quantity'] ?? 1);
 
-    if (!$cart_item_id || $quantity <= 0) {
-        throw new Exception('Invalid parameters for quantity update');
+    if (!$cart_item_id || $new_quantity <= 0) {
+        throw new Exception('Invalid parameters');
     }
 
-    // Verify item belongs to user and get product info
-    $verify_sql = "SELECT ci.cart_id, ci.shoe_id, i.shoe_stock 
-                   FROM cart_items ci 
-                   JOIN cart c ON ci.cart_id = c.cart_id 
-                   JOIN items i ON ci.shoe_id = i.shoe_id
-                   WHERE ci.cart_item_id = ? AND c.buyer_id = ? AND ci.item_status = 'Active'";
-    $verify_stmt = $conn->prepare($verify_sql);
-    $verify_stmt->bind_param('is', $cart_item_id, $buyer_id);
-    $verify_stmt->execute();
-    $item_data = $verify_stmt->get_result()->fetch_assoc();
-    $verify_stmt->close();
+    // Verify item belongs to this buyer and get stock
+    $verify_query = "SELECT ci.cart_id, i.shoe_stock 
+                    FROM cart_items ci 
+                    JOIN cart c ON ci.cart_id = c.cart_id 
+                    JOIN items i ON ci.shoe_id = i.shoe_id 
+                    WHERE ci.cart_item_id = ? 
+                    AND c.buyer_id = ? 
+                    AND ci.item_status = 'Active'";
+    
+    $stmt = $conn->prepare($verify_query);
+    $stmt->bind_param('ii', $cart_item_id, $buyer_id);
+    $stmt->execute();
+    $item = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
 
-    if (!$item_data) {
-        throw new Exception('Item not found in your cart');
-    }
-
-    if ($quantity > $item_data['shoe_stock']) {
-        throw new Exception('Quantity exceeds available stock (' . $item_data['shoe_stock'] . ' available)');
-    }
+    if (!$item) throw new Exception('Item not found');
+    if ($new_quantity > $item['shoe_stock']) throw new Exception('Exceeds available stock');
 
     // Update quantity
-    $update_sql = "UPDATE cart_items SET quantity = ?, updated_at = CURRENT_TIMESTAMP 
-                   WHERE cart_item_id = ?";
-    $update_stmt = $conn->prepare($update_sql);
-    $update_stmt->bind_param('ii', $quantity, $cart_item_id);
+    $update_query = "UPDATE cart_items 
+                    SET quantity = ?, 
+                        updated_at = CURRENT_TIMESTAMP 
+                    WHERE cart_item_id = ?";
     
-    if (!$update_stmt->execute()) {
-        throw new Exception('Failed to update quantity');
-    }
-    $update_stmt->close();
+    $stmt = $conn->prepare($update_query);
+    $stmt->bind_param('ii', $new_quantity, $cart_item_id);
+    $stmt->execute();
+    $stmt->close();
 
     // Update cart totals
-    updateCartTotals($conn, $item_data['cart_id']);
+    updateCartTotals($conn, $item['cart_id']);
 
-    echo json_encode([
-        'success' => true,
-        'message' => 'Quantity updated successfully'
-    ]);
+    echo json_encode(['success' => true, 'message' => 'Quantity updated']);
 }
 
-// REMOVE ITEM FUNCTION (unchanged)
-function removeItem($conn, $buyer_id) {
+// ===================================
+// FUNCTION: REMOVE ITEM FROM CART
+// ===================================
+function removeItemFromCart($conn, $buyer_id) {
     $cart_item_id = intval($_POST['cart_item_id'] ?? 0);
-
-    if (!$cart_item_id) {
-        throw new Exception('Invalid item ID');
-    }
-
-    // Verify item belongs to user
-    $verify_sql = "SELECT ci.cart_id FROM cart_items ci 
-                   JOIN cart c ON ci.cart_id = c.cart_id 
-                   WHERE ci.cart_item_id = ? AND c.buyer_id = ? AND ci.item_status = 'Active'";
-    $verify_stmt = $conn->prepare($verify_sql);
-    $verify_stmt->bind_param('is', $cart_item_id, $buyer_id);
-    $verify_stmt->execute();
-    $item_data = $verify_stmt->get_result()->fetch_assoc();
-    $verify_stmt->close();
-
-    if (!$item_data) {
-        throw new Exception('Item not found in your cart');
-    }
-
-    // Remove item (soft delete)
-    $update_sql = "UPDATE cart_items SET item_status = 'Removed', updated_at = CURRENT_TIMESTAMP 
-                   WHERE cart_item_id = ?";
-    $update_stmt = $conn->prepare($update_sql);
-    $update_stmt->bind_param('i', $cart_item_id);
     
-    if (!$update_stmt->execute()) {
-        throw new Exception('Failed to remove item');
-    }
-    $update_stmt->close();
+    if (!$cart_item_id) throw new Exception('Invalid item ID');
+
+    // Verify item belongs to this buyer
+    $verify_query = "SELECT ci.cart_id 
+                    FROM cart_items ci 
+                    JOIN cart c ON ci.cart_id = c.cart_id 
+                    WHERE ci.cart_item_id = ? 
+                    AND c.buyer_id = ? 
+                    AND ci.item_status = 'Active'";
+    
+    $stmt = $conn->prepare($verify_query);
+    $stmt->bind_param('ii', $cart_item_id, $buyer_id);
+    $stmt->execute();
+    $item = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$item) throw new Exception('Item not found');
+
+    // Mark item as removed (soft delete)
+    $remove_query = "UPDATE cart_items 
+                    SET item_status = 'Removed', 
+                        updated_at = CURRENT_TIMESTAMP 
+                    WHERE cart_item_id = ?";
+    
+    $stmt = $conn->prepare($remove_query);
+    $stmt->bind_param('i', $cart_item_id);
+    $stmt->execute();
+    $stmt->close();
 
     // Update cart totals
-    updateCartTotals($conn, $item_data['cart_id']);
-
-    // Get updated cart count
-    $cart_count = getCartItemCount($conn, $item_data['cart_id']);
+    updateCartTotals($conn, $item['cart_id']);
+    
+    // Get new count
+    $cart_count = countCartItems($conn, $item['cart_id']);
 
     echo json_encode([
-        'success' => true,
-        'message' => 'Item removed from cart',
+        'success' => true, 
+        'message' => 'Item removed', 
         'cart_count' => $cart_count
     ]);
 }
 
-// GET CART COUNT FUNCTION (unchanged)
-function getCartCount($conn, $buyer_id) {
-    $cart_id = getOrCreateCart($conn, $buyer_id);
-    $count = getCartItemCount($conn, $cart_id);
-
-    echo json_encode([
-        'success' => true,
-        'cart_count' => $count
-    ]);
+// ===================================
+// FUNCTION: GET CART ITEM COUNT
+// ===================================
+function getCartItemCount($conn, $buyer_id) {
+    $cart_id = getOrCreateBuyerCart($conn, $buyer_id);
+    $count = countCartItems($conn, $cart_id);
+    echo json_encode(['success' => true, 'cart_count' => $count]);
 }
 
-// HELPER FUNCTIONS (unchanged)
-function getOrCreateCart($conn, $buyer_id) {
-    // Try to get existing active cart
-    $sql = "SELECT cart_id FROM cart WHERE buyer_id = ? AND cart_status = 'Active'";
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param('s', $buyer_id);
+// ===================================
+// HELPER: GET OR CREATE CART
+// ===================================
+function getOrCreateBuyerCart($conn, $buyer_id) {
+    // Try to find existing active cart
+    $find_query = "SELECT cart_id FROM cart WHERE buyer_id = ? AND cart_status = 'Active'";
+    $stmt = $conn->prepare($find_query);
+    $stmt->bind_param('i', $buyer_id);
     $stmt->execute();
     $result = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
+    // Cart exists
     if ($result) {
-        return $result['cart_id'];
+        return intval($result['cart_id']);
     }
 
     // Create new cart
-    $insert_sql = "INSERT INTO cart (buyer_id, cart_status, cart_created_at) VALUES (?, 'Active', CURRENT_TIMESTAMP)";
-    $insert_stmt = $conn->prepare($insert_sql);
-    $insert_stmt->bind_param('s', $buyer_id);
-    
-    if (!$insert_stmt->execute()) {
-        throw new Exception('Failed to create cart: ' . $insert_stmt->error);
-    }
+    $create_query = "INSERT INTO cart (buyer_id, cart_status, cart_created_at) 
+                    VALUES (?, 'Active', CURRENT_TIMESTAMP)";
+    $stmt = $conn->prepare($create_query);
+    $stmt->bind_param('i', $buyer_id);
+    $stmt->execute();
     $cart_id = $conn->insert_id;
-    $insert_stmt->close();
+    $stmt->close();
 
     return $cart_id;
 }
 
+// ===================================
+// HELPER: UPDATE CART TOTALS
+// ===================================
 function updateCartTotals($conn, $cart_id) {
-    $sql = "UPDATE cart SET 
-                total_items = (SELECT COUNT(*) FROM cart_items WHERE cart_id = ? AND item_status = 'Active'),
-                total_amount = (SELECT COALESCE(SUM(product_price * quantity), 0) FROM cart_items WHERE cart_id = ? AND item_status = 'Active'),
-                cart_updated_at = CURRENT_TIMESTAMP
-            WHERE cart_id = ?";
+    $update_query = "UPDATE cart 
+                    SET total_items = (
+                        SELECT COUNT(*) 
+                        FROM cart_items 
+                        WHERE cart_id = ? AND item_status = 'Active'
+                    ),
+                    total_amount = (
+                        SELECT COALESCE(SUM(product_price * quantity), 0) 
+                        FROM cart_items 
+                        WHERE cart_id = ? AND item_status = 'Active'
+                    ),
+                    cart_updated_at = CURRENT_TIMESTAMP 
+                    WHERE cart_id = ?";
     
-    $stmt = $conn->prepare($sql);
+    $stmt = $conn->prepare($update_query);
     $stmt->bind_param('iii', $cart_id, $cart_id, $cart_id);
     $stmt->execute();
     $stmt->close();
 }
 
-function getCartItemCount($conn, $cart_id) {
-    $sql = "SELECT COUNT(*) as count FROM cart_items WHERE cart_id = ? AND item_status = 'Active'";
-    $stmt = $conn->prepare($sql);
+// ===================================
+// HELPER: COUNT CART ITEMS
+// ===================================
+function countCartItems($conn, $cart_id) {
+    $count_query = "SELECT COUNT(*) as count 
+                   FROM cart_items 
+                   WHERE cart_id = ? AND item_status = 'Active'";
+    
+    $stmt = $conn->prepare($count_query);
     $stmt->bind_param('i', $cart_id);
     $stmt->execute();
     $result = $stmt->get_result()->fetch_assoc();
     $stmt->close();
-
+    
     return intval($result['count'] ?? 0);
 }
 ?>

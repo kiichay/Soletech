@@ -21,6 +21,67 @@ try {
     die("Connection failed: " . $e->getMessage());
 }
 
+// AUTO-CHECK INVENTORY AND CREATE NOTIFICATIONS
+try {
+    $LOW_STOCK_THRESHOLD = 5;
+    
+    // Get all active items
+    $checkStmt = $pdo->prepare("
+        SELECT shoe_id, shoe_name, shoe_stock 
+        FROM items 
+        WHERE seller_id = ? AND LOWER(shoe_status) = 'active'
+    ");
+    $checkStmt->execute([$seller_Id]);
+    $itemsToCheck = $checkStmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    foreach ($itemsToCheck as $item) {
+        $notif_type = '';
+        $notif_message = '';
+        
+        // Check for out of stock
+        if ($item['shoe_stock'] == 0) {
+            $notif_type = 'out_of_stock';
+            $notif_message = "OUT OF STOCK: '{$item['shoe_name']}' has no stock remaining. Please restock immediately.";
+        }
+        // Check for low stock
+        elseif ($item['shoe_stock'] <= $LOW_STOCK_THRESHOLD) {
+            $notif_type = 'low_stock';
+            $notif_message = "LOW STOCK ALERT: '{$item['shoe_name']}' only has {$item['shoe_stock']} units left. Consider restocking soon.";
+        }
+        
+        // If notification needed, check if similar notification already exists (within last 24 hours)
+        if ($notif_type) {
+            $checkNotifStmt = $pdo->prepare("
+                SELECT notif_id 
+                FROM notifications 
+                WHERE seller_id = ? 
+                AND shoe_id = ? 
+                AND notif_type = ?
+                AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+            ");
+            $checkNotifStmt->execute([$seller_Id, $item['shoe_id'], $notif_type]);
+            
+            // Only create notification if none exists in last 24 hours
+            if ($checkNotifStmt->rowCount() == 0) {
+                $insertNotifStmt = $pdo->prepare("
+                    INSERT INTO notifications 
+                    (seller_id, shoe_id, notif_message, notif_type, notif_status, created_at) 
+                    VALUES (?, ?, ?, ?, 'unread', NOW())
+                ");
+                $insertNotifStmt->execute([
+                    $seller_Id, 
+                    $item['shoe_id'], 
+                    $notif_message,
+                    $notif_type
+                ]);
+            }
+        }
+    }
+} catch (Exception $e) {
+    // Silent fail - don't interrupt page load
+    error_log("Notification check error: " . $e->getMessage());
+}
+
 // Handle stock updates
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($_POST['action'] === 'update_stock') {
@@ -48,13 +109,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $stmt->execute([$_POST['shoe_id'], $seller_Id, $_POST['restock_amount']]);
 
             $success = "Item restocked successfully!";
+
+            try {
+            $newStockStmt = $pdo->prepare("SELECT shoe_stock FROM items WHERE shoe_id = ?");
+            $newStockStmt->execute([$_POST['shoe_id']]);
+            $newStockResult = $newStockStmt->fetch(PDO::FETCH_ASSOC);
+            
+            if ($newStockResult) {
+                $newStock = $newStockResult['shoe_stock'];
+                
+                // Mark old low-stock/out-of-stock notifications as read if stock is now sufficient
+                if ($newStock > 5) {
+                    $updateNotifStmt = $pdo->prepare("
+                        UPDATE notifications 
+                        SET notif_status = 'read' 
+                        WHERE seller_id = ? 
+                        AND shoe_id = ? 
+                        AND notif_type IN ('low_stock', 'out_of_stock')
+                        AND notif_status = 'unread'
+                    ");
+                    $updateNotifStmt->execute([$seller_Id, $_POST['shoe_id']]);
+                }
+            }
+        } catch (Exception $e) {
+            error_log("Notification update error: " . $e->getMessage());
+        }
+
         } catch (Exception $e) {
             $error = "Error restocking item: " . $e->getMessage();
         }
     }
 }
 
-// Fetch inventory data with sold quantities - ONLY ACTIVE ITEMS
+// Fetch inventory data with sold quantities - ALL ITEMS (for myitems.php compatibility)
 $stmt = $pdo->prepare("
     SELECT 
         i.shoe_id,
@@ -76,25 +163,27 @@ $stmt = $pdo->prepare("
         AND seller_id = ?
         GROUP BY shoe_id
     ) sold ON i.shoe_id = sold.shoe_id
-    WHERE i.seller_id = ? 
-    AND LOWER(i.shoe_status) = 'active'
+    WHERE i.seller_id = ?
     ORDER BY 
         CASE WHEN i.shoe_stock > 0 THEN 0 ELSE 1 END,
         i.shoe_stock DESC,
         i.created_at DESC
 ");
 $stmt->execute([$seller_Id, $seller_Id]);
-$items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$allItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Filter only active items for inventory display
+$items = array_filter($allItems, function($item) {
+    return strtolower($item['shoe_status']) === 'active';
+});
 
 // Get total items count (including inactive) for overview
 $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM items WHERE seller_id = ?");
 $stmt->execute([$seller_Id]);
 $totalItemsCount = $stmt->fetch(PDO::FETCH_ASSOC)['total'];
 
-// Get active items count
+// Get active/inactive items count
 $activeItemsCount = count($items);
-
-// Get inactive items count
 $inactiveItemsCount = $totalItemsCount - $activeItemsCount;
 
 // Separate items by stock status (only from active items)
@@ -247,7 +336,7 @@ $currentMonth = date('M, Y');
                         <div class="table-filters">
                             <select id="statusFilter" class="filter-select">
                                 <option value="all">All Items</option>
-                                <option value="active">In Stock</option>
+                                <option value="in-stock">In Stock</option>
                                 <option value="out-of-stock">Out of Stock</option>
                             </select>
                             <input type="text" id="searchInventory" class="search-input" placeholder="Search items...">
@@ -276,8 +365,12 @@ $currentMonth = date('M, Y');
                                         <?php 
                                         $images = json_decode($item['shoe_image'], true) ?: [];
                                         $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
+                                        $stockStatus = $item['shoe_stock'] > 0 ? 'in-stock' : 'out-of-stock';
                                         ?>
-                                        <tr class="inventory-row" data-status="<?php echo strtolower($item['shoe_status']); ?>" data-name="<?php echo strtolower($item['shoe_name']); ?>">
+                                        <tr class="inventory-row" 
+                                            data-status="<?php echo $stockStatus; ?>" 
+                                            data-stock="<?php echo $item['shoe_stock']; ?>"
+                                            data-name="<?php echo strtolower($item['shoe_name']); ?>">
                                             <td>
                                                 <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['shoe_name']); ?>" class="item-thumbnail">
                                             </td>
@@ -297,8 +390,8 @@ $currentMonth = date('M, Y');
                                             </td>
                                             <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td>
                                             <td>
-                                                <span class="status-badge <?php echo strtolower($item['shoe_status']); ?>">
-                                                    <?php echo ucfirst($item['shoe_status']); ?>
+                                                <span class="status-badge <?php echo $stockStatus; ?>">
+                                                    <?php echo $item['shoe_stock'] > 0 ? 'In Stock' : 'Out of Stock'; ?>
                                                 </span>
                                             </td>
                                             <td>

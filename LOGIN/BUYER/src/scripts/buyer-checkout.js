@@ -280,6 +280,12 @@ function openCheckoutModal(orderId) {
                 <span class="detail-label">Payment Method:</span>
                 <span class="detail-value">${orderData.payment_method.toUpperCase()}</span>
             </div>
+            ${(orderData.payment_method.toLowerCase() === 'gcash-pickup' || orderData.payment_method.toLowerCase() === 'cash-pickup') ? `
+            <div class="product-detail-item">
+                <span class="detail-label">Seller Infos:</span>
+                <span class="detail-value">${orderData.pickup_location || 'N/A'}</span>
+            </div>
+            ` : ''}
             <div class="product-detail-item">
                 <span class="detail-label">Total Payment:</span>
                 <span class="detail-value">₱${parseFloat(orderData.total).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
@@ -491,42 +497,6 @@ document.querySelectorAll('.star').forEach(star => {
     });
 });
 
-// Submit rating
-function submitRating() {
-    const comment = document.getElementById('rating-comment').value;
-    
-    if (currentRating === 0) {
-        alert('Please select a rating');
-        return;
-    }
-    
-    // Send rating to backend
-    fetch('./Backend/submit-rating.php', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            checkout_id: currentOrderId,
-            rating: currentRating,
-            comment: comment
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('Thank you for your rating!');
-            closeRatingModal();
-        } else {
-            alert('Failed to submit rating: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error submitting rating:', error);
-        alert('Error submitting rating. Please try again later.');
-    });
-}
-
 // Reorder function
 function reorderProduct() {
     // Get the order data
@@ -566,3 +536,178 @@ document.querySelectorAll('.modal').forEach(modal => {
         }
     });
 });
+
+
+// feedback functions
+// star rating handlers
+document.addEventListener('DOMContentLoaded', function() {
+    // Star rating click handler
+    const stars = document.querySelectorAll('.star');
+    
+    stars.forEach((star) => {
+        star.addEventListener('click', function() {
+            currentRating = parseInt(this.dataset.rating);
+            updateStarDisplay(currentRating);
+        });
+        
+        // Hover effect
+        star.addEventListener('mouseenter', function() {
+            const hoverRating = parseInt(this.dataset.rating);
+            updateStarDisplay(hoverRating);
+        });
+    });
+    
+    // Reset to current rating on mouse leave
+    const starsContainer = document.getElementById('rating-stars');
+    if (starsContainer) {
+        starsContainer.addEventListener('mouseleave', function() {
+            updateStarDisplay(currentRating);
+        });
+    }
+});
+
+// Helper function to update star display
+function updateStarDisplay(rating) {
+    document.querySelectorAll('.star').forEach((star, index) => {
+        if (index < rating) {
+            star.classList.add('active');
+        } else {
+            star.classList.remove('active');
+        }
+    });
+}
+
+// Function to show toast notification
+function showToast(message, type = 'success') {
+
+    const existingToast = document.querySelector('.toast-notification');
+    if (existingToast) {
+        existingToast.remove();
+    }
+    
+
+    const toast = document.createElement('div');
+    toast.className = 'toast-notification';
+    
+    // Set colors based on type
+    const colors = {
+        success: { bg: '#28a745', icon: '✓' },
+        error: { bg: '#dc3545', icon: '✕' },
+        warning: { bg: '#ffc107', icon: '⚠' }
+    };
+    
+    const color = colors[type] || colors.success;
+    
+    toast.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: ${color.bg};
+        color: white;
+        padding: 16px 24px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        z-index: 10000;
+        animation: slideIn 0.3s ease-out;
+        font-size: 14px;
+        font-weight: 500;
+        max-width: 350px;
+    `;
+    
+    toast.innerHTML = `
+        <span style="font-size: 18px; font-weight: bold;">${color.icon}</span>
+        <span>${message}</span>
+    `;
+    
+    // CSS animation
+    if (!document.querySelector('#toast-styles')) {
+        const style = document.createElement('style');
+        style.id = 'toast-styles';
+        style.textContent = `
+            @keyframes slideIn {
+                from {
+                    transform: translateX(400px);
+                    opacity: 0;
+                }
+                to {
+                    transform: translateX(0);
+                    opacity: 1;
+                }
+            }
+            
+            @keyframes slideOut {
+                from {
+                    transform: translateX(0);
+                    opacity: 1;
+                }
+                to {
+                    transform: translateX(400px);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+    
+    document.body.appendChild(toast);
+    
+    // Auto remove after 3 seconds
+    setTimeout(() => {
+        toast.style.animation = 'slideOut 0.3s ease-out';
+        setTimeout(() => toast.remove(), 400);
+    }, 4000);
+}
+
+// UPDATED Submit rating function
+function submitRating() {
+    const comment = document.getElementById('rating-comment').value;
+    
+    if (currentRating === 0) {
+        showToast('Please select a rating', 'warning');
+        return;
+    }
+    
+    console.log('Submitting rating:', {
+        checkout_id: currentOrderId,
+        rating: currentRating,
+        comment: comment
+    });
+    
+    // Send rating to backend
+    fetch('./Backend/submit-rating.php', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            checkout_id: currentOrderId,
+            rating: currentRating,
+            comment: comment
+        })
+    })
+    .then(response => {
+        console.log('Response status:', response.status);
+        return response.json();
+    })
+    .then(data => {
+        console.log('Response data:', data);
+        if (data.success) {
+            showToast('Thank you for your feedback!', 'success');
+            closeRatingModal();
+            // Optionally refresh the completed orders
+            fetchOrders('completed');
+        } else {
+            showToast('Failed to submit rating: ' + data.message, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error submitting rating:', error);
+        showToast('Error submitting rating. Please try again later.', 'error');
+    });
+}
+
+// Make showToast available globally
+window.showToast = showToast;

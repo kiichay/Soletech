@@ -1,3 +1,5 @@
+/* CSS OF THE DASHBOARD */
+
 /* Main Content Styling */
 .main-content {
   margin-left: 20%;
@@ -109,10 +111,62 @@
 }
 
 /* Checkouts and Ratings */
-.product-info .text-sm {
+/* .product-info .text-sm {
   font-size: 0.9rem;
   color: #6c5b3a;
   margin-bottom: 0.25rem;
+  font-weight: 500;
+} */
+
+/* Rating Section - Matching Products Page Style */
+.rating-section {
+  margin-bottom: 25px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.stars {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Star Display - Matching Products Page */
+.stars .star {
+  display: inline;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+
+.stars .star span {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Gold stars for filled */
+.stars .star span[style*="color: #ffd700"],
+.stars .star span[style*="color:#ffd700"] {
+  color: #ffd700 !important;
+}
+
+/* Gray stars for empty */
+.stars .star span[style*="color: #ddd"],
+.stars .star span[style*="color:#ddd"] {
+  color: #ddd !important;
+}
+
+/* Rating value next to stars */
+.stars .rating-value {
+  font-weight: 700;
+  color: #2c3e50;
+  font-size: 16px;
+  margin-left: 4px;
+}
+
+.rating-info {
+  color: #7f8c8d;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -1611,15 +1665,156 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 0 2px rgba(59, 130, 246, 0.1);
 }
 
+
+/* Remove Item Modal Style */
+.remove-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(93, 64, 55, 0.7);
+    backdrop-filter: blur(4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.remove-modal-container {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 30px;
+    max-width: 420px;
+    width: 90%;
+    box-shadow: 0 10px 40px rgba(93, 64, 55, 0.3);
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+    border: 2px solid #d4a574;
+}
+
+.remove-modal-title {
+    color: #5d4037;
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 16px 0;
+    text-align: center;
+    border-bottom: 2px solid #d4a574;
+    padding-bottom: 12px;
+}
+
+.remove-modal-message {
+    color: #6d4c41;
+    font-size: 15px;
+    line-height: 1.6;
+    margin: 0 0 24px 0;
+    text-align: center;
+}
+
+.remove-modal-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
+.btn-cancel-remove,
+.btn-confirm-remove {
+    padding: 12px 28px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    min-width: 120px;
+}
+
+.btn-cancel-remove {
+    background: #f5f5f5;
+    color: #5d4037;
+    border: 2px solid #d4a574;
+}
+
+.btn-cancel-remove:hover {
+    background: #e8e8e8;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(93, 64, 55, 0.2);
+}
+
+.btn-confirm-remove {
+    background: #8B4513;
+    color: white;
+    border: 2px solid #8B4513;
+}
+
+.btn-confirm-remove:hover {
+    background: #6d3410;
+    border-color: #6d3410;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(139, 69, 19, 0.4);
+}
+
+.btn-cancel-remove:active,
+.btn-confirm-remove:active {
+    transform: translateY(0);
+}
+
+/* Responsive Design */
+@media (max-width: 480px) {
+    .remove-modal-container {
+        padding: 24px;
+        max-width: 95%;
+    }
+    
+    .remove-modal-title {
+        font-size: 19px;
+    }
+    
+    .remove-modal-message {
+        font-size: 14px;
+    }
+    
+    .remove-modal-actions {
+        flex-direction: column;
+    }
+    
+    .btn-cancel-remove,
+    .btn-confirm-remove {
+        width: 100%;
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* PARA SA CHECKOUT DAPIT */
 
+/* COMPLETE CHECKOUT MODAL CSS */
 
 /* Modal Overlay */
 .checkout-modal-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(101, 67, 33, 0.6); /* Enhanced brown overlay */
-  backdrop-filter: blur(2px); /* Modern blur effect */
+  background: rgba(101, 67, 33, 0.6);
+  backdrop-filter: blur(2px);
   z-index: 9999;
   display: flex;
   align-items: center;
@@ -1635,17 +1830,17 @@
 
 /* Modal Container */
 .checkout-modal-container {
-  background: #ffffff; /* Clean white background */
-  border-radius: 12px; /* Rounded corners */
+  background: #ffffff;
+  border-radius: 12px;
   width: 100%;
   max-width: 650px;
   max-height: 90vh;
   overflow-y: auto;
   padding: 0;
-  box-shadow: 0 8px 32px rgba(101, 67, 33, 0.15); /* Enhanced shadow */
+  box-shadow: 0 8px 32px rgba(101, 67, 33, 0.15);
   position: relative;
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  border: 1px solid #e8ddd4; /* Subtle border */
+  border: 1px solid #e8ddd4;
   transform: translateY(20px);
   transition: transform 0.3s ease;
 }
@@ -1760,9 +1955,12 @@
 }
 
 /* Enhanced Input Fields */
-input[type="text"], 
-input[type="tel"], 
-select {
+.checkout-modal-container input[type="text"], 
+.checkout-modal-container input[type="tel"], 
+.checkout-modal-container select,
+#checkoutModal input[type="text"],
+#checkoutModal input[type="tel"],
+#checkoutModal select {
   padding: 12px 16px;
   border: 2px solid #e8ddd4;
   border-radius: 8px;
@@ -1772,47 +1970,68 @@ select {
   color: #2d1810;
   font-family: inherit;
   font-weight: 400;
+  outline: none !important;
 }
 
-input[type="text"]:focus, 
-input[type="tel"]:focus,
-select:focus {
-  outline: none;
+.checkout-modal-container input[type="text"]:focus, 
+.checkout-modal-container input[type="tel"]:focus,
+.checkout-modal-container select:focus,
+#checkoutModal input[type="text"]:focus,
+#checkoutModal input[type="tel"]:focus,
+#checkoutModal select:focus {
+  outline: none !important;
   border-color: #8B4513;
-  box-shadow: 0 0 0 3px rgba(139, 69, 19, 0.1);
+  box-shadow: 0 0 0 3px rgba(139, 69, 19, 0.1) !important;
   background: #fefefe;
 }
 
-input[type="text"]::placeholder,
-input[type="tel"]::placeholder {
+.checkout-modal-container input[type="text"]::placeholder,
+.checkout-modal-container input[type="tel"]::placeholder,
+#checkoutModal input[type="text"]::placeholder,
+#checkoutModal input[type="tel"]::placeholder {
   color: #a1887f;
   font-weight: 400;
 }
 
-/* Enhanced select styling */
-select {
+/* Enhanced select styling - FIXED DROPDOWN */
+.checkout-modal-container select,
+#checkoutModal select,
+select[name="region"],
+select[name="province"],
+select[name="city"],
+select[name="barangay"],
+#paymentMethod {
   cursor: pointer;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238B4513' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 16px;
-  padding-right: 40px;
-  appearance: none;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238B4513' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 16px !important;
+  padding-right: 40px !important;
+  background-color: white !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
 }
 
-select:focus {
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23654321' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e");
+.checkout-modal-container select:focus,
+#checkoutModal select:focus,
+select[name="region"]:focus,
+select[name="province"]:focus,
+select[name="city"]:focus,
+select[name="barangay"]:focus,
+#paymentMethod:focus {
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23654321' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") !important;
 }
 
 /* Street address full width with enhanced sizing */
-input[name="street_address"] {
+.checkout-modal-container input[name="street_address"],
+#checkoutModal input[name="street_address"] {
   grid-column: 1 / -1;
   margin: 8px 0 0 0;
   min-width: 100%;
   width: 100%;
   padding: 12px 16px;
   font-size: 14px;
-  /* Ensure text fits comfortably */
   min-height: 48px;
 }
 
@@ -1911,34 +2130,133 @@ input[name="street_address"] {
   box-shadow: none;
 }
 
-/* Enhanced Payment Method */
-.checkout-section label:has(input[type="radio"]) {
-  display: block;
-  margin: 12px 0;
-  font-size: 14px;
-  cursor: pointer;
-  padding: 12px 16px;
-  background: #faf8f6;
-  border: 2px solid #f0ebe5;
-  border-radius: 8px;
-  transition: all 0.2s ease;
-  font-weight: 500;
+/* Payment Dropdown Field Styling */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.checkout-section label:has(input[type="radio"]):hover {
-  background: #f5f3f0;
-  border-color: #e8ddd4;
-}
-
-.checkout-section label:has(input[type="radio"]:checked) {
-  background: rgba(139, 69, 19, 0.05);
-  border-color: #8B4513;
+.form-field label {
+  font-size: 13px;
+  font-weight: 600;
   color: #8B4513;
+  margin-bottom: 4px;
 }
 
-.checkout-section input[type="radio"] {
-  margin-right: 12px;
-  accent-color: #8B4513;
+.form-field select {
+  padding: 12px 16px;
+  border: 2px solid #e8ddd4;
+  border-radius: 8px;
+  font-size: 14px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #2d1810;
+  font-family: inherit;
+  font-weight: 400;
+}
+
+.form-field select:focus {
+  outline: none;
+  border-color: #8B4513;
+  box-shadow: 0 0 0 3px rgba(139, 69, 19, 0.1);
+  background: #fefefe;
+}
+
+.form-field select option {
+  padding: 10px;
+  font-size: 14px;
+}
+
+.form-field select option:hover {
+  background: #f5f3f0;
+}
+
+/* Style for empty option */
+.form-field select option[value=""] {
+  color: #a1887f;
+}
+
+/* Delivery Options Container */
+.delivery-options-container,
+#deliveryOptions {
+  margin-top: 16px;
+  padding: 16px;
+  background: #faf8f6;
+  border-radius: 8px;
+  border: 1px solid #e8ddd4;
+  display: flex;
+  gap: 10px;
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    max-height: 0;
+    padding: 0 16px;
+  }
+  to {
+    opacity: 1;
+    max-height: 100px;
+    padding: 16px;
+  }
+}
+
+.delivery-option-item {
+  flex: 1;
+  display: block;
+  cursor: pointer;
+  border: 2px solid #e8ddd4;
+  border-radius: 6px;
+  padding: 10px 16px;
+  background: white;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.delivery-option-item:hover {
+  border-color: #c1a584;
+  background: #fefefe;
+}
+
+.delivery-option-item input[type="radio"] {
+  display: none;
+}
+
+.delivery-option-item:has(input[type="radio"]:checked) {
+  border-color: #8B4513;
+  background: rgba(139, 69, 19, 0.08);
+}
+
+.delivery-option-text {
+  font-size: 14px;
+  color: #2d1810;
+  display: block;
+}
+
+.delivery-option-item:has(input[type="radio"]:checked) .delivery-option-text {
+  color: #8B4513;
+  font-weight: 600;
+}
+
+/* Address Section Toggle Animation */
+#addressForm {
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+#addressForm[style*="display: none"] {
+  opacity: 0;
+  max-height: 0;
+  padding: 0;
+  margin: 0;
+}
+
+#addressForm[style*="display: block"] {
+  opacity: 1;
+  max-height: 2000px;
 }
 
 /* Enhanced Products Ordered Section */
@@ -2034,13 +2352,23 @@ input[name="street_address"] {
   font-weight: 700;
   font-size: 18px;
   margin-top: 12px;
-  padding: 16px 0;
+  padding: 16px 20px;
   border-top: 2px solid #8B4513;
   color: #8B4513;
   background: linear-gradient(135deg, #fff8f3, #faf8f6);
-  padding: 16px 20px;
   border-radius: 8px;
   margin: 16px -4px 0 -4px;
+}
+
+#discountBreakdown {
+  margin: 8px 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+#discountBreakdown > div {
+  padding: 4px 0;
 }
 
 /* Loading States */
@@ -2059,6 +2387,31 @@ input[name="street_address"] {
 
 .form-field-error {
   border-color: #e74c3c !important;
+}
+
+/* Animation for form validation */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+.form-field-error {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* Smooth transitions for all interactive elements */
+.checkout-modal-container *:focus {
+  transition: all 0.2s ease;
+}
+
+/* Enhanced visual hierarchy */
+.checkout-section:first-of-type {
+  border-top: none;
+}
+
+.checkout-section:last-of-type {
+  border-bottom: none;
 }
 
 /* Mobile Responsiveness */
@@ -2100,6 +2453,10 @@ input[name="street_address"] {
     width: 100%;
     justify-content: center;
   }
+  
+  .delivery-options-container {
+    flex-direction: column;
+  }
 }
 
 @media (max-width: 480px) {
@@ -2129,44 +2486,40 @@ input[name="street_address"] {
   }
 }
 
-/* Animation for form validation */
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-5px); }
-  75% { transform: translateX(5px); }
+/* Payment Method Section Spacing */
+.checkout-section:has(#paymentMethod) {
+  padding-bottom: 10px !important;
 }
 
-.form-field-error {
-  animation: shake 0.5s ease-in-out;
+/* Pickup Location Spacing */
+#pickupLocationInfo {
+  margin-top: 0 !important;
+  margin-bottom: 24px !important;
 }
 
-/* Smooth transitions for all interactive elements */
-* {
-  box-sizing: border-box;
+/* Add spacing between form elements in payment section */
+.form-field {
+  margin-bottom: 0;
 }
 
-.checkout-modal-container *:focus {
-  transition: all 0.2s ease;
+.form-field + .delivery-options-container {
+  margin-top: 16px;
 }
 
-/* Enhanced visual hierarchy */
-.checkout-section:first-of-type {
-  border-top: none;
-}
 
-.checkout-section:last-of-type {
-  border-bottom: none;
-}
+
+
+
+
+
+
+
+
+
+
 
 
 /* ADDED SA SELLER NANI NGA PART  */
-
-
-
-
-
-
-
 
 
 .seller-info-section {
@@ -2313,3 +2666,4 @@ input[name="street_address"] {
     0% { background-position: 200% 0; }
     100% { background-position: -200% 0; }
 }
+

@@ -6,27 +6,26 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$seller_Id = $_SESSION["user_id"];
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Home</title>
+    <title>Inventory</title>
     <link rel="stylesheet" href="css/sidebar.css">
-    <link rel="stylesheet" href="css/myitems.css">
-    <link rel="stylesheet" href="css/inventory.css">
     <link rel="stylesheet" href="css/home.css">
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
     <script src="/LOGIN/SellerCodes/js/getSalesdata.js"></script>
-    <script src="/LOGIN/SellerCodes/js/lastestOrderdata.js"></script>
+    <script src="/LOGIN/SellerCodes/js/latestOrderdata.js"></script>
     <script src="/LOGIN/SellerCodes/js/getPickupDate.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
+
 <body>
     <div class="app-container">
         <!-- Sidebar -->
@@ -36,9 +35,9 @@ $seller_Id = $_SESSION["user_id"];
             </div>
             <nav class="menu">
                 <ul>
-                    <li><a href="home.php">Home</a></li>
+                    <li><a href="home.php" class="active">Home</a></li>
                     <li><a href="myitems.php">My Items</a></li>
-                    <li><a href="inventory.php" class="active">Inventory</a></li>
+                    <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox</a></li>
                     <li><a href="notification.php">Notification</a></li>
@@ -53,80 +52,514 @@ $seller_Id = $_SESSION["user_id"];
                 <div class="statistics-container">
                     <h1>Statistics</h1>
                     <div class="reports-tab">
-                        <button class="tab-btn" onclick="Statistics('sales-container')" style="border: none; background-color: aliceblue; cursor: pointer;">Sales</button>
-                        <button class="tab-btn" onclick="Statistics('income')" style="border: none; background-color: aliceblue; cursor: pointer;">Income</button>
-                        <button class="tab-btn" onclick="Statistics('inventory')" style="border: none; background-color: aliceblue; cursor: pointer;">Inventory</button>
+                        <button class="tab-btn" onclick="Statistics('sales-container')">Sales</button>
+                        <button class="tab-btn" onclick="Statistics('income')">Income</button>
+                        <button class="tab-btn" onclick="Statistics('inventory')">Inventory</button>
                     </div>
-                    <div class="date-month" style="position: absolute; height: 50px; margin-left: 650px; margin-top: 30px;">
-                        <input type="month" onchange="filterByMonth(this.value)" id="eventDate" name="eventDate" style="border-radius: 15px; border: none; background-color: #9F9E9D; padding: 5px">
+                    <div class="date-month">
+                        <span class="date-label">Select Month:</span>
+                        <input type="month" onchange="filterByMonth(this.value)" id="eventDate" name="eventDate">
+                    </div>
+                    <div class="row-column" style="display: flex; flex-direction: row;">
+                        <table id="salesTable"
+                            class="tab-content sales-container hidden">
+                        </table>
+
+                        <!-- Chart wrapper (hidden initially) -->
+                        <div id="chartWrapper"
+                            class="tab-content sales-container hidden">
+                            <canvas id="myChart"></canvas>
+                        </div>
                     </div>
 
-                    <table id="salesTable" 
-                        class="tab-content sales-container hidden"
-                        style="display: none; position: absolute; top: 80px; width: fit-content; max-width: 470px; height: fit-content; max-height: 320px; overflow: scroll; border-radius: 15px; border-collapse: separate; border-spacing: 0 3px;">
-                    </table>
-
-                    <!-- Chart wrapper (hidden initially) -->
-                    <div id="chartWrapper"
-                        class="tab-content sales-container hidden"
-                        style="display: none; margin-left: 500px; margin-top: 80px; width: 320px; height: 280px; position: absolute; background-color: #e2d5c6ff; padding: 10px; border-radius: 15px;">
-                        <canvas id="myChart"></canvas>
+                    <div id="incomeTable"
+                        class="tab-content income hidden">
+                        <canvas id="myBar"></canvas>
+                        <div class="income-summary">
+                            <div class="income-card">
+                                <p>COMPLETED ORDERS</p>
+                                <h1 id="completed-orders"></h1>
+                            </div>
+                            <div class="income-card">
+                                <p>LAST MONTH INCOME</p>
+                                <h1 id="last-income"></h1>
+                            </div>
+                            <div class="income-card">
+                                <p>MONTH INCOME</p>
+                                <h1 id="current-income"></h1>
+                            </div>
+                        </div>
                     </div>
 
-                    <div id="incomeTable" 
-                    class="tab-content income hidden"
-                    style="display: flex; flex-direction: row; 
-                    margin-left: 30px; margin-top: 80px; position: absolute; width: 800px; height: 400px; gap: 50px;">
-                    <canvas id="myBar" style="width:100%;max-width:550px; height: 100%; max-height: 290px;"></canvas>
-                    <div class="tab-content income hidden" style="display: flex; flex-direction: column; gap: 30px; ">
-                        <div style="padding: 10px; height: 70px; width: 130px; background-color: #CECBC7; border-radius: 15px; text-align: center; font-size: 10px;"><p>COMPLETED ORDERS</p><h1 id="completed-orders"></h1></div>
-                        <div style="padding: 10px; height: 70px; width: 130px; background-color: #CECBC7; border-radius: 15px; text-align: center; font-size: 10px;"><p>LAST MONTH INCOME</p><h1 id="last-income"></h1></div>
-                        <div style="padding: 10px; height: 70px; width: 130px; background-color: #CECBC7; border-radius: 15px; text-align: center; font-size: 10px;"><p>CURRENT INCOME</p><h1 id="current-income"></h1></div>
-                    </div>
+                    <?php
+                    // Define safe default values to avoid warnings
+                    $inventory_stats = $inventory_stats ?? [
+                        'total_items' => 0,
+                        'in_stock' => 0,
+                        'low_stock' => 0,
+                        'out_of_stock' => 0,
+                        'total_value' => 0,
+                        'low_stock_value' => 0
+                    ];
+
+                    $stock_in = $stock_in ?? ['item_quantity' => 0];
+                    $out_delivery = $out_delivery ?? ['out_delivery' => 0];
+                    $out_pickup = $out_pickup ?? ['out_pickup' => 0];
+                    $stockout_items = $stockout_items ?? [];
+                    ?>
+
+                    <div id="inventoryTable" class="tab-content inventory inventory-section">
+                        <div id="inventoryContent">
+                            <!-- Stock Levels Section -->
+                            <div class="inventory-block levels-block">
+                                <h3>Stock Levels</h3>
+                                <div class="levels-grid">
+                                    <div class="level-card level-total">
+                                        <div id="total-items" class="level-value">
+                                            <?= number_format($inventory_stats['total_items']) ?>
+                                        </div>
+                                        <div class="level-label">Total Items</div>
+                                    </div>
+                                    <div class="level-card level-instock">
+                                        <div id="in-stock" class="level-value">
+                                            <?= number_format($inventory_stats['in_stock']) ?>
+                                        </div>
+                                        <div class="level-label">In Stock</div>
+                                    </div>
+                                    <div class="level-card level-lowstock">
+                                        <div id="low-stock" class="level-value">
+                                            <?= number_format($inventory_stats['low_stock']) ?>
+                                        </div>
+                                        <div class="level-label">Low Stock</div>
+                                    </div>
+                                    <div class="level-card level-outstock">
+                                        <div id="out-of-stock" class="level-value">
+                                            <?= number_format($inventory_stats['out_of_stock']) ?>
+                                        </div>
+                                        <div class="level-label">Out of Stock</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Stock Movement Section -->
+                            <div class="inventory-block movement-block">
+                                <h3>Stock Movement</h3>
+                                <div class="movement-in">
+                                    <h4 class="movement-in-title">Incoming Stock</h4>
+                                    <div class="movement-row">
+                                        <span class="movement-label">Production:</span>
+                                        <span id="production-in" class="movement-value">
+                                            +<?= number_format($stock_in['item_quantity']) ?>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="movement-out">
+                                    <h4 class="movement-out-title">Outgoing Stock</h4>
+                                    <div class="movement-row">
+                                        <span class="movement-label">Delivered:</span>
+                                        <span id="consumption-out" class="movement-value">
+                                            -<?= number_format($out_delivery['out_delivery']) ?>
+                                        </span>
+                                    </div>
+                                    <div class="movement-row">
+                                        <span class="movement-label">Picked up:</span>
+                                        <span id="transfers-out" class="movement-value">
+                                            -<?= number_format($out_pickup['out_pickup']) ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Inventory Value Section -->
+                            <div class="inventory-block value-block">
+                                <h3>Inventory Value</h3>
+                                <div class="value-total">
+                                    <div id="total-value" class="value-main">
+                                        ₱<?= number_format($inventory_stats['total_value'], 2) ?>
+                                    </div>
+                                    <div class="value-label">Total Value</div>
+                                </div>
+                                <div class="value-row">
+                                    <span class="value-label">Low Stock Value:</span>
+                                    <span id="low-stock-value" class="value-low">
+                                        ₱<?= number_format($inventory_stats['low_stock_value'], 2) ?>
+                                    </span>
+                                </div>
+                                <div class="value-row">
+                                    <span class="value-label">Dead Stock:</span>
+                                    <span id="dead-stock-value" class="value-dead">
+                                        ₱<?= number_format($inventory_stats['total_value'] * 0.05, 2) ?>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Stockouts Section -->
+                            <div class="inventory-block stockout-block">
+                                <h3>Stockouts</h3>
+                                <div id="stockouts-list" class="stockouts-list">
+                                    <?php if (empty($stockout_items)): ?>
+                                        <div class="stockouts-empty">
+                                            No items out of stock
+                                        </div>
+                                    <?php else: ?>
+                                        <?php foreach ($stockout_items as $index => $item): ?>
+                                            <div class="stockout-row <?= $index < count($stockout_items) - 1 ? 'stockout-border' : ''; ?>">
+                                                <div>
+                                                    <div class="stockout-name">
+                                                        <?= htmlspecialchars($item['shoe_name']) ?>
+                                                    </div>
+                                                    <div class="stockout-sku">
+                                                        SKU: <?= htmlspecialchars($item['sku'] ?? 'N/A') ?>
+                                                    </div>
+                                                </div>
+                                                <div class="stockout-date">
+                                                    <?= !empty($item['created_at']) ? date('M j', strtotime($item['created_at'])) : '' ?>
+                                                </div>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div id="inventoryTable" 
-                    class="tab-content inventory hidden"
-                    style="background-color: #978572ff; width: 300px; height: 200px;">
-                    </div>
+
                 </div>
-            
+
+
                 <div class="lastest-order-container">
-                    <h1 style="padding: 5px; margin-left: 5px;">Lastest order</h1>
-                    <table id="latest-Order"
-                    style="border-collapse: separate; border-spacing: 0 5px; width: 860px; height: 150px; border-radius: 0 0 10px 10px; background-color: #e2d5c6ff; padding: 0 0 0 5px; overflow: scroll;">
+                    <h1 class="latest-order-title">Latest order</h1>
+                    <table id="latest-Order">
                     </table>
                 </div>
             </div>
             <div class="container-column">
                 <div class="subscription-container">
                     <h1>Subscription</h1>
+                    <!-- Replaced inline subscription content with modal trigger -->
+                    <div id="subscription-summary">
+                        <div id="current-plan-summary" class="current-plan-summary">
+                            <div class="plan-summary-label">Current Plan</div>
+                            <div id="plan-name-summary" class="plan-summary-name">Loading...</div>
+                            <div id="plan-price-summary" class="plan-summary-price"></div>
+                            <div id="next-billing-summary" class="plan-summary-billing"></div>
+                        </div>
+                        <button id="manage-subscription-btn" class="btn-primary" onclick="openSubscriptionModal()">
+                            Manage Subscription
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Added subscription modal -->
+                <div id="subscription-modal" class="modal" style="display: none;">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2>Manage Subscription</h2>
+                            <span class="close" onclick="closeSubscriptionModal()">&times;</span>
+                        </div>
+                        <div class="modal-body">
+                            <div id="current-plan" class="modal-current-plan">
+                                <div class="modal-plan-info">
+                                    <div class="modal-plan-label">Current Plan</div>
+                                    <div id="plan-name" class="modal-plan-name">Loading...</div>
+                                    <div id="plan-price" class="modal-plan-price"></div>
+                                    <div id="next-billing" class="modal-plan-billing"></div>
+                                </div>
+                                <div id="plan-actions" class="modal-plan-actions">
+                                    <button id="upgrade-btn" class="btn-primary" onclick="showPlans()">View Plans</button>
+                                    <button id="cancel-btn" class="btn-danger" onclick="cancelSubscription()">Cancel</button>
+                                </div>
+                            </div>
+
+                            <div id="plans-list" style="display: none;">
+                                <h3 class="modal-plans-title">Available Plans</h3>
+                                <div id="plans-container"></div>
+                                <button class="btn-secondary" onclick="hidePlans()">Back to Current Plan</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="to-be-pickup-container">
-                    <h1>To Be Pickup</h1>
-                    <table id="to-be-pickup"
-                    style="border-collapse: separate; border-spacing: 0 5px; width: 240px; height: 354px; border-radius: 0 0 10px 10px; background-color: #e2d5c6ff; overflow: scroll; padding-left: 3px;">
-                    </table>
+                    <h1 class="pickup-title">To Be Pickup</h1>
+                    <table id="to-be-pickup"></table>
                 </div>
             </div>
         </div>
     </div>
-
 </body>
+
 </html>
 
 <script>
-function Statistics(tabName) {
-    const contents = document.querySelectorAll('.tab-content');
-    contents.forEach(content => content.classList.add('hidden'));
+    // Inventory tab show/hide based on month selection
+    document.addEventListener('DOMContentLoaded', function() {
+        // Hide inventory table initially
+        document.getElementById('inventoryTable').classList.remove('active');
+        // Listen to month picker changes
+        document.getElementById('eventDate').addEventListener('change', function() {
+            if (this.value) {
+                document.getElementById('inventoryTable').classList.add('active');
+            } else {
+                document.getElementById('inventoryTable').classList.remove('active');
+            }
+        });
 
-    const activeContents = document.querySelectorAll('.' + tabName);
-    activeContents.forEach(content => content.classList.remove('hidden'));
+        // If user switches tabs, also hide inventory if no month selected
+        document.querySelectorAll('.tab-btn').forEach(function(btn) {
+            btn.addEventListener('click', function(e) {
+                if (btn.textContent.trim().toLowerCase() === 'inventory') {
+                    const monthVal = document.getElementById('eventDate').value;
+                    if (!monthVal) {
+                        document.getElementById('inventoryTable').classList.remove('active');
+                    }
+                }
+            });
+        });
+    });
 
-    const buttons = document.querySelectorAll('.tab-btn');
-    buttons.forEach(btn => btn.classList.remove('active-btn'));
+    function Statistics(tabName) {
+        const contents = document.querySelectorAll('.tab-content');
+        contents.forEach(content => content.classList.add('hidden'));
 
-    event.target.classList.add('active-btn');
-}
+        const activeContents = document.querySelectorAll('.' + tabName);
+        activeContents.forEach(content => content.classList.remove('hidden'));
 
+        const buttons = document.querySelectorAll('.tab-btn');
+        buttons.forEach(btn => btn.classList.remove('active-btn'));
+
+        event.target.classList.add('active-btn');
+    }
+    let subscriptionData = null;
+
+    // Load subscription data when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        loadSubscriptionData();
+    });
+
+    async function loadSubscriptionData() {
+        try {
+            const response = await fetch('get_subscription_data.php');
+            const data = await response.json();
+
+            if (data.error) {
+                console.error('Error loading subscription data:', data.error);
+                return;
+            }
+
+            subscriptionData = data;
+            displayCurrentSubscription(data.current_subscription);
+            displaySubscriptionSummary(data.current_subscription);
+
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    function displaySubscriptionSummary(subscription) {
+        const planNameEl = document.getElementById('plan-name-summary');
+        const planPriceEl = document.getElementById('plan-price-summary');
+        const nextBillingEl = document.getElementById('next-billing-summary');
+
+        if (subscription && subscription.plan_id) {
+            planNameEl.textContent = subscription.plan_name;
+            planPriceEl.textContent = `₱${parseFloat(subscription.price).toFixed(2)}/month`;
+
+            if (subscription.status === 'cancelled') {
+                nextBillingEl.textContent = 'Cancelled - Click to manage';
+            } else if (subscription.next_billing) {
+                const billingDate = new Date(subscription.next_billing);
+                nextBillingEl.textContent = `Next billing: ${billingDate.toLocaleDateString()}`;
+            }
+        } else {
+            planNameEl.textContent = 'No active plan';
+            planPriceEl.textContent = '';
+            nextBillingEl.textContent = 'Choose a plan to get started';
+        }
+    }
+
+    function displayCurrentSubscription(subscription) {
+        const planNameEl = document.getElementById('plan-name');
+        const planPriceEl = document.getElementById('plan-price');
+        const nextBillingEl = document.getElementById('next-billing');
+        const cancelBtn = document.getElementById('cancel-btn');
+
+        if (subscription && subscription.plan_id) {
+            planNameEl.textContent = subscription.plan_name;
+            planPriceEl.textContent = `₱${parseFloat(subscription.price).toFixed(2)}/month`;
+
+            if (subscription.status === 'cancelled') {
+                nextBillingEl.textContent = 'Cancelled';
+                cancelBtn.textContent = 'Reactivate';
+                cancelBtn.onclick = () => reactivateSubscription();
+            } else if (subscription.next_billing) {
+                const billingDate = new Date(subscription.next_billing);
+                nextBillingEl.textContent = `Next billing: ${billingDate.toLocaleDateString()}`;
+            }
+        } else {
+            planNameEl.textContent = 'No active plan';
+            planPriceEl.textContent = '';
+            nextBillingEl.textContent = 'Choose a plan to get started';
+            cancelBtn.style.display = 'none';
+        }
+    }
+
+    function openSubscriptionModal() {
+        document.getElementById('subscription-modal').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeSubscriptionModal() {
+        document.getElementById('subscription-modal').style.display = 'none';
+        document.body.style.overflow = 'auto';
+        hidePlans();
+    }
+
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+        const modal = document.getElementById('subscription-modal');
+        if (event.target === modal) {
+            closeSubscriptionModal();
+        }
+    }
+
+    function showPlans() {
+        const plansList = document.getElementById('plans-list');
+        const currentPlan = document.getElementById('current-plan');
+        const plansContainer = document.getElementById('plans-container');
+
+        plansContainer.innerHTML = '';
+
+        subscriptionData.plans.forEach(plan => {
+            const features = plan.features ? plan.features.split('|') : [];
+            const planDiv = document.createElement('div');
+            planDiv.className = 'plan-card';
+
+            const isCurrentPlan = subscriptionData.current_subscription &&
+                subscriptionData.current_subscription.plan_id == plan.id;
+
+            planDiv.innerHTML = `
+            <div class="plan-title">${plan.name}</div>
+            <div class="plan-price">₱${parseFloat(plan.price).toFixed(2)}/month</div>
+            <div class="plan-features">
+                ${features.map(feature => `• ${feature.trim()}`).join('<br>')}
+            </div>
+            ${isCurrentPlan ? '<span class="current-badge">Current Plan</span>' : ''}
+        `;
+
+            if (isCurrentPlan) {
+                planDiv.classList.add('current');
+                planDiv.style.cursor = "default";
+            } else {
+                planDiv.onclick = () => subscribeToPlan(plan.id, plan.name);
+            }
+
+            plansContainer.appendChild(planDiv);
+        });
+
+        plansList.style.display = 'block';
+        currentPlan.style.display = 'none';
+    }
+
+    function hidePlans() {
+        document.getElementById('plans-list').style.display = 'none';
+        document.getElementById('current-plan').style.display = 'block';
+    }
+
+    async function subscribeToPlan(planId, planName) {
+        if (confirm(`Subscribe to ${planName} plan?`)) {
+            try {
+                const response = await fetch('update_subscription.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        plan_id: planId,
+                        action: 'subscribe'
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Subscription updated successfully!');
+                    loadSubscriptionData();
+                    hidePlans();
+                } else {
+                    alert('Error updating subscription: ' + result.error);
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error updating subscription');
+            }
+        }
+    }
+
+    async function cancelSubscription() {
+        if (confirm('Are you sure you want to cancel your subscription?')) {
+            try {
+                const response = await fetch('update_subscription.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        plan_id: null,
+                        action: 'cancel'
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Subscription cancelled successfully!');
+                    loadSubscriptionData();
+                } else {
+                    alert('Error cancelling subscription: ' + result.error);
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error cancelling subscription');
+            }
+        }
+    }
+
+    async function reactivateSubscription() {
+        if (confirm('Reactivate your subscription?')) {
+            try {
+                const response = await fetch('update_subscription.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        plan_id: null,
+                        action: 'reactivate'
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Subscription reactivated successfully!');
+                    loadSubscriptionData();
+                } else {
+                    alert('Error reactivating subscription: ' + result.error);
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error reactivating subscription');
+            }
+        }
+    }
+
+    async function subscribeToPlan(planId, planName) {
+        if (confirm(`Proceed to payment for ${planName} plan?`)) {
+            // Example: Redirect to payment page
+            window.location.href = `payment.php?plan_id=${planId}`;
+        }
+    }
 </script>

@@ -1,202 +1,458 @@
+<?php
+session_start();
+
+if (!isset($_SESSION['user_id'])) {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    exit;
+}
+
+$page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+$limit = 5; // 5 users per page
+$offset = ($page - 1) * $limit;
+?>
+
 <!DOCTYPE html>
-<html>
-<link rel="stylesheet" href="css/admin_verification.css">
-<link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Verification</title>
+    <link rel="stylesheet" href="css/admin_verification.css">
+    <link href='https://fonts.googleapis.com/css?family=Poppins:300,400,500,600,700' rel='stylesheet'>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
 
 <body>
-    <div class="bar-home">
-        <h1>Verification</h1>
-        <div class="search-box">
-            <input type="text" placeholder="Search">
-            <i class="fa fa-search"></i>
-        </div>
-        <i class="fa fa-user-circle-o" style="font-size:70px"></i>
-    </div>
+    <?php include './sidebar.php'; ?>
 
-    <div class="nav-bar">
-        <img src="images/logo.png" alt="Logo" style="width: 15vw; height: fit-content;">
-        <a href="admin_users.php">Users</a>
-        <a href="admin_verification.php" class="active">Verification</a>
-        <a href="admin_subscription.php">Subscription</a>
-        <a href="admin_notification.php">Notification</a>
-        <a href="admin_logout.php" style=" position: absolute; bottom: 5%; padding-right: 40%;">Logout</a></a>
-    </div>
+    <div class="admin-container">
+        <!-- Header Bar -->
+        <header class="header-bar">
+            <h1>Verification</h1>
+            <div class="header-actions">
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="Search sellers..." class="search-input">
+                    <i class="fa fa-search"></i>
+                </div>
+                <div class="user-profile">
+                    <i class="fa fa-user-circle-o"></i>
+                    <span><?php echo htmlspecialchars(ucfirst(strtolower($adminRow['admin_username'] ?? 'Admin'))); ?></span>
+                </div>
+            </div>
+        </header>
 
-    <div class="verification_users-section">
-        <?php
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="content-header">
+                <h2>Pending Verifications</h2>
+                <div class="stats">
+                    <?php
+                    $servername = "localhost";
+                    $username = "root";
+                    $password = "1234";
+                    $dbname = "capstone";
 
-        $servername = "localhost";
-        $username = "root";
-        $password = "1234";
-        $dbname = "capstone";
+                    $conn = new mysqli($servername, $username, $password, $dbname);
+                    if ($conn->connect_error) {
+                        die("Connection failed: " . $conn->connect_error);
+                    }
 
-        $conn = new mysqli($servername, $username, $password, $dbname);
-        if ($conn->connect_error) {
-            die("Connection failed: " . $conn->connect_error);
-        }
+                    $countSql = "SELECT COUNT(*) as pending_count FROM seller s
+                                LEFT JOIN seller_verification sv ON s.seller_id = sv.seller_id
+                                WHERE sv.IS_VERIFIED = 0 OR sv.VERIFIED_BY IS NULL";
+                    $countResult = $conn->query($countSql);
+                    $totalRecords = $countResult->fetch_assoc()['pending_count'];
+                    $totalPages = ceil($totalRecords / $limit);
+                    ?>
+                    <span class="stat-badge"><?php echo $totalRecords; ?> Pending</span>
+                </div>
+            </div>
 
-        $sql = "SELECT * FROM seller s
-        LEFT JOIN seller_verification sv 
-        ON s.seller_id = sv.seller_id
-        WHERE sv.IS_VERIFIED = 0 OR sv.VERIFIED_BY IS NULL;";
-        $result = $conn->query($sql);
+            <!-- Replaced sellers-grid with sellers-table -->
+            <div class="sellers-table-container">
+                <table class="sellers-table">
+                    <thead>
+                        <tr>
+                            <th>Profile</th>
+                            <th>Name</th>
+                            <th>Username</th>
+                            <th>Contact</th>
+                            <th>Address</th>
+                            <th>Verification File</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                        $sql = "SELECT 
+                                    s.seller_id,
+                                    s.seller_username,
+                                    s.seller_firstname,
+                                    s.seller_lastname,
+                                    s.seller_middleinitial,
+                                    s.seller_password,
+                                    s.seller_contactnumber,
+                                    s.seller_address,
+                                    s.seller_profileimage,
+                                    s.seller_legitimacy,
+                                    s.seller_email,
+                                    sv.is_verified,
+                                    sv.verified_by,
+                                    sv.verified_at,
+                                    dr.decline_message,
+                                    dr.decline_created
+                                FROM seller s
+                                LEFT JOIN seller_verification sv 
+                                    ON s.seller_id = sv.seller_id
+                                LEFT JOIN decline_reasons dr 
+                                    ON dr.decline_id = sv.decline_id
+                                WHERE sv.IS_VERIFIED = 0
+                                ORDER BY s.seller_firstname ASC
+                                LIMIT $limit OFFSET $offset";
 
-        if ($result->num_rows > 0) {
-            echo "<table class='seller-table'>";
-            echo "<tr><th>Image</th><th>Firstname</th><th>File</th><th>Action</th></tr>";
+                        $result = $conn->query($sql);
 
-            while ($row = $result->fetch_assoc()) {
-                $json = htmlspecialchars(json_encode([
-                    'username' => $row['SELLER_USERNAME'],
-                    'firstname' => $row['SELLER_FIRSTNAME'],
-                    'lastname' => $row['SELLER_LASTNAME'],
-                    'contact' => $row['SELLER_CONTACTNUMBER'],
-                    'address' => $row['SELLER_ADDRESS'],
-                    'image' => './uploads/' . $row['SELLER_PROFILEIMAGE'],
-                    'id' => $row['SELLER_ID'],
-                    'middle' => $row['SELLER_MIDDLEINITIAL'],
-                    'password' => $row['SELLER_PASSWORD'],
-                    'legitimacy' => $row['SELLER_LEGITIMACY'],
-                    'legit' => $row['SELLER_LEGITIMACY']
-                ]));
+                        if ($result->num_rows > 0) {
+                            while ($row = $result->fetch_assoc()) {
+                                $displayFile = 'NO FILE';
+                                if (!empty($row['seller_legitimacy']) && $row['seller_legitimacy'] !== 'null') {
+                                    $filename = basename($row['seller_legitimacy']);
+                                    if (strlen($filename) > 20) {
+                                        $ext = pathinfo($filename, PATHINFO_EXTENSION);
+                                        $name = pathinfo($filename, PATHINFO_FILENAME);
+                                        $displayFile = substr($name, 0, 15) . '...' . ($ext ? '.' . $ext : '');
+                                    } else {
+                                        $displayFile = $filename;
+                                    }
+                                }
 
-                echo "<tr onclick='showUserPanel($json)'>";
-                echo "<td><img class='seller-image' data-id='" . $row['SELLER_ID'] . "' src='./uploads/" . ($row["SELLER_PROFILEIMAGE"]) . "' alt='Image'></td>";
-                echo "<td>" . htmlspecialchars($row["SELLER_FIRSTNAME"]) . "</td>";
-                echo "<td>" . htmlspecialchars($row["SELLER_LEGITIMACY"] ?? 'NO FILE') . "</td>";
-                echo '<td>
-     <button class="approve-btn" style="font-size:25px; color: green; border-radius: 10px; border: none;">
-        <i class="fa fa-check-circle"></i>
-    </button>
-    <button class="decline-btn" style="font-size:25px; margin-left: 20px; color: red; border-radius: 10px; border: none;">
-        <i class="fa fa-times-circle"></i>
-    </button>
-</td>';
-                echo "</tr>";
-            }
+                                echo "<tr class='seller-row' 
+                                    data-id='" . htmlspecialchars($row['seller_id']) . "'
+                                    data-username='" . htmlspecialchars($row['seller_username']) . "'
+                                    data-firstname='" . htmlspecialchars($row['seller_firstname']) . "'
+                                    data-lastname='" . htmlspecialchars($row['seller_lastname']) . "'
+                                    data-middle='" . htmlspecialchars($row['seller_middleinitial']) . "'
+                                    data-password='" . htmlspecialchars($row['seller_password']) . "'
+                                    data-contact='" . htmlspecialchars($row['seller_contactnumber']) . "'
+                                    data-address='" . htmlspecialchars($row['seller_address']) . "'
+                                    data-email='" . htmlspecialchars($row['seller_email']) . "'
+                                    data-image='./uploads/" . htmlspecialchars($row['seller_profileimage']) . "'
+                                    data-legitimacy='" . htmlspecialchars($row['seller_legitimacy'] ?? '') . "'>";
 
-            echo "</table>";
-        } else {
-            echo "No Sellers found.";
-        }
+                                echo "<td class='profile-cell'>";
+                                echo "<img src='./uploads/" . htmlspecialchars($row["seller_profileimage"]) . "' alt='Profile' class='profile-img'>";
+                                echo "</td>";
 
-        $conn->close();
-        ?>
+                                echo "<td class='name-cell'>" . htmlspecialchars($row["seller_firstname"] . " " . $row["seller_lastname"]) . "</td>";
+                                echo "<td class='username-cell'>@" . htmlspecialchars($row["seller_username"]) . "</td>";
+                                echo "<td class='contact-cell'>" . htmlspecialchars($row["seller_contactnumber"]) . "</td>";
+                                echo "<td class='address-cell'>" . htmlspecialchars($row["seller_address"]) . "</td>";
 
-        <div id="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:999;">
-            <div style="position: absolute; top: 20%; left: 40%; background:white; padding:20px; border-radius:10px; width:300px; margin:100px auto; text-align:center; font-weight: 800;">
-                <p id="modal-message" style="font-size:20px; font-family:Poppins;"></p>
-                <button id="confirm-btn" style="margin-right:10px; border-radius: 20px; background-color: green; padding: 10px 20px 10px; border: none; color: white; cursor: pointer;">Yes</button>
-                <button id="cancel-btn" style="margin-bottom: 10px; border-radius: 20px; background-color: red; padding: 10px 20px 10px; border: none; color: white; cursor: pointer;">Cancel</button>
+                                echo "<td class='file-cell'>";
+                                if ($displayFile === 'NO FILE') {
+                                    echo "<span class='no-file'>NO FILE</span>";
+                                } else {
+                                    echo "<span class='file-name' title='" . htmlspecialchars($row['seller_legitimacy'] ?? 'NO FILE') . "'>";
+                                    echo "<i class='fas fa-file-alt'></i> " . htmlspecialchars($displayFile);
+                                    echo "</span>";
+                                }
+                                echo "</td>";
+
+                                echo "<td class='actions-cell'>";
+                                echo "<button class='btn-approve' onclick='handleAction(\"approve\", " . $row['seller_id'] . ")'>";
+                                echo "<i class='fas fa-check'></i>";
+                                echo "</button>";
+                                echo "<button class='btn-decline' onclick='handleAction(\"decline\", " . $row['seller_id'] . ")'>";
+                                echo "<i class='fas fa-times'></i>";
+                                echo "</button>";
+                                echo "</td>";
+
+                                echo "</tr>";
+                            }
+                        } else {
+                            echo "<tr><td colspan='7' class='no-data-cell'>";
+                            echo "<div class='no-data'>";
+                            echo "<i class='fas fa-check-circle'></i>";
+                            echo "<h3>All caught up!</h3>";
+                            echo "<p>No pending verifications at the moment.</p>";
+                            echo "</div>";
+                            echo "</td></tr>";
+                        }
+                        ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Added pagination controls -->
+            <?php if ($totalPages > 1): ?>
+                <div class="pagination-container">
+                    <div class="pagination">
+                        <?php if ($page > 1): ?>
+                            <a href="?page=<?php echo $page - 1; ?>" class="pagination-btn">
+                                <i class="fas fa-chevron-left"></i> Previous
+                            </a>
+                        <?php endif; ?>
+
+                        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                            <a href="?page=<?php echo $i; ?>"
+                                class="pagination-btn <?php echo $i == $page ? 'active' : ''; ?>">
+                                <?php echo $i; ?>
+                            </a>
+                        <?php endfor; ?>
+
+                        <?php if ($page < $totalPages): ?>
+                            <a href="?page=<?php echo $page + 1; ?>" class="pagination-btn">
+                                Next <i class="fas fa-chevron-right"></i>
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="pagination-info">
+                        Showing <?php echo $offset + 1; ?>-<?php echo min($offset + $limit, $totalRecords); ?> of <?php echo $totalRecords; ?> results
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php $conn->close(); ?>
+        </main>
+
+        <!-- User Detail Modal -->
+        <div id="userDetailModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Seller Details</h2>
+                    <button class="close-btn" onclick="closeUserPanel()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="user-details">
+                        <div class="detail-section">
+                            <div class="detail-row">
+                                <label>ID:</label>
+                                <span id="detail-id"></span>
+                            </div>
+                            <div class="detail-row">
+                                <label>Username:</label>
+                                <span id="detail-username"></span>
+                            </div>
+                            <div class="detail-row">
+                                <label>Full Name:</label>
+                                <span id="detail-fullname"></span>
+                            </div>
+                            <div class="detail-row">
+                                <label>Contact:</label>
+                                <span id="detail-contactnum"></span>
+                            </div>
+                            <div class="detail-row">
+                                <label>Email Address:</label>
+                                <span id="detail-email"></span>
+                            </div>
+                            <div class="detail-row">
+                                <label>Address:</label>
+                                <span id="detail-address"></span>
+                            </div>
+                            <div class="detail-row">
+                                <label>Verification File:</label>
+                                <span id="detail-legitimacy"></span>
+                            </div>
+                        </div>
+                        <div class="profile-section">
+                            <div class="profile-image-container">
+                                <img id="detail-image" src="/placeholder.svg" alt="Profile Image" class="profile-image">
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
-
-        <div id="userDetailPanel" class="user-detail-panel">
-            <button class="close-btn" onclick="closeUserPanel()">
-                <</button>
-                    <div class="user-detail-content">
-                        <div class="user-info">
-                            <p><strong>ID:</strong> <span id="detail-id" style="margin-left: 30%;"></span></p>
-                            <p><strong>Password:</strong> <span id="detail-password" style="margin-left: 22%;"></span></p>
-                            <p><strong>Username:</strong> <span id="detail-username" style="margin-left: 21.3%;"></span></p>
-                            <p><strong>Firstname:</strong> <span id="detail-firstname" style="margin-left: 21.7%;"></span></p>
-                            <p><strong>Lastname:</strong> <span id="detail-lastname" style="margin-left: 21.7%;"></span></p>
-                            <p><strong>Middle Initial:</strong> <span id="detail-middleinit" style="margin-left: 18.2%;"></span></p>
-                            <p><strong>Contact Number:</strong> <span id="detail-contactnum" style="margin-left: 12.5%;"></span></p>
-                            <p><strong>Address:</strong> <span id="detail-address" style="margin-left: 23.8%;"></span></p>
-                            <p><strong>Legitimacy:</strong> <span id="detail-legitimacy" style="margin-left: 20.8%;"></span></p>
-                        </div>
-                        <div class="user-image-container">
-                            <img id="detail-image" src="" alt="Profile Image">
-                        </div>
+        <!-- Confirmation Modal -->
+        <div id="confirmModal" class="modal">
+            <div class="modal-content small">
+                <div class="modal-body text-center">
+                    <div class="confirmation-icon">
+                        <i id="confirm-icon" class="fas fa-question-circle"></i>
                     </div>
+                    <h3 id="modal-message">Confirm Action</h3>
+
+                    <!-- Decline reason (hidden by default) -->
+                    <div id="decline-reason-container" style="display:none; margin-top:10px;">
+                        <textarea id="decline-reason"
+                            placeholder="Enter reason for declining..."
+                            class="decline-textarea"
+                            style="width:100%; min-height:80px; padding:8px; border-radius:8px; border:1px solid #ccc;"></textarea>
+                    </div>
+
+                    <div class="modal-actions">
+                        <button id="confirm-btn" class="btn btn-primary">Yes</button>
+                        <button id="cancel-btn" class="btn btn-secondary">Cancel</button>
+                    </div>
+                </div>
+            </div>
         </div>
 
-    </div>
+        <script>
+            let currentAction = null;
+            let currentSellerId = null;
+
+            document.getElementById('searchInput').addEventListener('input', function(e) {
+                const searchTerm = e.target.value.toLowerCase();
+                const sellerRows = document.querySelectorAll('.seller-row');
+
+                sellerRows.forEach(row => {
+                    const name = row.querySelector('.name-cell').textContent.toLowerCase();
+                    const username = row.querySelector('.username-cell').textContent.toLowerCase();
+
+                    if (name.includes(searchTerm) || username.includes(searchTerm)) {
+                        row.style.display = 'table-row';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+
+            document.addEventListener("DOMContentLoaded", () => {
+                document.querySelectorAll(".seller-row").forEach(row => {
+                    row.addEventListener("click", (e) => {
+                        // Don't trigger if clicking on action buttons
+                        if (e.target.closest('.actions-cell')) return;
+
+                        const data = {
+                            id: row.dataset.id,
+                            username: row.dataset.username,
+                            firstname: row.dataset.firstname,
+                            lastname: row.dataset.lastname,
+                            middle: row.dataset.middle,
+                            password: row.dataset.password,
+                            contact: row.dataset.contact,
+                            address: row.dataset.address,
+                            image: row.dataset.image,
+                            email: row.dataset.email,
+                            legitimacy: row.dataset.legitimacy
+                        };
+                        showUserPanel(data);
+                    });
+                });
+            });
+
+            function showUserPanel(data) {
+                document.getElementById('detail-id').textContent = data.id;
+                document.getElementById('detail-username').textContent = data.username;
+                document.getElementById('detail-fullname').textContent = `${data.firstname} ${data.middle || ''} ${data.lastname}`.trim();
+                document.getElementById('detail-contactnum').textContent = data.contact;
+                document.getElementById('detail-address').textContent = data.address;
+                document.getElementById('detail-email').textContent = data.email;
+                document.getElementById('detail-image').src = data.image;
+
+                const legitimacyElement = document.getElementById('detail-legitimacy');
+                if (!data.legitimacy || data.legitimacy === "null") {
+                    legitimacyElement.innerHTML = '<span class="no-file">NO FILE</span>';
+                } else {
+                    const filename = data.legitimacy.split('/').pop();
+                    const displayName = filename.length > 30 ? filename.substring(0, 27) + '...' : filename;
+                    legitimacyElement.innerHTML = `
+                    <a href="${data.legitimacy}" download target="_blank" class="file-link">
+                        <i class="fas fa-download"></i> ${displayName}
+                    </a>`;
+                }
+
+                document.getElementById('userDetailModal').style.display = 'flex';
+            }
+
+            function closeUserPanel() {
+                document.getElementById('userDetailModal').style.display = 'none';
+            }
+
+            function handleAction(action, sellerId) {
+                currentAction = action;
+                currentSellerId = sellerId;
+
+                const modal = document.getElementById('confirmModal');
+                const message = document.getElementById('modal-message');
+                const icon = document.getElementById('confirm-icon');
+                const reasonContainer = document.getElementById('decline-reason-container');
+
+                if (action === 'approve') {
+                    message.textContent = 'Approve this seller?';
+                    icon.className = 'fas fa-check-circle';
+                    icon.style.color = '#10b981';
+                    reasonContainer.style.display = 'none'; // hide textarea
+                } else {
+                    message.textContent = 'Decline this seller?';
+                    icon.className = 'fas fa-times-circle';
+                    icon.style.color = '#ef4444';
+                    reasonContainer.style.display = 'block'; // show textarea
+                }
+
+                modal.style.display = 'flex';
+            }
+
+            document.getElementById('cancel-btn').addEventListener('click', function() {
+                document.getElementById('confirmModal').style.display = 'none';
+            });
+
+            document.getElementById('confirm-btn').addEventListener('click', function() {
+                if (!currentSellerId || !currentAction) {
+                    alert('Error: Missing seller ID or action');
+                    return;
+                }
+
+                let body = `seller_id=${encodeURIComponent(currentSellerId)}&action=${encodeURIComponent(currentAction)}`;
+
+                if (currentAction === 'decline') {
+                    const reason = document.getElementById('decline-reason').value.trim();
+                    if (!reason) {
+                        alert('Please provide a reason for declining.');
+                        return;
+                    }
+                    body += `&reason=${encodeURIComponent(reason)}`;
+                }
+
+                const confirmBtn = document.getElementById('confirm-btn');
+                const originalText = confirmBtn.textContent;
+                confirmBtn.textContent = 'Processing...';
+                confirmBtn.disabled = true;
+
+                fetch('update_seller_verification.php', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded'
+                        },
+                        body: body
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            alert(data.message);
+                            document.getElementById('confirmModal').style.display = 'none';
+                            location.reload();
+                        } else {
+                            alert('Error: ' + data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('An error occurred while processing your request. Please try again.');
+                    })
+                    .finally(() => {
+                        confirmBtn.textContent = originalText;
+                        confirmBtn.disabled = false;
+                    });
+            });
+
+            window.addEventListener('click', function(e) {
+                const userModal = document.getElementById('userDetailModal');
+                const confirmModal = document.getElementById('confirmModal');
+
+                if (e.target === userModal) {
+                    closeUserPanel();
+                }
+                if (e.target === confirmModal) {
+                    confirmModal.style.display = 'none';
+                }
+            });
+        </script>
 </body>
 
 </html>
-
-<script>
-    function showUserPanel(data) {
-        // Fill in the details
-        document.getElementById('detail-username').innerText = data.username;
-        document.getElementById('detail-firstname').innerText = data.firstname;
-        document.getElementById('detail-lastname').innerText = data.lastname;
-        document.getElementById('detail-contactnum').innerText = data.contact;
-        document.getElementById('detail-address').innerText = data.address;
-        document.getElementById('detail-image').src = data.image;
-        document.getElementById('detail-id').innerText = data.id;
-        document.getElementById('detail-middleinit').innerText = data.middle;
-        document.getElementById('detail-password').innerText = data.password;
-        if (!data.legitimacy || data.legitimacy === "null") {
-            document.getElementById('detail-legitimacy').innerText = "NO FILE";
-        } else {
-            document.getElementById('detail-legitimacy').innerHTML = `
-        <a href="${data.legitimacy}" download target="_blank" style="text-decoration: none; color: #4b9deb;">
-            Download File
-        </a>`;
-        }
-
-        // Show the panel
-        document.getElementById('userDetailPanel').style.display = 'block';
-    }
-
-    function closeUserPanel() {
-        document.getElementById('userDetailPanel').style.display = 'none';
-    }
-
-    document.addEventListener("DOMContentLoaded", function() {
-        const modal = document.getElementById("modal");
-        const modalMessage = document.getElementById("modal-message");
-        const cancelBtn = document.getElementById("cancel-btn");
-        const confirmBtn = document.getElementById("confirm-btn");
-
-        let currentAction = null;
-        let currentSellerId = null;
-
-        document.addEventListener("click", function(e) {
-            if (e.target.closest(".approve-btn")) {
-                e.stopPropagation();
-                currentAction = "approve";
-                currentSellerId = e.target.closest("tr").querySelector("td:nth-child(1) img").dataset.id;
-                modalMessage.textContent = "APPROVE SELLER?";
-                modal.style.display = "block";
-                document.getElementById('userDetailPanel').style.display = 'none';
-            }
-            if (e.target.closest(".decline-btn")) {
-                e.stopPropagation();
-                currentAction = "decline";
-                currentSellerId = e.target.closest("tr").querySelector("td:nth-child(1) img").dataset.id;
-                modalMessage.textContent = "DECLINE SELLER?";
-                modal.style.display = "block";
-                document.getElementById('userDetailPanel').style.display = 'none';
-            }
-        });
-
-        cancelBtn.addEventListener("click", function() {
-            modal.style.display = "none";
-        });
-
-        confirmBtn.addEventListener("click", function() {
-            if (!currentSellerId || !currentAction) return;
-
-            fetch("update_seller_verification.php", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/x-www-form-urlencoded"
-                    },
-                    body: `seller_id=${encodeURIComponent(currentSellerId)}&action=${encodeURIComponent(currentAction)}`
-                })
-                .then(res => res.text())
-                .then(data => {
-                    alert(data);
-                    modal.style.display = "none";
-                    location.reload(); // refresh to see updated list
-                })
-                .catch(err => console.error(err));
-        });
-    });
-</script>
