@@ -119,7 +119,7 @@ unset($_SESSION['errors'], $_SESSION['old']);
       }
     });
 
-    // === IMPROVED: Inject All PHP Validation Errors ===
+    //  IMPROVED: Inject All PHP Validation Errors ===
     const errors = <?= json_encode($errors) ?>;
     for (const [field, msg] of Object.entries(errors)) {
       const input = document.getElementById(field);

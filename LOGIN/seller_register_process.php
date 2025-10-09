@@ -117,7 +117,6 @@ if (empty($errors)) {
     // WARNING: Storing passwords as plain text is a major security risk.
     // (Reminder: Use password_hash() for security.)
     
-    // CRITICAL FIX: Add 's' to the type string and $email to the variable list (10 total variables/placeholders).
     $stmt->bind_param("ssssssssss", 
         $username, 
         $password, 
