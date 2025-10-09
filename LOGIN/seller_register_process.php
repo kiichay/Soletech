@@ -108,8 +108,7 @@ if (!isset($_FILES['document']) || $_FILES['document']['error'] !== UPLOAD_ERR_O
 
 // === INSERT INTO DATABASE ===
 if (empty($errors)) {
-    // CRITICAL FIX: Add 'seller_email' to the column list and a '?' to the VALUES list.
-    // This is required because the column is NOT NULL in the database.
+
     $sql = "INSERT INTO seller (seller_username, seller_password, seller_firstname, seller_lastname, seller_middleInitial, seller_contactnumber, seller_address, seller_profileImage, seller_legitimacy, seller_email) 
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     
