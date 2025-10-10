@@ -4,14 +4,14 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
-// --- MODIFICATION START ---
+
 // Start the session to access session variables
 session_start();
 // Get the success message from the session if it exists
 $success = $_SESSION['success'] ?? null;
 // Unset the message so it doesn't show again on page refresh
 unset($_SESSION['success']);
-// --- MODIFICATION END ---
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -20,7 +20,9 @@ unset($_SESSION['success']);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - SOLETECH</title>
     <link rel="stylesheet" href="login.css">
+    <link rel="stylesheet" href="forgotpass.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 </head>
 <body>
     <div class="main-container">
@@ -52,16 +54,20 @@ unset($_SESSION['success']);
                 <input type="text" id="username" name="username" placeholder="Username" required>
 
                 <label for="password">Password :</label>
-                <input type="password" id="password" name="password" placeholder="••••••" required>
+                <div class="password-container">
+                    <input type="password" id="password" name="password" placeholder="••••••" required style="padding-right: 50px;">
+                    <button type="button" id="togglePassword">
+                        <i class="fas fa-eye" id="eyeIcon"></i>
+                    </button>
+                </div>
 
                 <button type="submit">Login</button>
             </form>
 
-            <div class="forgot=pass">
+           <div class="forgot-pass">
+                <a href="#" id="forgot-link">Forgot Password?</a>
+           </div>
 
-                <a href="forgotpass.php"> Forgot Password? </a>
-
-            </div>
 
             <div class="signup-section">
                 <p>Don't have an account? <a href="#" id="signup-link">Signup</a></p>
@@ -75,6 +81,20 @@ unset($_SESSION['success']);
                     </select>
                 </div>
             </div>
+        </div>          
+    </div>
+
+    <!-- Forgot Password Modal -->
+    <div id="forgotModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" id="closeModal">&times;</span>
+            <h2>Forgot Password</h2>
+            <form id="forgotForm" method="POST">
+            <label for="email">Enter Gmail:</label>
+            <input type="email" name="email" id="email" required>
+            <button type="submit">Send Password</button>
+            </form>
+            <p id="forgotMsg"></p>
         </div>
     </div>
 
@@ -82,6 +102,11 @@ unset($_SESSION['success']);
         const signupLink = document.getElementById('signup-link');
         const roleDropdown = document.getElementById('role-dropdown');
         const roleSelect = document.getElementById('role-select');
+        const modal = document.getElementById("forgotModal");
+        const link = document.getElementById("forgot-link");
+        const closeBtn = document.getElementById("closeModal");
+        const form = document.getElementById("forgotForm");
+        const msg = document.getElementById("forgotMsg");
 
         signupLink.addEventListener('click', function(event) {
             event.preventDefault();
@@ -96,6 +121,40 @@ unset($_SESSION['success']);
                 window.location.href = 'buyer_register.php';
             }
         });
+
+        link.onclick = (e) => { e.preventDefault(); modal.style.display = "block"; };
+        closeBtn.onclick = () => { modal.style.display = "none"; msg.innerHTML = ""; };
+        window.onclick = (e) => { if (e.target == modal) { modal.style.display = "none"; msg.innerHTML = ""; } };
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            msg.innerHTML = "Sending...";
+            let formData = new FormData(form);
+            let res = await fetch("forgotpass.php", { method: "POST", body: formData });
+            let data = await res.json();
+            msg.innerHTML = data.message;
+            msg.style.color = data.status === "success" ? "green" : "red";
+        };
+
+        /* ... your existing scripts for signup/forgot password ... */
+
+        // 👁️ Toggle password visibility
+        document.getElementById("togglePassword").addEventListener("click", function() {
+            const passwordField = document.getElementById("password"); // Targeting the password field
+            const eyeIcon = document.getElementById("eyeIcon");       // Targeting the icon
+
+            if (passwordField.type === "password") {
+                passwordField.type = "text";
+                // Change from 'eye' to 'eye-slash' (hidden)
+                eyeIcon.classList.replace("fa-eye", "fa-eye-slash");
+            } else {
+                passwordField.type = "password";
+                // Change from 'eye-slash' back to 'eye' (visible)
+                eyeIcon.classList.replace("fa-eye-slash", "fa-eye");
+            }
+        });
+
+        
     </script>
 </body>
 </html>

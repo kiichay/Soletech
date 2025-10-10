@@ -1,0 +1,4 @@
+TO DO:
+
+WHEN THE ORDER PICKUP IS UP TO DATE, it will inform the buyer, to extend the date or cancel the order.
+

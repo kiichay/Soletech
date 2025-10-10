@@ -5,6 +5,8 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+$seller_id = $_SESSION['user_id'];
+
 $user_id = $_SESSION['user_id'];
 $plan_id = $_GET['plan_id'] ?? null;
 
@@ -20,7 +22,7 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $planCheck = $pdo->prepare("SELECT id FROM subscription_plans WHERE id = ?");
 $planCheck->execute([$plan_id]);
 if (!$planCheck->fetch()) {
-    echo "<div class='card error'><h2>Subscription plan not found. Please contact support.</h2></div>";
+    echo "<div class='card error'><h2>Subscription plan not found. Please contact admin support.</h2></div>";
     exit;
 }
 
@@ -166,6 +168,38 @@ $data = json_decode($response, true);
                                SET payment_status = 'success' 
                                WHERE transaction_id = ?");
                 $stmt->execute([$session_id]);
+
+                // Fetch subscription plan name
+                $plan_stmt = $pdo->prepare("SELECT name FROM subscription_plans WHERE id = ?");
+                $plan_stmt->execute([$plan_id]);
+                $plan_row = $plan_stmt->fetch(PDO::FETCH_ASSOC);
+                $subscription_plan = $plan_row ? $plan_row['name'] : 'Unknown';
+
+                // Fetch seller name
+                $seller_stmt = $pdo->prepare("SELECT CONCAT(
+                                                UCASE(LEFT(seller_firstname, 1)), 
+                                                LCASE(SUBSTRING(seller_firstname, 2)), 
+                                                ' ', 
+                                                UCASE(LEFT(seller_lastname, 1)), 
+                                                LCASE(SUBSTRING(seller_lastname, 2))
+                                            ) AS seller_name
+                                            FROM seller
+                                            WHERE seller_id = ?
+                                        ");
+                $seller_stmt->execute([$seller_id]);
+                $seller_row = $seller_stmt->fetch(PDO::FETCH_ASSOC);
+                $seller_name = $seller_row ? $seller_row['seller_name'] : 'Unknown Seller';
+
+                // Build message safely
+                $message = "$seller_name has purchased a $subscription_plan Plan";
+
+                // Insert into admin_notification
+                $stmt = $pdo->prepare("INSERT INTO admin_notifications (title, message, type, link)
+                                        VALUES ('New Subscription Payment', ?, 'subscription', '/admin_subscription.php')
+                                    ");
+                $stmt->execute([$message]);
+
+
 
                 // Calculate next billing date
                 $next_billing = date('Y-m-d', strtotime("+1 month"));

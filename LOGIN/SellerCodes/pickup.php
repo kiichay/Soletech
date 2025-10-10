@@ -29,8 +29,8 @@ $sql = "SELECT
         FROM CHECKOUT c
         LEFT JOIN CHECKOUT_ITEMS ci ON ci.checkout_id = c.checkout_id
         LEFT JOIN items i ON ci.product_id = i.shoe_id
-        WHERE i.seller_id = ? AND c.status = 'To Receive'
-        ORDER BY c.PAYMETHOD_DATE ASC";  // ✅ safer than alias in ORDER BY
+        WHERE i.seller_id = ? AND c.status = 'Completed' AND c.payment_method LIKE '%pickup'
+        ORDER BY c.PAYMETHOD_DATE ASC;";  // ✅ safer than alias in ORDER BY
 
 $stmt = $mysqli->prepare($sql);
 if (!$stmt) {

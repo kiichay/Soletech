@@ -108,13 +108,51 @@ if (!isset($_FILES['document']) || $_FILES['document']['error'] !== UPLOAD_ERR_O
 
 // === INSERT INTO DATABASE ===
 if (empty($errors)) {
-    $stmt = $conn->prepare("INSERT INTO seller (seller_username, seller_password, seller_firstname, seller_lastname, seller_middleInitial, seller_contactnumber, seller_address, seller_profileImage, seller_legitimacy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
+    $sql = "INSERT INTO seller (seller_username, seller_password, seller_firstname, seller_lastname, seller_middleInitial, seller_contactnumber, seller_address, seller_profileImage, seller_legitimacy, seller_email) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    
+    $stmt = $conn->prepare($sql);
     
     // WARNING: Storing passwords as plain text is a major security risk.
-    // This is implemented as per your request to not use hashing.
-    $stmt->bind_param("sssssssss", $username, $password, $firstname, $lastname, $middleinitial, $contactnumber, $address, $profileImagePath, $documentPath);
+    // (Reminder: Use password_hash() for security.)
     
+    $stmt->bind_param("ssssssssss", 
+        $username, 
+        $password, 
+        $firstname, 
+        $lastname, 
+        $middleinitial, 
+        $contactnumber, 
+        $address, 
+        $profileImagePath, 
+        $documentPath,
+        $email // <-- This is the value for seller_email
+    );
+    
+    // This is line 117
     if ($stmt->execute()) {
+
+        $seller_id = $stmt->insert_id;
+
+        // ✅ Step 2: Insert into seller_verification
+        $sqlVerification = "INSERT INTO seller_verification 
+                                    (SELLER_ID, IS_VERIFIED, VERIFIED_BY, VERIFIED_AT, DECLINE_ID)
+                                VALUES (?, 0, NULL, NULL, NULL)";
+        $stmtVerification = $conn->prepare($sqlVerification);
+        if ($stmtVerification) {
+            $stmtVerification->bind_param("i", $seller_id);
+            $stmtVerification->execute();
+            $stmtVerification->close();
+        }
+
+        $notifVerification = "INSERT INTO admin_notifications (title, message, type, link)
+                              VALUES ('New Seller Verification Request', 'A new seller has submitted documents for verification.', 'verification', '/admin_verification.php'
+                            )";
+        $Verification = $conn->prepare($notifVerification);
+        $Verification->execute();
+        $Verification->close();
+
         $_SESSION['success'] = "Seller account created successfully! You may now log in.";
         $stmt->close();
         $conn->close();
@@ -122,9 +160,10 @@ if (empty($errors)) {
         exit;
     } else {
         // Generic error for database insertion failure
-        $errors['general'] = "Could not create account. Please try again later.";
+        $errors['general'] = "Could not create account. Please try again later. Database Error: " . $stmt->error;
     }
 }
+
 
 // === REDIRECT WITH ERRORS ===
 // If we reach here, it means there were errors.

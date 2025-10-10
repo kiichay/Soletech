@@ -28,6 +28,35 @@ $payment_status = "success";
 $stmt = $pdo->prepare(" INSERT INTO payments (user_id, plan_id, amount, payment_method, payment_status, transaction_id) VALUES (?, ?, ?, ?, ?, ?) ");
 $stmt->execute([$user_id, $plan_id, $plan['price'], $payment_method, $payment_status, $transaction_id]);
 
+$plan_stmt = $pdo->prepare("SELECT name FROM subscription_plans WHERE id = ?");
+$plan_stmt->execute([$plan_id]);
+$plan_row = $plan_stmt->fetch(PDO::FETCH_ASSOC);
+$subscription_plan = $plan_row ? $plan_row['name'] : 'Unknown';
+
+// Fetch seller name
+$seller_stmt = $pdo->prepare("SELECT CONCAT(
+                                                UCASE(LEFT(seller_firstname, 1)), 
+                                                LCASE(SUBSTRING(seller_firstname, 2)), 
+                                                ' ', 
+                                                UCASE(LEFT(seller_lastname, 1)), 
+                                                LCASE(SUBSTRING(seller_lastname, 2))
+                                            ) AS seller_name
+                                            FROM seller
+                                            WHERE seller_id = ?
+                                        ");
+$seller_stmt->execute([$user_id]);
+$seller_row = $seller_stmt->fetch(PDO::FETCH_ASSOC);
+$seller_name = $seller_row ? $seller_row['seller_name'] : 'Unknown Seller';
+
+// Build message safely
+$message = "$seller_name has purchased a $subscription_plan Plan";
+
+// Insert into admin_notification
+$stmt = $pdo->prepare("INSERT INTO admin_notifications (title, message, type, link)
+                                        VALUES ('New Subscription Payment', ?, 'subscription', '/admin_subscription.php')
+                                    ");
+$stmt->execute([$message]);
+
 $next_billing = date('Y-m-d', strtotime("+1 month"));
 
 $userCheck = $pdo->prepare("SELECT seller_id FROM users WHERE seller_id = ?");

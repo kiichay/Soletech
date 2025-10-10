@@ -234,9 +234,9 @@ input#document[type="file"] {
     text-decoration: underline;
 }
 
-/* ===========================
+/*
     Responsive
-=========================== */
+ */
 @media (max-width: 900px) {
     .main-container {
         flex-direction: column;
