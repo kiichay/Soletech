@@ -94,6 +94,9 @@ $address  = $buyer['buyer_address'] ?? '';
   </div>
 </div>
 
+
+
+
 <!-- ============ Edit Account Modal (with avatar preview) ============ -->
 <div id="editAccountModal" class="modal" aria-hidden="true">
   <div class="modal-content edit-card">

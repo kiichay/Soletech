@@ -127,9 +127,9 @@ if (!$is_pickup) {
     $province = trim(strip_tags($data['province'] ?? ''));
     $city = trim(strip_tags($data['city'] ?? ''));
     $barangay = trim(strip_tags($data['barangay'] ?? ''));
-    $postal_code = trim(strip_tags($data['postal_code'] ?? ''));
+    // $postal_code = trim(strip_tags($data['postal_code'] ?? ''));
     $street_address = trim(strip_tags($data['street_address'] ?? ''));
-    $address_label = trim(strip_tags($data['address_label'] ?? 'Home'));
+    // $address_label = trim(strip_tags($data['address_label'] ?? 'Home'));
 }
 
 // Validate payment method format
@@ -158,7 +158,6 @@ if (!$is_pickup) {
         'province' => $province,
         'city' => $city,
         'barangay' => $barangay,
-        'postal_code' => $postal_code,
         'street_address' => $street_address
     ]);
 }
@@ -273,14 +272,14 @@ try {
     } else {
         // For delivery orders - full address details including full_name
         $stmt_checkout = $conn->prepare("INSERT INTO checkout (
-            cart_id, buyer_id, full_name, phone_number, region, province, city, barangay, 
-            postal_code, street_address, address_label, payment_method, subtotal, total, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')");
-        
-        $stmt_checkout->bind_param("isssssssssssdd",
-            $cart_id, $buyer_id, $full_name, $phone_number, $region, $province, $city, $barangay,
-            $postal_code, $street_address, $address_label, $payment_method, $subtotal, $total
-        );
+        cart_id, buyer_id, full_name, phone_number, region, province, city, barangay, 
+        street_address, payment_method, subtotal, total, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')");
+
+    $stmt_checkout->bind_param("isssssssssdd",
+        $cart_id, $buyer_id, $full_name, $phone_number, $region, $province, $city, $barangay,
+        $street_address, $payment_method, $subtotal, $total
+    );
     }
 
     if ($stmt_checkout === false) {

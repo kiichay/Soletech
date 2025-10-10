@@ -1,6 +1,5 @@
 // =====================================================
-// BUYER PRODUCTS SYSTEM - COMPLETE & ORGANIZED
-// Version: 2.0 - Cleaned & Optimized
+// BUYER PRODUCTS SYSTEM 
 // =====================================================
 
 (function() {
@@ -51,6 +50,7 @@
             setupEventListeners();
             setupCartSystem();
             setupCheckoutSystem();
+            initializePagination();
             
             setTimeout(loadCartCount, 500);
             
@@ -665,17 +665,17 @@
         const finalPrice = wholesaleInfo.finalPrice;
         const wholesaleDiscountPercent = Math.round(wholesaleInfo.discount);
         
-        if (saleDiscountPercent > 0 || wholesaleDiscountPercent > 0) {
-            let message = '';
-            if (saleDiscountPercent > 0 && wholesaleDiscountPercent > 0) {
-                message = `Sale ${saleDiscountPercent}% + Bulk ${wholesaleDiscountPercent}% discounts applied!`;
-            } else if (saleDiscountPercent > 0) {
-                message = `Sale discount ${saleDiscountPercent}% applied!`;
-            } else {
-                message = `Bulk discount ${wholesaleDiscountPercent}% applied!`;
-            }
-            showModalToast(message, 'success');
-        }
+        // if (saleDiscountPercent > 0 || wholesaleDiscountPercent > 0) {
+        //     let message = '';
+        //     if (saleDiscountPercent > 0 && wholesaleDiscountPercent > 0) {
+        //         message = `Sale ${saleDiscountPercent}% + Bulk ${wholesaleDiscountPercent}% discounts applied!`;
+        //     } else if (saleDiscountPercent > 0) {
+        //         message = `Sale discount ${saleDiscountPercent}% applied!`;
+        //     } else {
+        //         message = `Bulk discount ${wholesaleDiscountPercent}% applied!`;
+        //     }
+        //     showModalToast(message, 'success');
+        // }
         
         const buyNowItem = {
             cart_item_id: `buynow_${Date.now()}`,
@@ -705,7 +705,7 @@
             checkoutItems = [buyNowItem];
         }
         
-        showModalToast('Preparing checkout...', 'info');
+        // showModalToast('Preparing checkout...', 'info');
         
         setTimeout(() => {
             closeProductModal();
@@ -1284,7 +1284,7 @@
     }
 
 // =====================================================
-// IMAGE NAVIGATION & REVIEWS (CONTINUED...)
+// IMAGE NAVIGATION
 // =====================================================
 
 function previousImage() {
@@ -1577,8 +1577,7 @@ function getInitials(name) {
 }
 
 // =====================================================
-// CHECKOUT SYSTEM // =====================================================
-// CHECKOUT SYSTEM - CONTINUATION & COMPLETION
+// CHECKOUT SYSTEM 
 // =====================================================
 
 function setupCheckoutButton() {
@@ -1627,31 +1626,18 @@ async function fetchProductDataForCheckout(cartItems) {
     
     for (const item of cartItems) {
         try {
-            const productCard = document.querySelector(`[data-product-id="${item.product_id}"]`);
-            
-            let wholesaleTiers = '';
-            let saleDiscount = 0;
-            
-            if (productCard) {
-                wholesaleTiers = productCard.dataset.wholesaleTiers || '';
-                saleDiscount = Math.round(parseFloat(productCard.dataset.productSale) || 0);
-            }
-            
+            // ✅ USE DISCOUNT DATA ALREADY IN CART ITEM - DON'T RECALCULATE
             const originalPrice = Math.round(parseFloat(item.original_price || item.product_price));
-            let priceAfterSale = originalPrice;
+            const finalPrice = Math.round(parseFloat(item.product_price));
+            const saleDiscount = Math.round(parseFloat(item.sale_discount) || 0);
+            const wholesaleDiscount = Math.round(parseFloat(item.wholesale_discount) || 0);
+            const quantity = parseInt(item.quantity);
             
+            // Calculate price after sale (if any)
+            let priceAfterSale = originalPrice;
             if (saleDiscount > 0) {
                 priceAfterSale = Math.round(originalPrice * (1 - saleDiscount / 100));
             }
-            
-            const wholesaleInfo = calculateWholesaleDiscountForCart(
-                parseInt(item.quantity), 
-                priceAfterSale, 
-                wholesaleTiers
-            );
-            
-            const finalPrice = wholesaleInfo.finalPrice;
-            const wholesaleDiscount = Math.round(wholesaleInfo.discount);
             
             const enrichedItem = {
                 cart_item_id: item.cart_item_id,
@@ -1667,17 +1653,18 @@ async function fetchProductDataForCheckout(cartItems) {
                 is_custom_color: item.is_custom_color,
                 custom_color_details: item.custom_color_details || '',
                 general_customization: item.general_customization || '',
-                special_request: item.special_request || '',
-                quantity: parseInt(item.quantity),
+                special_request: item.special_request || item.general_customization || item.custom_color_details || '',
+                quantity: quantity,
                 sale_discount: saleDiscount,
                 wholesale_discount: wholesaleDiscount,
-                item_subtotal: finalPrice * parseInt(item.quantity),
-                original_subtotal: originalPrice * parseInt(item.quantity)
+                item_subtotal: finalPrice * quantity,
+                original_subtotal: originalPrice * quantity
             };
             
             enrichedItems.push(enrichedItem);
         } catch (error) {
             console.error(`Error processing item ${item.product_id}:`, error);
+            // Fallback: use item data as-is
             enrichedItems.push({
                 ...item,
                 product_price: Math.round(parseFloat(item.product_price)),
@@ -1794,8 +1781,8 @@ function closeCheckoutModal() {
     const subtotalEl = document.getElementById('checkoutSubtotal');
     const totalEl = document.getElementById('checkoutTotal');
     
-    if (subtotalEl) subtotalEl.textContent = '₱0.00';
-    if (totalEl) totalEl.textContent = '₱0.00';
+    if (subtotalEl) subtotalEl.textContent = '₱0';
+    if (totalEl) totalEl.textContent = '₱0';
 }
 
 function renderOrderedItems() {
@@ -1922,10 +1909,10 @@ function updateCheckoutTotals(originalTotal, finalTotal, discountDetails = []) {
                 discountHTML += `
                     <div style="display: flex; justify-content: space-between; padding: 4px 0;">
                         <span style="color: #5d4037; font-size: 13px;">
-                            Discount Sale (${item.productName}):
+                            Discount Sale :
                         </span>
                         <span style="color: #8B4513; font-size: 13px; font-weight: 600;">
-                            -${item.saleDiscount}%
+                            - ${item.saleDiscount}%
                         </span>
                     </div>
                 `;
@@ -1937,10 +1924,10 @@ function updateCheckoutTotals(originalTotal, finalTotal, discountDetails = []) {
                 discountHTML += `
                     <div style="display: flex; justify-content: space-between; padding: 4px 0;">
                         <span style="color: #5d4037; font-size: 13px;">
-                            Discount Bulk (${item.productName}):
+                            Discount Bulk :
                         </span>
                         <span style="color: #8B4513; font-size: 13px; font-weight: 600;">
-                            -${item.wholesaleDiscount}%
+                            - ${item.wholesaleDiscount}%
                         </span>
                     </div>
                 `;
@@ -2135,7 +2122,7 @@ function placeOrder() {
     const isDelivery = finalPaymentMethod.includes('delivery');
     
     let fullName = '', phoneNumber = '', region = '', province = '';
-    let city = '', barangay = '', postalCode = '', streetAddress = '', addressLabel = 'Home';
+    let city = '', barangay = '', streetAddress = '';
 
     if (isDelivery) {
         fullName = document.getElementById('fullName')?.value?.trim();
@@ -2150,9 +2137,7 @@ function placeOrder() {
         province = provinceSelect?.options[provinceSelect.selectedIndex]?.text?.trim();
         city = citySelect?.options[citySelect.selectedIndex]?.text?.trim();
         barangay = barangaySelect?.options[barangaySelect.selectedIndex]?.text?.trim();
-        postalCode = document.querySelector('input[name="postal_code"]')?.value?.trim();
         streetAddress = document.querySelector('input[name="street_address"]')?.value?.trim();
-        addressLabel = document.querySelector('input[name="address_label"]:checked')?.value || 'Home';
 
         const missingFields = [];
         if (!fullName) missingFields.push('Full Name');
@@ -2161,7 +2146,6 @@ function placeOrder() {
         if (!province || province === 'Select Province') missingFields.push('Province');
         if (!city || city === 'Select City') missingFields.push('City');
         if (!barangay || barangay === 'Select Barangay') missingFields.push('Barangay');
-        if (!postalCode) missingFields.push('Postal Code');
         if (!streetAddress) missingFields.push('Street Address');
 
         if (missingFields.length > 0) {
@@ -2208,9 +2192,7 @@ function placeOrder() {
         province: isDelivery ? province : '',
         city: isDelivery ? city : '',
         barangay: isDelivery ? barangay : '',
-        postal_code: isDelivery ? postalCode : '',
         street_address: isDelivery ? streetAddress : '',
-        address_label: isDelivery ? addressLabel : '',
         payment_method: finalPaymentMethod,
         subtotal: subtotal,
         total: subtotal,
@@ -2355,9 +2337,7 @@ function saveAddress() {
             code: document.getElementById('barangay')?.value || '',
             text: document.getElementById('barangay')?.options[document.getElementById('barangay')?.selectedIndex]?.text || ''
         },
-        postalCode: document.querySelector('input[name="postal_code"]')?.value?.trim() || '',
         streetAddress: document.querySelector('input[name="street_address"]')?.value?.trim() || '',
-        addressLabel: document.querySelector('input[name="address_label"]:checked')?.value || 'Home',
         savedAt: new Date().toISOString()
     };
 
@@ -2379,19 +2359,9 @@ function loadSavedAddress() {
         if (phoneField) phoneField.value = addressData.phoneNumber;
     }
 
-    if (addressData.postalCode) {
-        const postalField = document.querySelector('input[name="postal_code"]');
-        if (postalField) postalField.value = addressData.postalCode;
-    }
-
     if (addressData.streetAddress) {
         const streetField = document.querySelector('input[name="street_address"]');
         if (streetField) streetField.value = addressData.streetAddress;
-    }
-
-    if (addressData.addressLabel) {
-        const labelRadio = document.querySelector(`input[name="address_label"][value="${addressData.addressLabel}"]`);
-        if (labelRadio) labelRadio.checked = true;
     }
 
     loadLocationCascade(addressData);
@@ -3148,6 +3118,186 @@ function escapeHtml(text) {
 }
 
 // =====================================================
+// BUYER PRODUCTS SYSTEM WITH PAGINATION
+// =====================================================
+
+const ITEMS_PER_PAGE = 8;
+let currentPage = 1;
+let allProducts = [];
+let filteredProducts = [];
+
+function initializePagination() {
+    const productList = document.querySelector('.product-list');
+    if (!productList) {
+        console.log('No product list found');
+        return;
+    }
+    
+    allProducts = Array.from(productList.querySelectorAll('.product-item'));
+    filteredProducts = [...allProducts];
+    
+    if (allProducts.length === 0) {
+        console.log('No products found');
+        return;
+    }
+    
+    console.log(`✅ Pagination initialized with ${allProducts.length} products`);
+    
+    createPaginationControls();
+    showPage(1);
+}
+
+function createPaginationControls() {
+    const mainContent = document.querySelector('.main-content');
+    if (!mainContent) return;
+    
+    const existingPagination = document.querySelector('.pagination-container');
+    if (existingPagination) {
+        existingPagination.remove();
+    }
+    
+    const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE);
+    
+    if (totalPages <= 1) {
+        return;
+    }
+    
+    const paginationHTML = `
+        <div class="pagination-container">
+            <button class="pagination-btn prev-btn" onclick="window.changePage(-1)">
+                ←
+            </button>
+            <div id="pageNumbers" class="page-numbers"></div>
+            <button class="pagination-btn next-btn" onclick="window.changePage(1)">
+                →
+            </button>
+        </div>
+    `;
+    
+    mainContent.insertAdjacentHTML('beforeend', paginationHTML);
+    updatePageNumbers();
+}
+
+function showPage(page) {
+    const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE);
+    
+    if (page < 1) page = 1;
+    if (page > totalPages) page = totalPages;
+    
+    currentPage = page;
+    
+    allProducts.forEach(product => {
+        product.style.display = 'none';
+    });
+    
+    const startIndex = (page - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    
+    const productsToShow = filteredProducts.slice(startIndex, endIndex);
+    productsToShow.forEach(product => {
+        product.style.display = 'block';
+    });
+    
+    updatePaginationControls();
+    
+    const categoryNav = document.querySelector('.category-navbar');
+    if (categoryNav) {
+        categoryNav.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+}
+
+function changePage(direction) {
+    const newPage = currentPage + direction;
+    showPage(newPage);
+}
+
+function goToPage(page) {
+    showPage(page);
+}
+
+function updatePaginationControls() {
+    const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE);
+    
+    const currentPageNum = document.getElementById('currentPageNum');
+    const totalPagesEl = document.getElementById('totalPages');
+    
+    if (currentPageNum) currentPageNum.textContent = currentPage;
+    if (totalPagesEl) totalPagesEl.textContent = totalPages;
+    
+    const prevBtn = document.querySelector('.prev-btn');
+    const nextBtn = document.querySelector('.next-btn');
+    
+    if (prevBtn) {
+        prevBtn.disabled = currentPage === 1;
+    }
+    
+    if (nextBtn) {
+        nextBtn.disabled = currentPage === totalPages;
+    }
+    
+    updatePageNumbers();
+}
+
+function updatePageNumbers() {
+    const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE);
+    const pageNumbersContainer = document.getElementById('pageNumbers');
+    
+    if (!pageNumbersContainer) return;
+    
+    let pagesHTML = '';
+    
+    let startPage = Math.max(1, currentPage - 2);
+    let endPage = Math.min(totalPages, currentPage + 2);
+    
+    if (currentPage <= 3) {
+        endPage = Math.min(5, totalPages);
+    }
+    
+    if (currentPage >= totalPages - 2) {
+        startPage = Math.max(1, totalPages - 4);
+    }
+    
+    if (startPage > 1) {
+        pagesHTML += `<button class="pagination-btn" onclick="window.goToPage(1)">1</button>`;
+        if (startPage > 2) {
+            pagesHTML += `<span style="padding: 0 8px; color: #5a3d2b; user-select: none;">...</span>`;
+        }
+    }
+    
+    for (let i = startPage; i <= endPage; i++) {
+        const activeClass = i === currentPage ? 'active' : '';
+        pagesHTML += `<button class="pagination-btn ${activeClass}" onclick="window.goToPage(${i})">${i}</button>`;
+    }
+    
+    if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+            pagesHTML += `<span style="padding: 0 8px; color: #5a3d2b; user-select: none;">...</span>`;
+        }
+        pagesHTML += `<button class="pagination-btn" onclick="window.goToPage(${totalPages})">${totalPages}</button>`;
+    }
+    
+    pageNumbersContainer.innerHTML = pagesHTML;
+}
+
+function filterProducts(category) {
+    if (category === 'All' || !category) {
+        filteredProducts = [...allProducts];
+    } else {
+        filteredProducts = allProducts.filter(product => {
+            const productCategory = product.dataset.category || '';
+            return productCategory.toLowerCase() === category.toLowerCase();
+        });
+    }
+    
+    currentPage = 1;
+    createPaginationControls();
+    showPage(1);
+}
+
+
+// =====================================================
 // GLOBAL EXPORTS - MAKE FUNCTIONS AVAILABLE
 // =====================================================
 
@@ -3233,6 +3383,13 @@ window.showModalToast = showModalToast;
 window.showModalMessage = showModalMessage;
 window.clearModalMessage = clearModalMessage;
 window.clearAllModalMessages = clearAllModalMessages;
+
+// Pagination Functions
+window.showPage = showPage;
+window.changePage = changePage;
+window.goToPage = goToPage;
+window.filterProducts = filterProducts;
+window.initializePagination = initializePagination;
 
 // Make buyer ID available globally
 if (typeof currentBuyerId !== 'undefined') {

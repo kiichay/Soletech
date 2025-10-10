@@ -2,84 +2,418 @@
 
 /* Body and Background */
 body {
-  background-color: #dbc4a1; /* Soft beige background */
+  background-color: #dbc4a1;
 }
 
-/* CATEGORY SECOND NAVBAR */
-.category-navbar {
-  background-color: #d2b58b;
-  padding: 8px;
+/* =====================================================
+   CATEGORY DROPDOWN STYLES
+   ===================================================== */
+
+.category-filter-container {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
-  width: 80%;
-  margin: 10px 0 0 auto;
-  border-radius: 1px;
-  height: 50px;
-  /* Added sticky positioning to keep navbar fixed while scrolling */
-  position: sticky;
-  top: 10px;
-  z-index: 100;
+  padding: 20px 32px;
+  width: 100%;
+  margin: 55px 0 0 0;
+  position: relative;
+  z-index: 40;
+  background: transparent;
 }
 
-.category-btn {
-  padding: 8px 16px;
-  border-radius: 4px;
-  font-size: 14px;
-  font-weight: 500;
-  border: none;
+.category-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.category-dropdown-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  background: white;
+  border: 2px solid #8B6F47;
+  border-radius: 8px;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  font-size: 15px;
+  font-weight: 600;
   color: #5a3d2b;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 
-.category-btn:hover {
-  background-color: #c4a882;
+.category-dropdown-btn:hover {
+  /* background: #8B6F47; */
+  background:#ebc280;;
+  color: white;
+  box-shadow: 0 4px 10px rgba(139, 111, 71, 0.3);
 }
 
-.category-btn.active {
-  background-color: #b08968;
+.category-dropdown-btn:hover .category-arrow {
   color: white;
 }
 
-/* Responsive design for smaller screens */
-@media (max-width: 768px) {
-  .category-navbar {
-    flex-wrap: wrap;
-    gap: 4px;
-    /* Ensure full width on mobile when sidebar is hidden */
-    margin-left: 0;
-    /* Maintain sticky behavior on mobile */
-    width: 95%;
-    margin-right: auto;
-    top: 5px;
+.category-dropdown-btn i.fa-filter {
+  font-size: 16px;
+  color: #8B4513;
+}
+
+.category-dropdown-btn:hover i.fa-filter {
+  color: white;
+}
+
+.category-arrow {
+  font-size: 12px;
+  transition: transform 0.3s ease, color 0.3s ease;
+  color: #8B4513;
+}
+
+.category-arrow.rotate {
+  transform: rotate(180deg);
+}
+
+.category-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: white;
+  border: 2px solid #8B6F47;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 200px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-10px);
+  transition: opacity 0.3s ease, visibility 0.3s ease, transform 0.3s ease;
+  z-index: 1000;
+  overflow: hidden;
+  display: block;
+}
+
+.category-dropdown-menu.show {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: translateY(0) !important;
+}
+
+.category-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  color: #5a3d2b;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  border-bottom: 1px solid #f0e6d8;
+}
+
+.category-dropdown-item:last-child {
+  border-bottom: none;
+}
+
+.category-dropdown-item:hover {
+  background: #f9f6f3;
+  padding-left: 24px;
+}
+
+.category-dropdown-item.active {
+  /* background: #8B6F47; */
+  background: #ebc280;;
+  color: white;
+  font-weight: 600;
+}
+
+.category-dropdown-item.active i {
+  color: white;
+}
+
+.category-dropdown-item i {
+  font-size: 14px;
+  color: #8B4513;
+  width: 16px;
+  text-align: center;
+}
+
+/* ------------------------------------------ */
+
+/* Reduce space between categories and products */
+.category-filter-container {
+    margin-bottom: 1rem !important;
+}
+
+.main-content {
+    padding-top: 0.5rem !important;
+}
+
+.product-list {
+    margin-top: 0 !important;
+}
+
+/* ----------------------------------------------- */
+
+/* =====================================================
+   RESPONSIVE CATEGORY DROPDOWN
+   ===================================================== */
+
+@media (max-width: 1024px) {
+  .category-filter-container {
+    padding: 16px 24px;
+    margin: 15px 0 0 0;
   }
 
-  .category-btn {
-    flex: 1;
-    min-width: calc(50% - 2px);
-    font-size: 12px;
-    padding: 6px 12px;
+  .category-dropdown-btn {
+    font-size: 14px;
+    padding: 9px 16px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .category-filter-container {
+    padding: 14px 20px;
+    margin: 10px 0 0 0;
+  }
+
+  .category-dropdown-btn {
+    font-size: 13px;
+    padding: 8px 14px;
+    gap: 8px;
+  }
+
+  .category-dropdown-menu {
+    min-width: 180px;
+  }
+
+  .category-dropdown-item {
+    padding: 10px 16px;
+    font-size: 13px;
   }
 }
 
 @media (max-width: 480px) {
-  .category-btn {
-    min-width: 100%;
-    margin-bottom: 4px;
+  .category-filter-container {
+    padding: 12px 16px;
+    margin: 8px 0 0 0;
+  }
+
+  .category-dropdown-btn {
+    font-size: 12px;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+
+  .category-dropdown-menu {
+    min-width: 160px;
+    right: 0;
+    left: auto;
+  }
+
+  .category-dropdown-item {
+    padding: 9px 14px;
+    font-size: 12px;
+    gap: 10px;
   }
 }
 
-/* Main Content Styling */
-/* Main Content Styling - Enhanced Responsive Design */
+/* =====================================================
+   PAGINATION STYLES
+   ===================================================== */
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 0;
+  margin-top: 30px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Individual page button */
+.pagination-btn {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: #f5f5f5;
+  color: #6b4423;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  text-decoration: none;
+  font-family: inherit;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.pagination-btn:hover:not(:disabled):not(.active) {
+  background: #e8d5c4;
+  color: #5a3d2b;
+  transform: translateY(-2px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+}
+
+/* Active/Current page - Brown background */
+.pagination-btn.active {
+  background: #8B4513;
+  color: white;
+  font-weight: 700;
+  cursor: default;
+  box-shadow: 0 3px 10px rgba(139, 69, 19, 0.3);
+}
+
+/* Disabled state */
+.pagination-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  background: #f5f5f5;
+  color: #999;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Previous and Next arrow buttons */
+.pagination-btn.arrow-btn {
+  width: 40px;
+  height: 40px;
+  background: #f5f5f5;
+  color: #6b4423;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pagination-btn.arrow-btn:hover:not(:disabled) {
+  background: #8B4513;
+  color: white;
+}
+
+/* Remove text content, use CSS for arrows */
+.pagination-btn.prev-btn,
+.pagination-btn.next-btn {
+  font-size: 0;
+}
+
+.pagination-btn.prev-btn::before {
+  content: '‹';
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.pagination-btn.next-btn::before {
+  content: '›';
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Page numbers container */
+.page-numbers {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Ellipsis */
+.page-ellipsis {
+  color: #8B4513;
+  font-weight: 700;
+  font-size: 16px;
+  padding: 0 5px;
+  user-select: none;
+}
+
+/* Animation */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pagination-container {
+  animation: fadeIn 0.4s ease-out;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .pagination-container {
+    padding: 30px 0;
+    gap: 8px;
+  }
+
+  .pagination-btn,
+  .pagination-btn.arrow-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 13px;
+  }
+
+  .pagination-btn.prev-btn::before,
+  .pagination-btn.next-btn::before {
+    font-size: 18px;
+  }
+
+  .page-numbers {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pagination-container {
+    padding: 24px 0;
+    gap: 6px;
+  }
+
+  .pagination-btn,
+  .pagination-btn.arrow-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
+  }
+
+  .pagination-btn.prev-btn::before,
+  .pagination-btn.next-btn::before {
+    font-size: 16px;
+  }
+
+  .page-numbers {
+    gap: 6px;
+  }
+
+  /* Hide some page numbers on very small screens */
+  .page-numbers .pagination-btn:not(.active):nth-child(n+5) {
+    display: none;
+  }
+}
+
+/* Clean look - no outline on focus */
+.pagination-btn:focus {
+  outline: none;
+}
+
+/* Smooth click effect */
+.pagination-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* =====================================================
+   MAIN CONTENT & LAYOUT
+   ===================================================== */
+
 .app-container {
   display: flex;
   min-height: 100vh;
 }
 
-/* Two-tone background matching the provided design */
 body {
-  background-color: #dbc4a1; /* soft beige for the right side base */
+  background-color: #dbc4a1;
   margin: 0;
   padding: 0;
 }
@@ -91,16 +425,15 @@ body::before {
   left: 0;
   width: 20%;
   height: 100%;
-  background-color: #5a3d2b; /* deep brown sidebar */
+  background-color: #5a3d2b;
   z-index: -1;
 }
 
-/* Sidebar styling matching the provided design */
 .sidebar {
   position: fixed;
   top: 0;
   left: 0;
-  width: 20%; /* Sidebar takes 20% of the screen width */
+  width: 20%;
   height: 100%;
   padding: 2rem 1rem;
   box-shadow: 3px 0 12px rgba(0, 0, 0, 0.2);
@@ -108,12 +441,10 @@ body::before {
   flex-direction: column;
   justify-content: space-between;
   padding-top: 3rem;
-  background-color: transparent; /* Let the body::before handle the background */
+  background-color: transparent;
   z-index: 100;
 }
 
-/* Updated main content to work with 20% sidebar width */
-/* Main Content Styling */
 .main-content {
   margin-left: 20%;
   padding: 1rem;
@@ -124,7 +455,6 @@ body::before {
   transition: all 0.3s ease;
 }
 
-/* Product Grid */
 .product-list {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -132,7 +462,6 @@ body::before {
   grid-template-rows: auto;
 }
 
-/* Product Item Card */
 .product-item {
   background-color: #fff;
   border-radius: 1rem;
@@ -146,7 +475,6 @@ body::before {
   position: relative;
 }
 
-/* Sale Banner for Sale Items */
 .product-item .sale-banner {
   position: absolute;
   top: 225px;
@@ -159,13 +487,11 @@ body::before {
   border-radius: 5px;
 }
 
-/* Hover effect for product cards */
 .product-item:hover {
   transform: translateY(-8px);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
 }
 
-/* Image styles inside product card */
 .product-item img {
   width: 100%;
   height: 250px;
@@ -174,17 +500,11 @@ body::before {
   transition: transform 0.3s ease;
 }
 
-/* Hover effect for image */
-/* .product-item:hover img {
-  transform: scale(1.05);
-} */
-
 .product-info {
   padding: 1rem;
   color: #3E2723;
 }
 
-/* Product Name */
 .product-info h3 {
   font-weight: 600;
   font-size: 1.25rem;
@@ -192,38 +512,33 @@ body::before {
   text-transform: capitalize;
 }
 
-/* Price Styling - Bold and Black */
 .product-info .price {
-  color: #000000; /* Black for both sale and regular prices */
-  font-size: 1.2rem; /* Standard font size */
-  font-weight: bold; /* Make the price bold */
+  color: #000000;
+  font-size: 1.2rem;
+  font-weight: bold;
   margin-bottom: 0.5rem;
 }
 
-/* Sale Price Styling - Black and Bold */
 .product-info .sale-price {
-  font-size: 1.2rem; /* Standard font size, same as regular price */
-  color: #000000; /* Black for the sale price */
-  font-weight: bold; /* Make the sale price bold */
+  font-size: 1.2rem;
+  color: #000000;
+  font-weight: bold;
   margin-top: 0.25rem;
-  text-decoration: none; /* No strikethrough on sale price */
+  text-decoration: none;
 }
 
-/* Regular Price Styling - Black and Bold */
 .product-info .regular-price {
-  color: #000000; /* Black for the regular price */
-  font-size: 1.2rem; /* Standard font size */
-  font-weight: bold; /* Make regular price bold */
+  color: #000000;
+  font-size: 1.2rem;
+  font-weight: bold;
   margin-top: 0.25rem;
 }
 
-/* Apply strikethrough only if product is on sale */
 .product-info .regular-price.line-through {
   text-decoration: line-through;
-  color: #bbb; /* Gray color for the original price when struck through */
+  color: #bbb;
 }
 
-/* Checkouts and Ratings */
 .product-info .text-sm {
   font-size: 0.9rem;
   color: #6c5b3a;
@@ -231,17 +546,15 @@ body::before {
   font-weight: 500;
 }
 
-/* Section Title Styles */
 .section-title {
   font-size: 2rem;
   font-weight: bold;
   margin-bottom: 1rem;
-  color: #3E2723; /* Dark brown color for section headers */
+  color: #3E2723;
 }
 
-/* Adjustments for Text Styles */
 .text-sm {
-  font-size: 0.875rem; /* Small text for less important details */
+  font-size: 0.875rem;
 }
 
 .text-gray-200 {
@@ -264,18 +577,19 @@ body::before {
   margin-bottom: 2rem;
 }
 
-/* Comprehensive responsive breakpoints for all screen sizes */
+/* =====================================================
+   RESPONSIVE DESIGN
+   ===================================================== */
 
-/* Small mobile devices (320px and up) - Hide sidebar on mobile */
 @media (max-width: 768px) {
   .sidebar {
-    width: 100%; /* Take full width on smaller screens */
+    width: 100%;
     position: fixed;
     z-index: 1000;
     padding: 1rem;
     transform: translateX(-100%);
     transition: transform 0.3s ease;
-    background-color: #5a3d2b; /* Solid background on mobile */
+    background-color: #5a3d2b;
   }
 
   .sidebar.open {
@@ -283,7 +597,7 @@ body::before {
   }
 
   body::before {
-    display: none; /* Hide the background pseudo-element on mobile */
+    display: none;
   }
 
   .main-content {
@@ -306,7 +620,6 @@ body::before {
   }
 }
 
-/* Large mobile devices (480px and up) */
 @media (min-width: 480px) and (max-width: 768px) {
   .product-list {
     grid-template-columns: repeat(2, 1fr);
@@ -322,7 +635,6 @@ body::before {
   }
 }
 
-/* Tablets (769px and up) - Show sidebar with percentage width */
 @media (min-width: 769px) {
   .sidebar {
     transform: translateX(0);
@@ -360,7 +672,6 @@ body::before {
   }
 }
 
-/* Desktop (1024px and up) */
 @media (min-width: 1024px) {
   .main-content {
     padding: 2rem;
@@ -380,7 +691,6 @@ body::before {
   }
 }
 
-/* Large desktop (1280px and up) */
 @media (min-width: 1280px) {
   .main-content {
     padding: 2.5rem;
@@ -392,7 +702,6 @@ body::before {
   }
 }
 
-/* Extra large screens (1536px and up) */
 @media (min-width: 1536px) {
   .product-list {
     grid-template-columns: repeat(5, 1fr);
@@ -2157,12 +2466,26 @@ body::before {
   margin-bottom: 16px;
 }
 
+/* Full Name and Phone Number Row */
 .form-row:first-of-type {
   grid-template-columns: 1fr 1fr;
 }
 
+/* Region, Province, City Row */
 .form-row:nth-of-type(2) {
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* Barangay and Street Address Row - Same line */
+.form-row:nth-of-type(3) {
+  grid-template-columns: 1fr 2fr;
+  gap: 16px;
+}
+
+/* Street address styling */
+.form-row:nth-of-type(3) input[name="street_address"] {
+  padding: 12px 16px;
+  font-size: 14px;
 }
 
 /* Enhanced Input Fields */
@@ -2232,18 +2555,6 @@ select[name="city"]:focus,
 select[name="barangay"]:focus,
 #paymentMethod:focus {
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23654321' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") !important;
-}
-
-/* Street address full width with enhanced sizing */
-.checkout-modal-container input[name="street_address"],
-#checkoutModal input[name="street_address"] {
-  grid-column: 1 / -1;
-  margin: 8px 0 0 0;
-  min-width: 100%;
-  width: 100%;
-  padding: 12px 16px;
-  font-size: 14px;
-  min-height: 48px;
 }
 
 /* Enhanced Address Label Section */
@@ -2618,7 +2929,8 @@ select[name="barangay"]:focus,
   }
 
   .form-row:first-of-type,
-  .form-row:nth-of-type(2) {
+  .form-row:nth-of-type(2),
+  .form-row:nth-of-type(3) {
     grid-template-columns: 1fr;
     gap: 12px;
   }
@@ -2669,8 +2981,6 @@ select[name="barangay"]:focus,
     height: 60px;
   }
 }
-
-
 
 
 

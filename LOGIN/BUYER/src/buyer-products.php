@@ -54,10 +54,18 @@ try {
 include './Backend/products.php';
 
 
-// For highlighting the active tab
 $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
 
+// Category display names
+$categoryNames = [
+    'All' => 'All Products',
+    'Women' => 'Women',
+    'Men' => 'Men',
+    'Kids' => 'Kids',
+    'Unisex' => 'Unisex'
+];
 
+$currentCategoryName = $categoryNames[$activeCategory] ?? 'All Products';
 
 ?>
 
@@ -73,6 +81,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
 
     <link href="./output.css" rel="stylesheet">
     <link href="./styles/buyer-products.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 
 <body class="flex h-screen bg-[#dbc4a1]">
@@ -80,16 +89,36 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
     <div class="flex-1 flex flex-col ml-1/5">
         <?php include './navbar.php'; ?>
 
-        <nav class="category-navbar bg-[#d2b58b] p-2 flex justify-between items-center">
-            <a href="buyer-products.php" class="category-btn <?= $activeCategory === 'All' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'All' ? 'page' : 'false' ?>">All Products</a>
-            <a href="buyer-products.php?category=Women" class="category-btn <?= $activeCategory === 'Women' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Women' ? 'page' : 'false' ?>">Women</a>
-            <a href="buyer-products.php?category=Men" class="category-btn <?= $activeCategory === 'Men' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Men' ? 'page' : 'false' ?>">Men</a>
-            <a href="buyer-products.php?category=Kids" class="category-btn <?= $activeCategory === 'Kids' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Kids' ? 'page' : 'false' ?>">Kids</a>
-            <a href="buyer-products.php?category=Unisex" class="category-btn <?= $activeCategory === 'Unisex' ? 'active' : '' ?>" aria-current="<?= $activeCategory === 'Unisex' ? 'page' : 'false' ?>">Unisex</a>
-        </nav>
+        <!-- Category Filter Section -->
+        <div class="category-filter-container mb-4">
+            <div class="category-dropdown">
+                <button class="category-dropdown-btn" onclick="toggleCategoryDropdown()">
+                    <span class="category-label">Categories: </span>
+                    <span class="category-selected"><?= htmlspecialchars($currentCategoryName) ?></span>
+                    <i class="fas fa-chevron-down category-arrow"></i>
+                </button>
+                <div class="category-dropdown-menu" id="categoryDropdownMenu">
+                    <a href="buyer-products.php" class="category-dropdown-item <?= $activeCategory === 'All' ? 'active' : '' ?>">
+                        <i class="fas fa-grid-2"></i> All Products
+                    </a>
+                    <a href="buyer-products.php?category=Women" class="category-dropdown-item <?= $activeCategory === 'Women' ? 'active' : '' ?>">
+                        <i class="fas fa-venus"></i> Women
+                    </a>
+                    <a href="buyer-products.php?category=Men" class="category-dropdown-item <?= $activeCategory === 'Men' ? 'active' : '' ?>">
+                        <i class="fas fa-mars"></i> Men
+                    </a>
+                    <a href="buyer-products.php?category=Kids" class="category-dropdown-item <?= $activeCategory === 'Kids' ? 'active' : '' ?>">
+                        <i class="fas fa-child"></i> Kids
+                    </a>
+                    <a href="buyer-products.php?category=Unisex" class="category-dropdown-item <?= $activeCategory === 'Unisex' ? 'active' : '' ?>">
+                        <i class="fas fa-users"></i> Unisex
+                    </a>
+                </div>
+            </div>
+        </div>
 
-    <main class="main-content p-4">
-            <div class="product-list grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
+    <main class="main-content p-4 pt-2">
+            <div class="product-list grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6 mt-0">
                 <?php
                     if ($result && $result->num_rows > 0) {
                         while ($row = $result->fetch_assoc()) {
@@ -163,6 +192,7 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
             </div>
         </main>
     </div>
+    
 
     <!-- FOR PRDUCTS POP UP -->
     <div id="productModal" class="modal">
@@ -201,9 +231,6 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                           <button class="btn-message" onclick="messageSeller(currentProduct?.sellerId)">
                               <i class="fas fa-comment"></i> Message
                           </button>
-                          <!-- <button class="btn-view-shop" onclick="openSellerShop(currentProduct?.sellerId)">
-                              <i class="fas fa-store"></i> View Shop
-                          </button> -->
                       </div>
                   </div>
 
@@ -382,16 +409,12 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
                 <select name="city" id="city" required>
                     <option value="">Select City</option>
                 </select>
+            </div>
+            <div class="form-row">
                 <select name="barangay" id="barangay" required>
                     <option value="">Select Barangay</option>
                 </select>
-                <input type="text" name="postal_code" placeholder="Postal Code" required>
-            </div>
-            <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
-            <div class="address-label">
-                <label>Label As:</label>
-                <input type="radio" name="address_label" value="Home" checked> Home
-                <input type="radio" name="address_label" value="Work"> Work
+                <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
             </div>
             <div class="form-actions">
                 <button type="submit" class="btn-submit">Save Address</button>
@@ -435,11 +458,30 @@ $activeCategory = isset($_GET['category']) ? $_GET['category'] : 'All';
     </div> 
 </div>
 
-
-
     <script src="./scripts/buyer-products.js"></script>
-   
 
+    <script>
+        // Toggle category dropdown
+        function toggleCategoryDropdown() {
+            const menu = document.getElementById('categoryDropdownMenu');
+            const arrow = document.querySelector('.category-arrow');
+            menu.classList.toggle('show');
+            arrow.classList.toggle('rotate');
+        }
+
+        // Close dropdown when clicking outside
+        window.addEventListener('click', function(e) {
+            if (!e.target.matches('.category-dropdown-btn') && !e.target.closest('.category-dropdown-btn')) {
+                const dropdown = document.getElementById('categoryDropdownMenu');
+                const arrow = document.querySelector('.category-arrow');
+                if (dropdown.classList.contains('show')) {
+                    dropdown.classList.remove('show');
+                    arrow.classList.remove('rotate');
+                }
+            }
+        });
+    </script>
+   
     <?php
     if (isset($result) && $result instanceof mysqli_result) { $result->free(); }
     $conn->close();

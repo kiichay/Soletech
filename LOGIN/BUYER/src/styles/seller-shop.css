@@ -147,6 +147,187 @@ select:active {
 }
 
 
+/* =====================================================
+   PAGINATION STYLES
+   ===================================================== */
+
+/* Main pagination container */
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 30px 0;
+  margin-top: 20px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Page numbers container */
+.page-numbers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px;
+}
+
+/* Pagination buttons */
+.pagination-btn {
+  padding: 10px 16px;
+  border: 2px solid #d2b58b;
+  background: white;
+  color: #5a3d2b;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  min-width: 40px;
+  text-align: center;
+  font-family: inherit;
+  line-height: 1;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background: #d2b58b;
+  color: white;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(139, 69, 19, 0.2);
+}
+
+.pagination-btn.active {
+  background: #b08968;
+  color: white;
+  border-color: #b08968;
+  box-shadow: 0 4px 12px rgba(139, 69, 19, 0.3);
+  cursor: default;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: #f5f5f5;
+  border-color: #e0e0e0;
+  color: #999;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Previous and Next buttons */
+.pagination-btn.prev-btn,
+.pagination-btn.next-btn {
+  padding: 10px 20px;
+  font-weight: 700;
+  min-width: 100px;
+}
+
+/* Pagination info text */
+.pagination-info {
+  margin: 0 12px;
+  font-size: 14px;
+  color: #5a3d2b;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pagination-info strong {
+  color: #8B4513;
+  font-weight: 700;
+}
+
+/* Ellipsis styling */
+.page-numbers span {
+  padding: 0 8px;
+  color: #5a3d2b;
+  user-select: none;
+  font-weight: 600;
+}
+
+/* =====================================================
+   RESPONSIVE PAGINATION
+   ===================================================== */
+
+@media (max-width: 768px) {
+  .pagination-container {
+    padding: 20px 0;
+    gap: 6px;
+  }
+
+  .pagination-btn {
+    padding: 8px 12px;
+    font-size: 12px;
+    min-width: 36px;
+  }
+
+  .pagination-btn.prev-btn,
+  .pagination-btn.next-btn {
+    padding: 8px 16px;
+    min-width: 80px;
+    font-size: 12px;
+  }
+
+  .pagination-info {
+    font-size: 12px;
+    margin: 0 8px;
+  }
+
+  .page-numbers {
+    gap: 4px;
+    margin: 0 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pagination-container {
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 0;
+  }
+
+  .page-numbers {
+    order: 1;
+    margin: 0;
+  }
+
+  .pagination-info {
+    order: 2;
+    margin: 0;
+  }
+
+  .pagination-btn.prev-btn {
+    order: 0;
+    width: 100%;
+    max-width: 200px;
+  }
+
+  .pagination-btn.next-btn {
+    order: 3;
+    width: 100%;
+    max-width: 200px;
+  }
+
+  .pagination-btn {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+}
+
+/* Animation for page transitions */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.product-item {
+  animation: fadeIn 0.3s ease-out;
+}
+
+
 
 /* FOR THE POP UP */
 .modal {
@@ -1642,10 +1823,11 @@ select:active {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 0 2px rgba(59, 130, 246, 0.1);
 }
 
-/* PARA SA CHECKOUT DAPIT */
+/* PARAAAAAA SAAAAAA CHHHHHEEKOUT */
 
-/* PARA SA CHECKOUT DAPIT */
-
+/* =====================================================
+   COMPLETE CHECKOUT MODAL CSS - PRODUCTS PAGE
+   ===================================================== */
 
 /* Modal Overlay */
 .checkout-modal-overlay {
@@ -1784,12 +1966,26 @@ select:active {
   margin-bottom: 16px;
 }
 
+/* Full Name and Phone Number Row */
 .form-row:first-of-type {
   grid-template-columns: 1fr 1fr;
 }
 
+/* Region, Province, City Row */
 .form-row:nth-of-type(2) {
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* Barangay and Street Address Row - Same line */
+.form-row:nth-of-type(3) {
+  grid-template-columns: 1fr 2fr;
+  gap: 16px;
+}
+
+/* Street address styling */
+.form-row:nth-of-type(3) input[name="street_address"] {
+  padding: 12px 16px;
+  font-size: 14px;
 }
 
 /* Enhanced Input Fields */
@@ -1859,18 +2055,6 @@ select[name="city"]:focus,
 select[name="barangay"]:focus,
 #paymentMethod:focus {
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23654321' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") !important;
-}
-
-/* Street address full width with enhanced sizing */
-.checkout-modal-container input[name="street_address"],
-#checkoutModal input[name="street_address"] {
-  grid-column: 1 / -1;
-  margin: 8px 0 0 0;
-  min-width: 100%;
-  width: 100%;
-  padding: 12px 16px;
-  font-size: 14px;
-  min-height: 48px;
 }
 
 /* Enhanced Address Label Section */
@@ -2245,7 +2429,8 @@ select[name="barangay"]:focus,
   }
 
   .form-row:first-of-type,
-  .form-row:nth-of-type(2) {
+  .form-row:nth-of-type(2),
+  .form-row:nth-of-type(3) {
     grid-template-columns: 1fr;
     gap: 12px;
   }

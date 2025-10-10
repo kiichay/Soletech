@@ -62,11 +62,11 @@ try {
     
     <link rel="preload" href="./output.css" as="style">
     <link rel="preload" href="./styles/buyer-dashboard.css" as="style">
-    <link rel="preload" href="./styles/buyer-products.css" as="style">
+    <!-- <link rel="preload" href="./styles/buyer-products.css" as="style"> -->
     
     <link href="./output.css" rel="stylesheet">
     <link href="./styles/buyer-dashboard.css" rel="stylesheet">
-    <link href="./styles/buyer-products.css" rel="stylesheet">
+    <!-- <link href="./styles/buyer-products.css" rel="stylesheet"> -->
 </head>
 
 <body class="flex h-screen bg-[#dbc4a1]">
@@ -75,173 +75,180 @@ try {
     <div class="flex-1 flex flex-col ml-1/5">
         <?php include './navbar.php'; ?>
 
-        <main class="main-content flex-grow p-8">
-            <!-- Best Selling Products Section -->
+<main class="main-content flex-grow p-8">
+    <!-- Single product grid for BOTH sections -->
+    <div class="product-list grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
+        
+        <!-- ========== BEST SELLING SECTION HEADER ========== -->
+        <div class="section-header col-span-2 sm:col-span-3 md:col-span-4 mb-4">
             <div class="section-title text-2xl font-bold mb-2">Best Selling Products</div>
-            <div class="text-sm text-gray-200 mt-2 mb-4">Recommended Products</div>
-
-            <div class="product-list grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
-                <?php if ($bestSellingResult && $bestSellingResult->num_rows > 0): ?>
-                    <?php while($row = $bestSellingResult->fetch_assoc()): ?>
-                        <?php 
-                            $productData = prepareProductData($row);
-                            $isOnSale = isset($productData['shoe_sale']) && $productData['shoe_sale'] > 0;
-                            $discountedPrice = calculateFinalPrice($productData['shoe_price'], $productData['shoe_sale']);
-                            $discountPercentage = $isOnSale ? $productData['shoe_sale'] : 0;
-                            $allImages = getAllImages($productData['shoe_image']);
-                            $firstImage = getFirstImage($productData['shoe_image']);
-                            $sellerDisplayName = getSellerDisplayName($productData);
-                            $sellerFullName = getSellerFullName($productData);
-                        ?>
-                        
-                        <!-- Product Card - Same structure as buyer-products.php -->
-                        <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative" 
-                            data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>" 
-                            data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>" 
-                            data-product-images="<?= htmlspecialchars(json_encode($allImages)) ?>" 
-                            data-product-price="<?= htmlspecialchars($productData['shoe_price']) ?>" 
-                            data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>" 
-                            data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"  
-                            data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>" 
-                            data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>" 
-                            data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>" 
-                            data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>" 
-                            data-product-colors="<?= htmlspecialchars($productData['shoe_color']) ?>"
-                            data-product-stock="<?= htmlspecialchars($productData['shoe_stock']) ?>"
-                            data-wholesale-tiers="<?= htmlspecialchars($productData['wholesale_tiers'] ?? '') ?>"
-                            data-seller-id="<?= htmlspecialchars($productData['seller_id']) ?>"
-                            data-seller-name="<?= htmlspecialchars($productData['seller_username']) ?>"
-                            data-seller-firstname="<?= htmlspecialchars($productData['seller_firstname']) ?>"
-                            data-seller-lastname="<?= htmlspecialchars($productData['seller_lastname']) ?>"
-                            data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
-                            data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
-                            data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
-                            onclick="openProductModal(this)">
-                            
-                            <?php if ($isOnSale): ?>
-                                <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                    Sale <?= number_format($discountPercentage, 0) ?>% OFF
-                                </div>
-                            <?php endif; ?>
-                            
-                            <img src="<?= htmlspecialchars($firstImage) ?>" 
-                                 alt="<?= htmlspecialchars($productData['shoe_name']) ?>" 
-                                 class="w-full h-48 object-cover" 
-                                 width="300" height="200"
-                                 onerror="this.src='./images/placeholder.jpg';" />
-                            
-                            <div class="product-info p-4 text-center">
-                                <h3 class="product-name text-xl font-bold text-[#3E2723] mb-2">
-                                    <?= htmlspecialchars($productData['shoe_name']) ?>
-                                </h3>
-
-                                <?php if ($isOnSale): ?>
-                                    <p class="sale-price text-xl font-semibold text-[#f39c12]">
-                                        Php <?= number_format(round($discountedPrice), 0) ?>
-                                    </p>
-                                    <p class="regular-price text-sm font-semibold line-through text-gray-500">
-                                        Php <?= number_format(round($productData['shoe_price']), 0) ?>
-                                    </p>
-                                <?php else: ?>
-                                    <p class="regular-price text-xl font-bold text-[#3E2723]">
-                                        Php <?= number_format(round($productData['shoe_price']), 0) ?>
-                                    </p>
-                                <?php endif; ?>
-                            </div>
+            <div class="text-sm text-gray-200 mt-2">Recommended Products</div>
+        </div>
+        
+        <!-- Best Selling Products -->
+        <?php if ($bestSellingResult && $bestSellingResult->num_rows > 0): ?>
+            <?php while($row = $bestSellingResult->fetch_assoc()): ?>
+                <?php 
+                    $productData = prepareProductData($row);
+                    $isOnSale = isset($productData['shoe_sale']) && $productData['shoe_sale'] > 0;
+                    $discountedPrice = calculateFinalPrice($productData['shoe_price'], $productData['shoe_sale']);
+                    $discountPercentage = $isOnSale ? $productData['shoe_sale'] : 0;
+                    $allImages = getAllImages($productData['shoe_image']);
+                    $firstImage = getFirstImage($productData['shoe_image']);
+                    $sellerDisplayName = getSellerDisplayName($productData);
+                    $sellerFullName = getSellerFullName($productData);
+                ?>
+                
+                <!-- Product Card -->
+                <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative" 
+                    data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>" 
+                    data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>" 
+                    data-product-images="<?= htmlspecialchars(json_encode($allImages)) ?>" 
+                    data-product-price="<?= htmlspecialchars($productData['shoe_price']) ?>" 
+                    data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>" 
+                    data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"  
+                    data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>" 
+                    data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>" 
+                    data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>" 
+                    data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>" 
+                    data-product-colors="<?= htmlspecialchars($productData['shoe_color']) ?>"
+                    data-product-stock="<?= htmlspecialchars($productData['shoe_stock']) ?>"
+                    data-wholesale-tiers="<?= htmlspecialchars($productData['wholesale_tiers'] ?? '') ?>"
+                    data-seller-id="<?= htmlspecialchars($productData['seller_id']) ?>"
+                    data-seller-name="<?= htmlspecialchars($productData['seller_username']) ?>"
+                    data-seller-firstname="<?= htmlspecialchars($productData['seller_firstname']) ?>"
+                    data-seller-lastname="<?= htmlspecialchars($productData['seller_lastname']) ?>"
+                    data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
+                    data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
+                    data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
+                    onclick="openProductModal(this)">
+                    
+                    <?php if ($isOnSale): ?>
+                        <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
+                            Sale <?= number_format($discountPercentage, 0) ?>% OFF
                         </div>
-                    <?php endwhile; ?>
-                <?php else: ?>
-                    <p class="col-span-full text-center text-gray-600">No best-selling products available</p>
-                <?php endif; ?>
-            </div>
+                    <?php endif; ?>
+                    
+                    <img src="<?= htmlspecialchars($firstImage) ?>" 
+                         alt="<?= htmlspecialchars($productData['shoe_name']) ?>" 
+                         class="w-full h-48 object-cover" 
+                         width="300" height="200"
+                         onerror="this.src='./images/placeholder.jpg';" />
+                    
+                    <div class="product-info p-4 text-center">
+                        <h3 class="product-name text-xl font-bold text-[#3E2723] mb-2">
+                            <?= htmlspecialchars($productData['shoe_name']) ?>
+                        </h3>
 
-            <!-- Latest Products Section -->
-            <div class="section-title text-2xl font-bold mb-2 mt-8">Latest Products</div>
-            <div class="text-sm text-gray-200 mt-2 mb-4">New products from the past month</div>
+                        <?php if ($isOnSale): ?>
+                            <p class="sale-price text-xl font-semibold text-[#f39c12]">
+                                Php <?= number_format(round($discountedPrice), 0) ?>
+                            </p>
+                            <p class="regular-price text-sm font-semibold line-through text-gray-500">
+                                Php <?= number_format(round($productData['shoe_price']), 0) ?>
+                            </p>
+                        <?php else: ?>
+                            <p class="regular-price text-xl font-bold text-[#3E2723]">
+                                Php <?= number_format(round($productData['shoe_price']), 0) ?>
+                            </p>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endwhile; ?>
+        <?php else: ?>
+            <p class="col-span-full text-center text-gray-600">No best-selling products available</p>
+        <?php endif; ?>
 
-            <div class="product-list grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
-                <?php if ($latestProductsResult && $latestProductsResult->num_rows > 0): ?>
-                    <?php while($row = $latestProductsResult->fetch_assoc()): ?>
-                        <?php 
-                            $productData = prepareProductData($row);
-                            $isOnSale = isset($productData['shoe_sale']) && $productData['shoe_sale'] > 0;
-                            $discountedPrice = calculateFinalPrice($productData['shoe_price'], $productData['shoe_sale']);
-                            $discountPercentage = $isOnSale ? $productData['shoe_sale'] : 0;
-                            $allImages = getAllImages($productData['shoe_image']);
-                            $firstImage = getFirstImage($productData['shoe_image']);
-                        ?>
-                        
-                        <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative" 
-                            data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>" 
-                            data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>" 
-                            data-product-images="<?= htmlspecialchars(json_encode($allImages)) ?>" 
-                            data-product-price="<?= htmlspecialchars($productData['shoe_price']) ?>" 
-                            data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>" 
-                            data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"  
-                            data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>" 
-                            data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>" 
-                            data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>" 
-                            data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>" 
-                            data-product-colors="<?= htmlspecialchars($productData['shoe_color']) ?>"
-                            data-product-stock="<?= htmlspecialchars($productData['shoe_stock']) ?>"
-                            data-wholesale-tiers="<?= htmlspecialchars($productData['wholesale_tiers'] ?? '') ?>"
-                            data-seller-id="<?= htmlspecialchars($productData['seller_id']) ?>"
-                            data-seller-name="<?= htmlspecialchars($productData['seller_username']) ?>"
-                            data-seller-firstname="<?= htmlspecialchars($productData['seller_firstname']) ?>"
-                            data-seller-lastname="<?= htmlspecialchars($productData['seller_lastname']) ?>"
-                            data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
-                            data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
-                            data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
-                            onclick="openProductModal(this)">
-                            
-                            <?php if ($isOnSale): ?>
-                                <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                    Sale <?= number_format($discountPercentage, 0) ?>% OFF
-                                </div>
-                            <?php endif; ?>
-                            
-                            <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
-                                <div class="new-badge absolute top-0 right-0 bg-blue-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                    NEW
-                                </div>
-                            <?php endif; ?>
-                            
-                            <img src="<?= htmlspecialchars($firstImage) ?>" 
-                                 alt="<?= htmlspecialchars($productData['shoe_name']) ?>" 
-                                 class="w-full h-48 object-cover" 
-                                 width="300" height="200"
-                                 onerror="this.src='./images/placeholder.jpg';" />
-                            
-                            <div class="product-info p-4 text-center">
-                                <h3 class="product-name text-xl font-bold text-[#3E2723] mb-2">
-                                    <?= htmlspecialchars($productData['shoe_name']) ?>
-                                </h3>
+        <!-- ========== LATEST PRODUCTS SECTION HEADER ========== -->
+        <div class="section-header col-span-2 sm:col-span-3 md:col-span-4 mt-8 mb-4">
+            <div class="section-title text-2xl font-bold mb-2">Latest Products</div>
+            <div class="text-sm text-gray-200 mt-2">New products from the past month</div>
+        </div>
 
-                                <?php if ($isOnSale): ?>
-                                    <p class="sale-price text-xl font-semibold text-[#f39c12]">
-                                        Php <?= number_format(round($discountedPrice), 0) ?>
-                                    </p>
-                                    <p class="regular-price text-sm font-semibold line-through text-gray-500">
-                                        Php <?= number_format(round($productData['shoe_price']), 0) ?>
-                                    </p>
-                                <?php else: ?>
-                                    <p class="regular-price text-xl font-bold text-[#3E2723]">
-                                        Php <?= number_format(round($productData['shoe_price']), 0) ?>
-                                    </p>
-                                <?php endif; ?>
-
-                                <p class="text-xs text-blue-600 mt-2">
-                                    Added <?= timeAgo($productData['created_at']) ?>
-                                </p>
-                            </div>
+        <!-- Latest Products -->
+        <?php if ($latestProductsResult && $latestProductsResult->num_rows > 0): ?>
+            <?php while($row = $latestProductsResult->fetch_assoc()): ?>
+                <?php 
+                    $productData = prepareProductData($row);
+                    $isOnSale = isset($productData['shoe_sale']) && $productData['shoe_sale'] > 0;
+                    $discountedPrice = calculateFinalPrice($productData['shoe_price'], $productData['shoe_sale']);
+                    $discountPercentage = $isOnSale ? $productData['shoe_sale'] : 0;
+                    $allImages = getAllImages($productData['shoe_image']);
+                    $firstImage = getFirstImage($productData['shoe_image']);
+                ?>
+                
+                <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative" 
+                    data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>" 
+                    data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>" 
+                    data-product-images="<?= htmlspecialchars(json_encode($allImages)) ?>" 
+                    data-product-price="<?= htmlspecialchars($productData['shoe_price']) ?>" 
+                    data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>" 
+                    data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"  
+                    data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>" 
+                    data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>" 
+                    data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>" 
+                    data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>" 
+                    data-product-colors="<?= htmlspecialchars($productData['shoe_color']) ?>"
+                    data-product-stock="<?= htmlspecialchars($productData['shoe_stock']) ?>"
+                    data-wholesale-tiers="<?= htmlspecialchars($productData['wholesale_tiers'] ?? '') ?>"
+                    data-seller-id="<?= htmlspecialchars($productData['seller_id']) ?>"
+                    data-seller-name="<?= htmlspecialchars($productData['seller_username']) ?>"
+                    data-seller-firstname="<?= htmlspecialchars($productData['seller_firstname']) ?>"
+                    data-seller-lastname="<?= htmlspecialchars($productData['seller_lastname']) ?>"
+                    data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
+                    data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
+                    data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
+                    onclick="openProductModal(this)">
+                    
+                    <?php if ($isOnSale): ?>
+                        <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
+                            Sale <?= number_format($discountPercentage, 0) ?>% OFF
                         </div>
-                    <?php endwhile; ?>
-                <?php else: ?>
-                    <p class="col-span-full text-center text-gray-600">No new products available this month</p>
-                <?php endif; ?>
-            </div>
-        </main>
+                    <?php endif; ?>
+                    
+                    <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
+                        <div class="new-badge absolute top-0 right-0 bg-blue-500 text-white px-2 py-1 text-xs font-bold uppercase">
+                            NEW
+                        </div>
+                    <?php endif; ?>
+                    
+                    <img src="<?= htmlspecialchars($firstImage) ?>" 
+                         alt="<?= htmlspecialchars($productData['shoe_name']) ?>" 
+                         class="w-full h-48 object-cover" 
+                         width="300" height="200"
+                         onerror="this.src='./images/placeholder.jpg';" />
+                    
+                    <div class="product-info p-4 text-center">
+                        <h3 class="product-name text-xl font-bold text-[#3E2723] mb-2">
+                            <?= htmlspecialchars($productData['shoe_name']) ?>
+                        </h3>
+
+                        <?php if ($isOnSale): ?>
+                            <p class="sale-price text-xl font-semibold text-[#f39c12]">
+                                Php <?= number_format(round($discountedPrice), 0) ?>
+                            </p>
+                            <p class="regular-price text-sm font-semibold line-through text-gray-500">
+                                Php <?= number_format(round($productData['shoe_price']), 0) ?>
+                            </p>
+                        <?php else: ?>
+                            <p class="regular-price text-xl font-bold text-[#3E2723]">
+                                Php <?= number_format(round($productData['shoe_price']), 0) ?>
+                            </p>
+                        <?php endif; ?>
+
+                        <p class="text-xs text-blue-600 mt-2">
+                            Added <?= timeAgo($productData['created_at']) ?>
+                        </p>
+                    </div>
+                </div>
+            <?php endwhile; ?>
+        <?php else: ?>
+            <p class="col-span-full text-center text-gray-600">No new products available this month</p>
+        <?php endif; ?>
+        
     </div>
+    <!-- Pagination will automatically appear here by JavaScript -->
+</main>
 
     <!-- ========================================== -->
     <!-- THE SAME MODALS OF buyer-products.php -->
@@ -424,32 +431,34 @@ try {
             <hr>
             
             <form id="addressForm" class="checkout-section">
-                <h3>Delivery Address</h3>
-                <div class="form-row">
-                    <input type="text" id="fullName" placeholder="Full Name">
-                    <input type="tel" id="phoneNumber" placeholder="Phone Number">
-                </div>
-                <div class="form-row">
-                    <select name="region" id="region" required>
-                        <option value="">Select Region</option>
-                    </select>
-                    <select name="province" id="province" required>
-                        <option value="">Select Province</option>
-                    </select>
-                    <select name="city" id="city" required>
-                        <option value="">Select City</option>
-                    </select>
-                    <select name="barangay" id="barangay" required>
-                        <option value="">Select Barangay</option>
-                    </select>
-                    <input type="text" name="postal_code" placeholder="Postal Code" required>
-                </div>
+            <h3>Delivery Address</h3>
+            <div class="form-row">
+                <input type="text" id="fullName" placeholder="Full Name">
+                <input type="tel" id="phoneNumber" placeholder="Phone Number">
+            </div>
+            <div class="form-row">
+                <select name="region" id="region" required>
+                    <option value="">Select Region</option>
+                </select>
+                <select name="province" id="province" required>
+                    <option value="">Select Province</option>
+                </select>
+                <select name="city" id="city" required>
+                    <option value="">Select City</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <select name="barangay" id="barangay" required>
+                    <option value="">Select Barangay</option>
+                </select>
                 <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
-                <div class="address-label">
+            </div>
+                <!-- <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required> -->
+                <!-- <div class="address-label">
                     <label>Label As:</label>
                     <input type="radio" name="address_label" value="Home" checked> Home
                     <input type="radio" name="address_label" value="Work"> Work
-                </div>
+                </div> -->
                 <div class="form-actions">
                     <button type="submit" class="btn-submit">Save Address</button>
                 </div>
@@ -500,6 +509,8 @@ try {
 
    
     <script src="./scripts/buyer-products.js"></script>
+
+    
     
     <!-- <script src="./scripts/buyer-dashboard.js"></script> -->
 </body>
