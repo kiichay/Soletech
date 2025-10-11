@@ -62,11 +62,12 @@ try {
     
     <link rel="preload" href="./output.css" as="style">
     <link rel="preload" href="./styles/buyer-dashboard.css" as="style">
-    <!-- <link rel="preload" href="./styles/buyer-products.css" as="style"> -->
+    
     
     <link href="./output.css" rel="stylesheet">
     <link href="./styles/buyer-dashboard.css" rel="stylesheet">
-    <!-- <link href="./styles/buyer-products.css" rel="stylesheet"> -->
+     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
 </head>
 
 <body class="flex h-screen bg-[#dbc4a1]">
