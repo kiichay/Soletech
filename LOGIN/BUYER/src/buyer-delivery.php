@@ -35,7 +35,7 @@ $sql = "SELECT
                 c.payment_method AS payment, 
                 c.full_name AS buyer, 
                 c.total AS total_price,
-                CONCAT(c.address_label,', ',c.street_address,', ',c.barangay,', ',c.city,', ',c.province,', ',c.region,', ',c.postal_code) AS address,
+                CONCAT(c.street_address,', ',c.barangay,', ',c.city,', ',c.province,', ',c.region) AS address,
                 d.delivery_status,
                 d.shipping_fee,
                 d.driver_name
