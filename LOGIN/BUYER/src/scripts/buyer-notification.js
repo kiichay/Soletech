@@ -49,12 +49,15 @@ function handleNotificationClick(card) {
 function startNotificationPolling() {
     // Check every 30 seconds for new notifications
     checkInterval = setInterval(checkForNewNotifications, 30000);
+    
+    // Also check immediately when page loads
+    checkForNewNotifications();
 }
 
 // Check for new notifications
 async function checkForNewNotifications() {
     try {
-        const response = await fetch('check-buyer-notifications.php');
+        const response = await fetch('./Backend/check-buyer-notifications.php');
         const data = await response.json();
         
         if (data.success) {
@@ -64,13 +67,15 @@ async function checkForNewNotifications() {
             if (newCount > lastNotificationCount) {
                 showNewNotificationAlert(newCount - lastNotificationCount);
                 updateNotificationBadge(newCount);
-                lastNotificationCount = newCount;
                 
                 // Optionally reload notifications section
                 if (data.latest_notification) {
                     prependNewNotification(data.latest_notification);
                 }
             }
+            
+            // Update last count
+            lastNotificationCount = newCount;
         }
     } catch (error) {
         console.error('Error checking notifications:', error);
@@ -150,10 +155,31 @@ function prependNewNotification(notification) {
     
     // Determine icon based on notification type
     let icon = 'fa-shopping-bag';
-    if (notification.notif_type === 'order_accepted') {
-        icon = 'fa-check-circle';
-    } else if (notification.notif_type === 'order_declined') {
-        icon = 'fa-times-circle';
+    let iconClass = '';
+    
+    switch (notification.notif_type) {
+        case 'order_accepted':
+            icon = 'fa-check-circle';
+            iconClass = 'icon-success';
+            break;
+        case 'order_declined':
+            icon = 'fa-times-circle';
+            iconClass = 'icon-danger';
+            break;
+        case 'order_in_transit':
+            icon = 'fa-truck';
+            iconClass = 'icon-info';
+            break;
+        case 'order_ready_pickup':
+            icon = 'fa-store';
+            iconClass = 'icon-warning';
+            break;
+        case 'order_received':
+            icon = 'fa-star';
+            iconClass = 'icon-primary';
+            break;
+        default:
+            icon = 'fa-bell';
     }
     
     // Create notification card HTML
@@ -161,7 +187,7 @@ function prependNewNotification(notification) {
     notifCard.className = `notif-card notif-${notification.notif_type} unread new-notification`;
     notifCard.innerHTML = `
         <div class="notif-content">
-            <div class="notif-icon">
+            <div class="notif-icon ${iconClass}">
                 <i class="fas ${icon}"></i>
             </div>
             <div class="notif-text">
@@ -177,7 +203,7 @@ function prependNewNotification(notification) {
                 </button>
             </form>
             ${notification.checkout_id ? `
-                <a href="buyer-orders.php?order_id=${notification.checkout_id}" class="view-item-btn" title="View order">
+                <a href="buyer-checkout.php?order_id=${notification.checkout_id}" class="view-item-btn" title="View order">
                     <i class="fas fa-eye"></i>
                 </a>
             ` : ''}
@@ -275,23 +301,112 @@ style.textContent = `
         animation: slideInNotif 0.5s ease;
     }
     
-    /* Additional styles for order-specific notifications */
-    .notif-card.notif-order_accepted {
-        border-left-color: #28a745;
+    .notif-clicked {
+        transform: scale(0.98);
+        transition: transform 0.2s ease;
     }
     
-    .notif-card.notif-order_accepted .notif-icon {
-        background: #d4edda;
-        color: #28a745;
+    .marking-read {
+        opacity: 0.6;
+        transition: opacity 0.3s ease;
+    }
+    
+    .just-read {
+        background-color: #f0f9ff;
+        transition: background-color 0.5s ease;
+    }
+    
+    /* Alert styles */
+    .notification-alert {
+        position: fixed;
+        top: -100px;
+        right: 20px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 16px 24px;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        z-index: 10000;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        max-width: 400px;
+    }
+    
+    .notification-alert.show {
+        top: 20px;
+    }
+    
+    .notification-alert:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+    }
+    
+    .notification-alert i.fa-bell {
+        font-size: 24px;
+        animation: ringBell 0.5s ease-in-out infinite alternate;
+    }
+    
+    @keyframes ringBell {
+        0% { transform: rotate(-15deg); }
+        100% { transform: rotate(15deg); }
+    }
+    
+    .notification-alert span {
+        flex: 1;
+        font-weight: 500;
+        font-size: 14px;
+    }
+    
+    .notification-alert button {
+        background: rgba(255, 255, 255, 0.2);
+        border: none;
+        color: white;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s ease;
+    }
+    
+    .notification-alert button:hover {
+        background: rgba(255, 255, 255, 0.3);
+    }
+    
+    /* Pulse animation for badge */
+    .notification-badge.pulse {
+        animation: pulseBadge 0.5s ease;
+    }
+    
+    @keyframes pulseBadge {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.2); }
+    }
+    
+    /* Additional notification type styles */
+    .notif-card.notif-order_accepted {
+        border-left: 4px solid #28a745;
     }
     
     .notif-card.notif-order_declined {
-        border-left-color: #dc3545;
+        border-left: 4px solid #dc3545;
     }
     
-    .notif-card.notif-order_declined .notif-icon {
-        background: #f8d7da;
-        color: #dc3545;
+    .notif-card.notif-order_in_transit {
+        border-left: 4px solid #17a2b8;
+    }
+    
+    .notif-card.notif-order_ready_pickup {
+        border-left: 4px solid #ffc107;
+    }
+    
+    .notif-card.notif-order_received {
+        border-left: 4px solid #6f42c1;
     }
 `;
 document.head.appendChild(style);
