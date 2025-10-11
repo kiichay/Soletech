@@ -1,6 +1,9 @@
 /* 1. Two-tone background */
 body {
   background-color: #dbc4a1; /* soft beige for the right side base */
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
 }
 
 body::before {
@@ -12,6 +15,7 @@ body::before {
   height: 100%;
   background-color: #5a3d2b; /* deep brown sidebar */
   z-index: -1;
+  transition: width 0.3s ease;
 }
 
 /* 2. Sidebar */
@@ -19,7 +23,7 @@ body::before {
   position: fixed;
   top: 0;
   left: 0;
-  width: 20%; /* Sidebar takes 20% of the screen width */
+  width: 20%;
   height: 100%;
   padding: 2rem 1rem;
   box-shadow: 3px 0 12px rgba(0, 0, 0, 0.2);
@@ -27,7 +31,9 @@ body::before {
   flex-direction: column;
   justify-content: space-between;
   padding-top: 3rem;
-  transition: width 0.3s ease; /* Smooth transition for resizing */
+  transition: transform 0.3s ease, width 0.3s ease;
+  background-color: #5a3d2b;
+  z-index: 900;
 }
 
 .sidebar a.active {
@@ -36,13 +42,23 @@ body::before {
 }
 
 /* 3. Logo */
+.logo {
+  margin-bottom: 2.5rem;
+}
+
 .logo img {
   display: block;
   margin: -3rem auto 2.5rem;
-  max-width: 100%; /* Ensure the logo is responsive */
+  max-width: 100%;
 }
 
 /* 4. Nav Links */
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
 .nav-link {
   display: flex;
   align-items: center;
@@ -69,23 +85,151 @@ body::before {
   color: #4b341e;
 }
 
-/* 5. Sidebar for mobile/tablets */
+/* Hamburger Menu Button */
+.menu-toggle {
+  display: none;
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 1100;
+  background-color: #5a3d2b;
+  border: none;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transition: all 0.3s ease;
+}
+
+.menu-toggle:hover {
+  background-color: #6b4a36;
+}
+
+.menu-toggle span {
+  display: block;
+  width: 25px;
+  height: 3px;
+  background-color: #f0e6d2;
+  margin: 5px 0;
+  transition: 0.3s;
+  border-radius: 2px;
+}
+
+/* Overlay for mobile */
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 899;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.sidebar-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Main content area adjustment */
+.main-content {
+  margin-left: 20%;
+  padding: 2rem;
+  padding-top: 80px;
+  transition: margin-left 0.3s ease;
+  min-height: 100vh;
+}
+
+/* 5. Mobile/Tablet Responsiveness */
 @media (max-width: 768px) {
+  body::before {
+    width: 0;
+  }
+
+  .menu-toggle {
+    display: block;
+  }
+
   .sidebar {
-    width: 100%; /* Take full width on smaller screens */
-    position: fixed;
-    z-index: 1000;
-    padding: 1rem;
+    width: 70%;
+    max-width: 280px;
+    transform: translateX(-100%);
+    padding-top: 5rem;
+  }
+
+  .sidebar.active {
+    transform: translateX(0);
+  }
+
+  .sidebar-overlay {
+    display: block;
+  }
+
+  .logo img {
+    margin: 0 auto 2rem;
+    width: 120px;
   }
 
   .nav-link {
     font-size: 1rem;
-    padding: 0.5rem;
+    padding: 0.75rem 1rem;
   }
 
-  /* Optionally, the links can be stacked for mobile */
-  .sidebar .nav-link {
-    display: block;
-    text-align: left;
+  /* Hamburger animation when active */
+  .menu-toggle.active span:nth-child(1) {
+    transform: rotate(-45deg) translate(-5px, 6px);
+  }
+
+  .menu-toggle.active span:nth-child(2) {
+    opacity: 0;
+  }
+
+  .menu-toggle.active span:nth-child(3) {
+    transform: rotate(45deg) translate(-5px, -6px);
+  }
+
+  /* Main content takes full width on mobile */
+  .main-content {
+    margin-left: 0;
+    padding: 1rem;
+    padding-top: 180px;
+  }
+}
+
+/* Tablet specific adjustments */
+@media (min-width: 769px) and (max-width: 1024px) {
+  body::before {
+    width: 25%;
+  }
+
+  .sidebar {
+    width: 25%;
+  }
+
+  .nav-link {
+    font-size: 1rem;
+  }
+
+  .main-content {
+    margin-left: 25%;
+  }
+}
+
+/* Large desktop adjustments */
+@media (min-width: 1441px) {
+  body::before {
+    width: 18%;
+  }
+
+  .sidebar {
+    width: 18%;
+  }
+
+  .main-content {
+    margin-left: 18%;
   }
 }

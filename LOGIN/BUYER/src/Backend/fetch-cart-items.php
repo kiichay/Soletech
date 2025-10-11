@@ -38,20 +38,31 @@ if (!$cart_id) {
 // Get all items in the cart
 $cart_items = getCartItems($conn, $cart_id, $buyer_id);
 
-// Calculate totals
-$subtotal = 0;
+// ✅ FIXED: Calculate totals with proper discount application
+$original_total = 0;
+$final_total = 0;
 $total_quantity = 0;
 
 foreach ($cart_items as $item) {
-    $subtotal += $item['item_subtotal'];
+    // Use the original price × quantity for original total
+    $original_total += $item['original_price'] * $item['quantity'];
+    
+    // Use the final discounted price × quantity for final total
+    $final_total += $item['item_subtotal'];
+    
     $total_quantity += $item['quantity'];
 }
+
+// Round to whole numbers (no cents)
+$original_total = round($original_total);
+$final_total = round($final_total);
+$total_savings = $original_total - $final_total;
 
 // Close database connection
 $conn->close();
 
 // Send success response with cart data
-sendJsonResponse(true, 'Cart loaded', $cart_items, $subtotal, $total_quantity, $cart_id, $buyer_id);
+sendJsonResponse(true, 'Cart loaded', $cart_items, $original_total, $final_total, $total_savings, $cart_id, $buyer_id);
 
 
 // ============================================
@@ -159,8 +170,10 @@ function getCartItems($conn, $cart_id, $buyer_id) {
         // Determine color display text
         $color_display = $item['is_custom_color'] ? 'Custom Color' : $item['selected_color'];
         
-        // Calculate subtotal for this item (price × quantity)
-        $item_subtotal = $price_info['final_price'] * intval($item['quantity']);
+        // ✅ FIXED: Calculate subtotal with ROUNDED final price
+        $final_price = round($price_info['final_price']);
+        $quantity = intval($item['quantity']);
+        $item_subtotal = $final_price * $quantity;
         
         // Add item to array
         $items[] = [
@@ -169,22 +182,22 @@ function getCartItems($conn, $cart_id, $buyer_id) {
             'shoe_id' => intval($item['shoe_id']),
             'product_name' => $item['product_name'] ?: $item['shoe_name'],
             'product_image' => $image,
-            'product_price' => $price_info['final_price'],
-            'original_price' => $price_info['original_price'],
-            'price_after_sale' => $price_info['price_after_sale'],
-            'sale_discount' => $price_info['sale_discount'],
-            'wholesale_discount' => $price_info['wholesale_discount'],
+            'product_price' => $final_price,
+            'original_price' => round($price_info['original_price']),
+            'price_after_sale' => round($price_info['price_after_sale']),
+            'sale_discount' => round($price_info['sale_discount']),
+            'wholesale_discount' => round($price_info['wholesale_discount']),
             'selected_size' => $item['selected_size'],
             'selected_color' => $color_display,
             'is_custom_color' => (bool)$item['is_custom_color'],
             'custom_color_details' => $item['custom_color_details'] ?? '',
             'general_customization' => $item['general_customization'] ?? '',
-            'quantity' => intval($item['quantity']),
+            'quantity' => $quantity,
             'stock_available' => intval($item['shoe_stock']),
             'shoe_status' => $item['shoe_status'],
-            'item_subtotal' => round($item_subtotal, 2),
-            'formatted_price' => '₱' . number_format($price_info['final_price'], 2),
-            'formatted_subtotal' => '₱' . number_format($item_subtotal, 2),
+            'item_subtotal' => $item_subtotal,
+            'formatted_price' => '₱' . number_format($final_price),
+            'formatted_subtotal' => '₱' . number_format($item_subtotal),
             'added_at' => $item['added_at']
         ];
     }
@@ -219,11 +232,11 @@ function calculateItemPrice($conn, $item) {
     }
     
     return [
-        'original_price' => round($original_price, 2),
-        'sale_discount' => round($sale_discount, 2),
-        'price_after_sale' => round($price_after_sale, 2),
-        'wholesale_discount' => round($wholesale_discount, 2),
-        'final_price' => round($final_price, 2)
+        'original_price' => $original_price,
+        'sale_discount' => $sale_discount,
+        'price_after_sale' => $price_after_sale,
+        'wholesale_discount' => $wholesale_discount,
+        'final_price' => $final_price
     ];
 }
 
@@ -281,9 +294,9 @@ function getProductImage($shoe_image) {
 }
 
 /**
- * Send JSON response and exit
+ * with proper discount breakdown
  */
-function sendJsonResponse($success, $message, $items = [], $subtotal = 0, $total_quantity = 0, $cart_id = null, $buyer_id = null) {
+function sendJsonResponse($success, $message, $items = [], $original_total = 0, $final_total = 0, $total_savings = 0, $cart_id = null, $buyer_id = null) {
     // Clear any buffered output
     ob_clean();
     
@@ -296,13 +309,17 @@ function sendJsonResponse($success, $message, $items = [], $subtotal = 0, $total
         'message' => $message,
         'items' => $items,
         'totals' => [
-            'subtotal' => round($subtotal, 2),
-            'total' => round($subtotal, 2),
-            'formatted_subtotal' => '₱' . number_format($subtotal, 2),
-            'formatted_total' => '₱' . number_format($subtotal, 2)
+            'original_total' => $original_total,
+            'subtotal' => $final_total,
+            'total' => $final_total,
+            'savings' => $total_savings,
+            'formatted_original' => '₱' . number_format($original_total),
+            'formatted_subtotal' => '₱' . number_format($final_total),
+            'formatted_total' => '₱' . number_format($final_total),
+            'formatted_savings' => '₱' . number_format($total_savings)
         ],
         'item_count' => count($items),
-        'total_quantity' => $total_quantity
+        'total_quantity' => array_sum(array_column($items, 'quantity'))
     ];
     
     // Add cart_id and buyer_id if provided
