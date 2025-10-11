@@ -155,7 +155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     // Commit transaction
                     $conn->commit();
 
-                    // MARK NOTIFICATION AS READ
+                    // MARK NOTIFICATION AS READ - seller notif
                     try {
                         $updateOrderNotifStmt = $conn->prepare("
                             UPDATE notifications 
@@ -170,6 +170,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     } catch (Exception $e) {
                         error_log("Order notification update error: " . $e->getMessage());
                     }
+
+                    // CREATE BUYER NOTIFICATION for accepted order
+            try {
+                // Get buyer_id from checkout
+                $buyerStmt = $conn->prepare("SELECT buyer_id FROM checkout WHERE checkout_id = ?");
+                $buyerStmt->execute([$checkout_id]);
+                $buyerData = $buyerStmt->fetch(PDO::FETCH_ASSOC);
+                
+                if ($buyerData) {
+                    // Check if notification already exists
+                    $checkBuyerNotif = $conn->prepare("
+                        SELECT notif_id FROM buyer_notifications 
+                        WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_accepted'
+                    ");
+                    $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
+                    
+                    if ($checkBuyerNotif->rowCount() == 0) {
+                        $buyerMessage = "Great news! Your order #" . $checkout_id . " has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
+                        
+                        $insertBuyerNotif = $conn->prepare("
+                            INSERT INTO buyer_notifications 
+                            (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                            VALUES (?, ?, ?, 'order_accepted', 'unread', NOW())
+                        ");
+                        $insertBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id, $buyerMessage]);
+                    }
+                }
+            } catch (Exception $e) {
+                error_log("Buyer notification creation error: " . $e->getMessage());
+            }
                     
                     echo json_encode(['success' => true, 'message' => 'Order accepted and inventory updated']);
                 } catch (Exception $e) {
@@ -188,6 +218,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 
                 $stmt = $conn->prepare("UPDATE checkout SET status = 'Cancelled', decline_reason = ? WHERE checkout_id = ?");
                 $stmt->execute([$decline_reason, $checkout_id]);
+
+                // CREATE BUYER NOTIFICATION for declined order
+                try {
+                    // Get buyer_id from checkout
+                    $buyerStmt = $conn->prepare("SELECT buyer_id FROM checkout WHERE checkout_id = ?");
+                    $buyerStmt->execute([$checkout_id]);
+                    $buyerData = $buyerStmt->fetch(PDO::FETCH_ASSOC);
+            
+                    if ($buyerData) {
+                        // Check if notification already exists
+                        $checkBuyerNotif = $conn->prepare("
+                            SELECT notif_id FROM buyer_notifications 
+                            WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_declined'
+                        ");
+                        $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
+                
+                        if ($checkBuyerNotif->rowCount() == 0) {
+                            $buyerMessage = "We're sorry, but your order #" . $checkout_id . " has been cancelled. Reason: " . $decline_reason . " If you have any questions, please contact support.";
+                    
+                            $insertBuyerNotif = $conn->prepare("
+                                INSERT INTO buyer_notifications 
+                                (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                                VALUES (?, ?, ?, 'order_declined', 'unread', NOW())
+                            ");
+                            $insertBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id, $buyerMessage]);
+                        }
+                    }
+                } catch (Exception $e) {
+                    error_log("Buyer notification creation error: " . $e->getMessage());
+                }
+
                 echo json_encode(['success' => true, 'message' => 'Order declined']);
                 break;
                 
@@ -209,6 +270,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     ");
                 $delivery->execute([$checkout_id, $seller_Id, NULL, 'Pending', NULL]);
                 
+                // CREATE BUYER NOTIFICATION for order ready for delivery/pickup
+                try {
+                    // Get buyer_id and payment method from checkout
+                    $buyerStmt = $conn->prepare("SELECT buyer_id, payment_method, payMethod_date FROM checkout WHERE checkout_id = ?");
+                    $buyerStmt->execute([$checkout_id]);
+                    $buyerData = $buyerStmt->fetch(PDO::FETCH_ASSOC);
+            
+                    if ($buyerData) {
+                        $payment = strtolower($buyerData['payment_method']);
+                
+                        // For delivery orders
+                        if (in_array($payment, ['gcash-delivery', 'cash-delivery'])) {
+                            // Check if notification already exists
+                            $checkBuyerNotif = $conn->prepare("
+                                SELECT notif_id FROM buyer_notifications 
+                                WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_in_transit'
+                            ");
+                            $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
+                    
+                            if ($checkBuyerNotif->rowCount() == 0) {
+                                $buyerMessage = "Your order #" . $checkout_id . " is being prepared for delivery! It will be in transit soon. Please keep your phone nearby for delivery updates.";
+                        
+                                $insertBuyerNotif = $conn->prepare("
+                                    INSERT INTO buyer_notifications 
+                                    (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                                    VALUES (?, ?, ?, 'order_in_transit', 'unread', NOW())
+                                ");
+                                $insertBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id, $buyerMessage]);
+                            }
+                        }
+                
+                        // For pickup orders
+                        if (in_array($payment, ['gcash-pickup', 'cash-pickup'])) {
+                            // Check if notification already exists
+                            $checkBuyerNotif = $conn->prepare("
+                                SELECT notif_id FROM buyer_notifications 
+                                WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_ready_pickup'
+                            ");
+                            $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
+                            
+                            if ($checkBuyerNotif->rowCount() == 0) {
+                                $pickupDate = $buyerData['payMethod_date'] ? date('F j, Y', strtotime($buyerData['payMethod_date'])) : 'the scheduled date';
+                                $buyerMessage = "Your order #" . $checkout_id . " is ready for pickup! Please collect it by " . $pickupDate . ". Don't forget to bring a valid ID.";
+                        
+                                $insertBuyerNotif = $conn->prepare("
+                                    INSERT INTO buyer_notifications 
+                                    (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                                    VALUES (?, ?, ?, 'order_ready_pickup', 'unread', NOW())
+                                ");
+                                $insertBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id, $buyerMessage]);
+                            }
+                        }
+                    }
+                } catch (Exception $e) {
+                    error_log("Buyer notification creation error: " . $e->getMessage());
+                }
+        
+                echo json_encode(['success' => true, 'message' => 'Order completed']);
                 break;
                 
             case 'update_payMethod_date':

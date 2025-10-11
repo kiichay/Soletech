@@ -234,10 +234,84 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             if ($checkout_stmt = $conn->prepare($checkout_sql)) {
                 $checkout_stmt->bind_param("i", $checkout_id);
                 $checkout_stmt->execute();
-                $checkout_stmt->close();
+                // $checkout_stmt->close();
+
+                // CREATE BUYER NOTIFICATION for completed order
+                try {
+                    // Get buyer_id from checkout
+                    $buyerStmt = $conn->prepare("SELECT buyer_id FROM checkout WHERE checkout_id = ?");
+                    $buyerStmt->bind_param("i", $checkout_id);
+                    $buyerStmt->execute();
+                    $buyerResult = $buyerStmt->get_result();
+                    $buyerData = $buyerResult->fetch_assoc();
+                    
+                    if ($buyerData) {
+                        // Check if notification already exists
+                        $checkBuyerNotif = $conn->prepare("
+                            SELECT notif_id FROM buyer_notifications 
+                            WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_received'
+                        ");
+                        $checkBuyerNotif->bind_param("ii", $buyerData['buyer_id'], $checkout_id);
+                        $checkBuyerNotif->execute();
+                        $checkResult = $checkBuyerNotif->get_result();
+                        
+                        if ($checkResult->num_rows == 0) {
+                            $buyerMessage = "Thank you for your order #" . $checkout_id . "! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
+                            
+                            $insertBuyerNotif = $conn->prepare("
+                                INSERT INTO buyer_notifications 
+                                (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                                VALUES (?, ?, ?, 'order_received', 'unread', NOW())
+                            ");
+                            $insertBuyerNotif->bind_param("iis", $buyerData['buyer_id'], $checkout_id, $buyerMessage);
+                            $insertBuyerNotif->execute();
+                        }
+                    }
+                } catch (Exception $e) {
+                    error_log("Buyer notification creation error: " . $e->getMessage());
+                }
+
             } else {
                 error_log('Prepare failed (checkout complete): ' . $conn->error);
             }
+
+            // CREATE BUYER NOTIFICATION when status changes to "In Transit"
+            if ($new_status == 'In Transit' && $checkout_id) {
+                try {
+                    // Get buyer_id and payment method from checkout
+                    $buyerStmt = $conn->prepare("SELECT buyer_id, payment_method FROM checkout WHERE checkout_id = ?");
+                    $buyerStmt->bind_param("i", $checkout_id);
+                    $buyerStmt->execute();
+                    $buyerResult = $buyerStmt->get_result();
+                    $buyerData = $buyerResult->fetch_assoc();
+                    
+                    if ($buyerData) {
+                        // Check if notification already exists
+                        $checkBuyerNotif = $conn->prepare("
+                            SELECT notif_id FROM buyer_notifications 
+                            WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_in_transit'
+                        ");
+                        $checkBuyerNotif->bind_param("ii", $buyerData['buyer_id'], $checkout_id);
+                        $checkBuyerNotif->execute();
+                        $checkResult = $checkBuyerNotif->get_result();
+                        
+                        if ($checkResult->num_rows == 0) {
+                            $buyerMessage = "Your order #" . $checkout_id . " is now in transit! It's on its way to you. Please keep your phone nearby for delivery updates.";
+                            
+                            $insertBuyerNotif = $conn->prepare("
+                                INSERT INTO buyer_notifications 
+                                (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                                VALUES (?, ?, ?, 'order_in_transit', 'unread', NOW())
+                            ");
+                            $insertBuyerNotif->bind_param("iis", $buyerData['buyer_id'], $checkout_id, $buyerMessage);
+                            $insertBuyerNotif->execute();
+                        }
+                    }
+                } catch (Exception $e) {
+                    error_log("Buyer notification creation error: " . $e->getMessage());
+                }
+            }
+
         } else if ($new_status === 'Cancelled' && $checkout_id) {
             $checkout_sql = "UPDATE checkout SET status = 'Cancelled-order' WHERE checkout_id = ?";
             if ($checkout_stmt = $conn->prepare($checkout_sql)) {

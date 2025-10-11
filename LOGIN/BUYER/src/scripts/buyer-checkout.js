@@ -152,6 +152,7 @@ function renderOrders(status, orders) {
             'pending': 'Pending',
             'toreceive': 'To Receive',
             'completed': 'Completed',
+            'completed-order': 'Completed-order',
             'cancelled': 'Cancelled'
         };
         statusBadge.textContent = statusTexts[status] || status.charAt(0).toUpperCase() + status.slice(1);
@@ -321,11 +322,15 @@ function openCheckoutModal(orderId) {
         modalActions.innerHTML = '<button class="btn btn-cancel" onclick="cancelOrder()">Cancel Order</button>';
     } else if (status === 'completed') {
         modalActions.innerHTML = `
-            <button class="btn btn-rate" onclick="openRatingModal()">Rate</button>
-            <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
+            <button class="btn btn-received" onclick="markAsReceived()">Received</button>
         `;
     } else if (status === 'cancelled') {
         modalActions.innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
+    } else if (status === 'completed-order') {
+        modalActions.innerHTML = `
+            <button class="btn btn-rate" onclick="openRatingModal()">Rate</button>
+            <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
+        `;
     } else if (status === 'to receive') {
         modalActions.innerHTML = '<button class="btn btn-received" onclick="markAsReceived()">Received</button>';
     }

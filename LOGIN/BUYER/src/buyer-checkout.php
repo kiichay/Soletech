@@ -1,8 +1,10 @@
 <?php 
+session_start();
+
 include './db-connect.php'; 
 include './sidebar.php';
 
-session_start();
+// session_start();
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
