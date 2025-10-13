@@ -261,14 +261,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             case 'complete':
                 $stmt = $conn->prepare("UPDATE checkout SET status = 'Completed' WHERE checkout_id = ?");
                 $stmt->execute([$checkout_id]);
-                echo json_encode(['success' => true, 'message' => 'Order completed']);
 
-                //Insert to the delivery
-                $delivery = $conn->prepare("
-                        INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee)
-                        VALUES (?, ?, ?, ?, ?)
-                    ");
-                $delivery->execute([$checkout_id, $seller_Id, NULL, 'Pending', NULL]);
+                // Prevent duplicate insert into deliveries
+                $checkDelivery = $conn->prepare("SELECT delivery_id FROM deliveries WHERE checkout_id = ?");
+                $checkDelivery->execute([$checkout_id]);
+
+                if ($checkDelivery->rowCount() == 0) {
+                    $delivery = $conn->prepare("INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee)
+                                                    VALUES (?, ?, ?, ?, ?)
+                                                ");
+                    $delivery->execute([$checkout_id, $seller_Id, NULL, 'Pending', NULL]);
+                }
                 
                 // CREATE BUYER NOTIFICATION for order ready for delivery/pickup
                 try {
