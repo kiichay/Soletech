@@ -763,6 +763,58 @@
 }
 
 /* Responsive */
+
+@media (max-width: 1400px) {
+    .row-container {
+        margin-left:200px;
+    }
+
+    .statistics-container{
+        width: 800px;
+    }
+
+    .lastest-order-container{
+        width: 800px;
+    }
+
+    .subscription-container{
+        width: 350px;
+    }
+
+    .to-be-pickup-container{
+        width: 350px;
+    }
+
+    #to-be-pickup{
+        width: fit-content;
+    }
+
+    .row-container {
+        margin-left: 190px;
+    }
+    
+    #incomeTable {
+        max-width: 450px;
+    }
+
+    #chartWrapper {
+            width: 100%;
+            max-width: 300px;
+            height: 280px;
+        }
+    
+    #myChart {
+            width: fit-content;
+        }
+
+    #salesTable {
+            max-width: 320px;
+            width: fit-content;
+    }
+
+        
+}
+
 @media (max-width: 1200px) {
     .row-container {
         grid-template-columns: 1fr;
