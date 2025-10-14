@@ -1,5 +1,6 @@
 <?php
-// reorder_items.php - Add items from a previous order to cart
+// Backend/reorder-items.php
+
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 error_reporting(E_ALL);
@@ -51,9 +52,14 @@ try {
     // Start transaction
     $conn->begin_transaction();
     
-    // Get or create cart for this buyer
-    $cart_id_query = $conn->prepare("SELECT cart_id FROM cart WHERE buyer_id = ? AND cart_status = 'Active' LIMIT 1");
-    $cart_id_query->bind_param("s", $buyer_id);
+    // Get or create cart for this buyer (matching your cart table structure)
+    $cart_id_query = $conn->prepare("
+        SELECT cart_id 
+        FROM cart 
+        WHERE buyer_id = ? AND cart_status = 'Active' 
+        LIMIT 1
+    ");
+    $cart_id_query->bind_param("i", $buyer_id);
     $cart_id_query->execute();
     $cart_result = $cart_id_query->get_result();
     
@@ -62,8 +68,11 @@ try {
         $cart_id = $cart_row['cart_id'];
     } else {
         // Create a new cart
-        $create_cart = $conn->prepare("INSERT INTO cart (buyer_id, cart_status, cart_created_at) VALUES (?, 'Active', NOW())");
-        $create_cart->bind_param("s", $buyer_id);
+        $create_cart = $conn->prepare("
+            INSERT INTO cart (buyer_id, cart_status, cart_created_at) 
+            VALUES (?, 'Active', NOW())
+        ");
+        $create_cart->bind_param("i", $buyer_id);
         $create_cart->execute();
         $cart_id = $conn->insert_id;
         $create_cart->close();
@@ -73,9 +82,12 @@ try {
     
     // Process each item
     $items_added = 0;
+    $unavailable_items = [];
+    
     foreach ($data['items'] as $item) {
         $product_id = intval($item['product_id'] ?? 0);
         $quantity = intval($item['quantity'] ?? 1);
+        $product_name = isset($item['product_name']) ? trim($item['product_name']) : '';
         $selected_size = isset($item['selected_size']) ? trim($item['selected_size']) : '';
         $selected_color = isset($item['selected_color']) ? trim($item['selected_color']) : '';
         $is_custom_color = isset($item['is_custom_color']) ? (bool)$item['is_custom_color'] : false;
@@ -86,24 +98,46 @@ try {
             continue;
         }
         
-        // Check if product still exists
-        $product_check = $conn->prepare("SELECT product_id, product_price FROM products WHERE product_id = ?");
+        // Check if product still exists (using items table with shoe_id)
+        $product_check = $conn->prepare("
+            SELECT shoe_id, shoe_name, shoe_price, shoe_stock, shoe_status 
+            FROM items 
+            WHERE shoe_id = ?
+        ");
         $product_check->bind_param("i", $product_id);
         $product_check->execute();
         $product_result = $product_check->get_result();
         
         if ($product_result->num_rows === 0) {
-            continue; // Skip if product doesn't exist anymore
+            $unavailable_items[] = "Product ID $product_id not found";
+            $product_check->close();
+            continue;
         }
         
         $product = $product_result->fetch_assoc();
-        $product_price = $product['product_price'];
+        
+        // Check if product is active and in stock
+        if ($product['shoe_status'] !== 'Active') {
+            $unavailable_items[] = $product['shoe_name'] . " is no longer available";
+            $product_check->close();
+            continue;
+        }
+        
+        if ($product['shoe_stock'] <= 0) {
+            $unavailable_items[] = $product['shoe_name'] . " is out of stock";
+            $product_check->close();
+            continue;
+        }
+        
+        $product_price = $product['shoe_price'];
+        $product_name = $product_name ?: $product['shoe_name'];
         $product_check->close();
         
-        // Check if the product is already in the cart
+        // Check if the product is already in cart_items
         $cart_check = $conn->prepare("
-            SELECT cart_item_id, quantity FROM cart_items 
-            WHERE cart_id = ? AND product_id = ? AND item_status = 'Active' 
+            SELECT cart_item_id, quantity 
+            FROM cart_items 
+            WHERE cart_id = ? AND shoe_id = ? AND item_status = 'Active' 
             AND (selected_size = ? OR (selected_size IS NULL AND ? = ''))
             AND (selected_color = ? OR (selected_color IS NULL AND ? = ''))
             LIMIT 1
@@ -127,23 +161,24 @@ try {
             $update_item->execute();
             $update_item->close();
         } else {
-            // Add new cart item
+            //  Add new cart item (matching your cart_items table structure)
             $add_item = $conn->prepare("
                 INSERT INTO cart_items (
-                    cart_id, product_id, quantity, product_price, selected_size,
+                    cart_id, shoe_id, product_name, product_price, selected_size,
                     selected_color, is_custom_color, custom_color_details, general_customization,
-                    item_status, added_at
+                    quantity, item_status, added_at
                 ) VALUES (
                     ?, ?, ?, ?, ?,
                     ?, ?, ?, ?,
-                    'Active', CURRENT_TIMESTAMP
+                    ?, 'Active', CURRENT_TIMESTAMP
                 )
             ");
             
             $is_custom = $is_custom_color ? 1 : 0;
-            $add_item->bind_param("iiidssiis", 
-                $cart_id, $product_id, $quantity, $product_price, $selected_size,
-                $selected_color, $is_custom, $custom_color_details, $general_customization
+            $add_item->bind_param("iisdssiisi", 
+                $cart_id, $product_id, $product_name, $product_price, $selected_size,
+                $selected_color, $is_custom, $custom_color_details, $general_customization,
+                $quantity
             );
             $add_item->execute();
             $add_item->close();
@@ -170,13 +205,21 @@ try {
     
     $conn->commit();
     
+    $message = "$items_added items added to cart successfully";
+    if (!empty($unavailable_items)) {
+        $message .= ". Note: Some items were unavailable: " . implode(', ', $unavailable_items);
+    }
+    
     echo json_encode([
         'success' => true,
-        'message' => "$items_added items added to cart successfully"
+        'message' => $message,
+        'items_added' => $items_added,
+        'unavailable' => $unavailable_items
     ]);
     
 } catch (Exception $e) {
     $conn->rollback();
+    error_log("Reorder Items Error: " . $e->getMessage());
     echo json_encode([
         'success' => false,
         'message' => 'Error adding items to cart: ' . $e->getMessage()
@@ -184,3 +227,4 @@ try {
 } finally {
     $conn->close();
 }
+?>

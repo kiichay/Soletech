@@ -122,7 +122,7 @@ try {
            -- FIXED: Count only Delivered and Completed orders as sold
            COALESCE(SUM(
                CASE 
-                   WHEN c.status IN ('Delivered', 'Completed')
+                   WHEN c.status = 'Completed-Order'
                    THEN ci.quantity 
                    ELSE 0 
                END

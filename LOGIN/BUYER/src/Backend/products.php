@@ -54,7 +54,7 @@ $sql = "
         -- Count both Delivered AND Completed as sold
         COALESCE(SUM(
             CASE 
-                WHEN c.status IN ('Delivered', 'Completed')
+                WHEN c.status = 'Completed-Order'
                 THEN ci.quantity 
                 ELSE 0 
             END
@@ -68,7 +68,7 @@ $sql = "
     LEFT JOIN 
         checkout_items ci ON i.shoe_id = ci.product_id
     LEFT JOIN 
-        checkout c ON ci.checkout_id = c.checkout_id AND c.status IN ('Delivered', 'Completed')
+        checkout c ON ci.checkout_id = c.checkout_id AND c.status = 'Completed-Order'
     LEFT JOIN 
         feedbacks f ON i.shoe_id = f.shoe_id
     WHERE 

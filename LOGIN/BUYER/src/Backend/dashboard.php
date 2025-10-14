@@ -81,7 +81,7 @@ function buildProductQuery($type, $searchTerm = '') {
             -- Count number of items sold (only delivered/completed orders)
             COALESCE(SUM(
                 CASE 
-                    WHEN c.status IN ('Delivered', 'Completed')
+                    WHEN c.status = 'Completed-Order'
                     THEN ci.quantity 
                     ELSE 0 
                 END
@@ -113,7 +113,7 @@ function buildProductQuery($type, $searchTerm = '') {
         -- Join with orders to count sold items
         LEFT JOIN checkout_items ci ON s.shoe_id = ci.product_id
         LEFT JOIN checkout c ON ci.checkout_id = c.checkout_id 
-            AND c.status IN ('Delivered', 'Completed')
+            AND c.status = 'Completed-Order'
         
         -- Join with feedbacks for ratings
         LEFT JOIN feedbacks f ON s.shoe_id = f.shoe_id

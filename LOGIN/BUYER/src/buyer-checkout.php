@@ -6,12 +6,19 @@ include './sidebar.php';
 
 // session_start();
 
-if (!isset($_SESSION['user_id'])) {
-    header("Location: /LOGIN/login.php"); // redirect if not logged in
-    exit;
-}
+// if (!isset($_SESSION['user_id'])) {
+//     header("Location: /LOGIN/login.php"); // redirect if not logged in
+//     exit;
+// }
 
-$buyer_id = $_SESSION["user_id"];
+// $buyer_id = $_SESSION["user_id"];
+
+session_start();
+
+// Get buyer ID from session
+$current_buyer_id = isset($_SESSION['buyer_id']) ? $_SESSION['buyer_id'] : 
+                    (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 
+                    (isset($_SESSION['id']) ? $_SESSION['id'] : ''));
 ?>
 
 <!DOCTYPE html>
@@ -22,6 +29,7 @@ $buyer_id = $_SESSION["user_id"];
   <title>Buyer Checkout</title>
   <link href="./output.css" rel="stylesheet">
   <link href="./styles/buyer-checkout.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
 </head>
 <body>
@@ -165,7 +173,209 @@ $buyer_id = $_SESSION["user_id"];
     </div>
   </div>
 
+  <!-- Open reorder modal -->
+    <div id="reorderProductModal" class="reorder-modal">
+    <div class="reorder-modal-content">
+        
+         
+        <!-- hidden input -->
+        <input type="hidden" id="reorderBuyerId" value="<?php echo htmlspecialchars($current_buyer_id); ?>">
+
+        <button class="reorder-close-btn" onclick="closeReorderProductModal()">&times;</button>
+        
+        <!-- Reorder Badge -->
+        <!-- <div class="reorder-badge-indicator">🔄 Reordering</div> -->
+        
+        <div class="reorder-modal-body">
+            <!-- LEFT SIDE - Product Images -->
+            <div class="reorder-product-images">
+                <div class="reorder-main-image">
+                    <img id="reorderMainProductImage" src="" alt="Product Image">
+                    <button class="reorder-nav-btn prev" onclick="previousReorderImage()"></button>
+                    <button class="reorder-nav-btn next" onclick="nextReorderImage()"></button>
+                </div>
+                <div class="reorder-thumbnail-images" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 15px; padding: 0 10px;"></div>
+            </div>
+
+            <!-- RIGHT SIDE - Product Details -->
+            <div class="reorder-product-details">
+                <h2 class="reorder-product-title" id="reorderProductName">Product Name</h2>
+                
+                <div class="reorder-rating-section">
+                    <div class="reorder-stars" id="reorderStars"></div>
+                    <span class="reorder-rating-info" id="reorderRatingText">0 Sold</span>
+                </div>
+
+                <!-- Seller Section -->
+                <div class="reorder-seller-info-section">
+                    <div class="reorder-seller-avatar">
+                        <img id="reorderSellerImage" src="" alt="Seller" class="reorder-seller-img" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">
+                        <div id="reorderSellerInitials" class="reorder-seller-initials" style="display: none; width: 50px; height: 50px; border-radius: 50%; background: #8B4513; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold;">S</div>
+                    </div>
+                    <div class="reorder-seller-details">
+                        <h4 class="reorder-seller-name" id="reorderSellerName">Loading seller...</h4>
+                    </div>
+                    <div class="reorder-seller-actions">
+                        <button class="reorder-btn-message" onclick="messageReorderSeller()">
+                            <i class="fas fa-comment"></i> Message
+                        </button>
+                    </div>
+                </div>
+
+                <div class="reorder-product-description">
+                    <h3 class="reorder-description-title">Product Details</h3>
+                    <p id="reorderProductDescription">Product description...</p>
+                </div>
+
+                <div class="reorder-price-section">
+                    <span class="reorder-current-price" id="reorderCurrentPrice">₱ 0.00</span>
+                    <span class="reorder-original-price" id="reorderOriginalPrice" style="display: none;">₱ 0.00</span>
+                </div>
+                
+                <div class="reorder-material-tag">
+                    <span>Material:</span>
+                    <span id="reorderMaterial">Premium Leather</span>
+                </div>
+                  
+                <div class="reorder-option-group">
+                    <label class="reorder-option-label">COLOR</label>
+                    <div class="reorder-color-options" id="reorderColorOptions"></div>
+                </div>
+                
+                <div class="reorder-option-group">
+                    <label class="reorder-option-label">SIZE (EU)</label>
+                    <div class="reorder-size-options" id="reorderSizeOptions"></div>
+                </div>
+                
+                <div class="reorder-option-group">
+                    <label class="reorder-option-label">QUANTITY</label>
+                    <div class="reorder-quantity-controls">
+                        <button class="reorder-qty-btn minus" onclick="decreaseReorderQuantity()">-</button>
+                        <input type="number" id="reorderQuantity" class="reorder-qty-input" value="1" min="1" max="99" oninput="validateReorderQuantity(this)">
+                        <button class="reorder-qty-btn plus" onclick="increaseReorderQuantity()">+</button>
+                    </div>
+                    <div class="reorder-stock-info">
+                        <span class="reorder-stock-label">Stock:</span>
+                        <span id="reorderStockQuantity" class="reorder-stock-quantity">0</span>
+                        <span class="reorder-stock-unit">pcs</span>
+                    </div>
+                </div>
+                
+                <div class="reorder-option-group">
+                    <label class="reorder-option-label">CUSTOMIZATION <span style="color: #666; font-weight: normal;">(optional)</span></label>
+                    
+                    <div style="background: #fffbf0; border: 1px solid #ffd966; padding: 10px 12px; margin-bottom: 10px; border-radius: 6px; display: flex; gap: 10px; align-items: start;">
+                        <span style="color: #ff9800; font-size: 16px; flex-shrink: 0;">💰</span>
+                        <p style="margin: 0; font-size: 12px; color: #7d5c00; line-height: 1.4;">
+                            <strong>Customization Notice:</strong> Additional fees may apply. The seller will contact you to confirm pricing and details before processing your order.
+                        </p>
+                    </div>
+                    
+                    <textarea class="reorder-customization-input" placeholder="Describe your customization request..."></textarea>
+                </div>
+                
+                <div class="reorder-action-buttons">
+                    <button class="reorder-btn reorder-btn-cart" onclick="addReorderToCart()">🛒 ADD TO CART</button>
+                    <button class="reorder-btn reorder-btn-buy" onclick="buyReorderNow()">BUY NOW</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <!-- Sa buynow nga pop up -->
+    <div id="reorderCheckoutModal" class="reorder-checkout-modal-overlay" style="display: none;">
+    <div class="reorder-checkout-modal-container">
+        <span class="reorder-checkout-modal-close" onclick="closeReorderCheckoutModal()">&times;</span>
+        <h2>Checkout</h2>
+        <hr>
+        
+        <!-- Address Form -->
+        <form id="reorderAddressForm" class="reorder-checkout-section">
+            <h3>Delivery Address</h3>
+            <div class="form-row">
+                <input type="text" id="reorderFullName" placeholder="Full Name">
+                <input type="tel" id="reorderPhoneNumber" placeholder="Phone Number">
+            </div>
+            <div class="form-row">
+                <select name="region" id="reorderRegion" required>
+                    <option value="">Select Region</option>
+                </select>
+                <select name="province" id="reorderProvince" required>
+                    <option value="">Select Province</option>
+                </select>
+                <select name="city" id="reorderCity" required>
+                    <option value="">Select City</option>
+                </select>
+
+                <select name="barangay" id="reorderBarangay" required>
+                    <option value="">Select Barangay</option>
+                </select>
+                
+            </div>
+             <div> 
+              <input type="text" name="street_address" id="reorderStreetAddress" placeholder="Street Name, Building, House No. (or Purok)" required>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn-submit">Save Address</button>
+            </div>
+        </form>
+        <hr>
+        
+        <!-- Products Ordered -->
+        <div class="reorder-checkout-section" id="reorderProductsOrdered">
+            <h3>Products Ordered</h3>
+            <div id="reorderOrderedItems"></div>
+        </div>
+        <hr>
+        
+        <!-- Payment & Delivery Method -->
+        <div class="reorder-checkout-section">
+            <h3>Payment & Delivery Method</h3>
+            <div class="form-row" style="grid-template-columns: 1fr;">
+                <div class="form-field">
+                    <label for="reorderPaymentMethod">Select Payment and Delivery Option</label>
+                    <select id="reorderPaymentMethod" name="payment_method" required onchange="toggleReorderAddressSection()">
+                        <option value="">Select Payment Method</option>
+                        <option value="gcash-delivery">GCash - Delivery</option>
+                        <option value="gcash-pickup">GCash - Pick-up</option>
+                        <option value="cash-delivery">Cash - Delivery</option>
+                        <option value="cash-pickup">Cash - Pick-up</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <hr>
+        
+        <!-- Order Summary -->
+        <div class="reorder-checkout-section">
+            <h3>Order Summary</h3>
+            <div class="summary-row"><span>Subtotal:</span><span id="reorderCheckoutSubtotal">₱0.00</span></div>
+            <div id="reorderDiscountBreakdown" style="display: none;"></div>
+            <div class="summary-row total"><span>Total:</span><span id="reorderCheckoutTotal">₱0.00</span></div>
+            <button id="btnReorderPlaceOrder" class="btn-placeorder" onclick="placeReorderOrder()">Place Order</button>
+        </div>
+    </div> 
+</div>
+
+<div class="reorder-toast-container" id="reorderToastContainer"></div>
+  
   <script src="./scripts/buyer-checkout.js"></script>
+
+  <script>
+    // Set buyer ID globally
+    window.currentUserId = '<?= $current_buyer_id ?>';
+    window.currentBuyerId = '<?= $current_buyer_id ?>';
+    window.buyerId = '<?= $current_buyer_id ?>';
+    
+    // Store in sessionStorage as backup
+    if (window.currentBuyerId && window.currentBuyerId !== '') {
+        sessionStorage.setItem('buyer_id', window.currentBuyerId);
+        console.log('✅ Current buyer ID set:', window.currentBuyerId);
+    } else {
+        console.error('❌ No buyer ID found in session!');
+    }
+</script>
   
   
 </body>
