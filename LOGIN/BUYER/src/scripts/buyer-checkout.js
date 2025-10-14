@@ -219,6 +219,126 @@ function formatPayMethodDate(dateString) {
 }
 
 // Open order details modal
+// function openCheckoutModal(orderId) {
+//     currentOrderId = orderId;
+//     const orderData = ordersData[orderId];
+    
+//     if (!orderData) {
+//         console.error('Order not found:', orderId);
+//         return;
+//     }
+
+//     const modalTitle = document.getElementById('modal-title');
+//     const modalDetails = document.getElementById('modal-product-details');
+//     const modalActions = document.getElementById('modal-actions');
+    
+//     modalTitle.textContent = `Order #${orderData.checkout_id}`;
+    
+//     let modalContent = '';
+    
+//     // Always show individual products
+//     modalContent = '<div class="products-list">';
+//     orderData.items.forEach(item => {
+//         const imageSrc = item.image && item.image !== 'placeholder-image.jpg' ? item.image : 'assets/images/placeholder-image.jpg';
+//         modalContent += `
+//             <div class="product-item">
+//                 <img src="${imageSrc}" alt="${item.product_name}" class="product-item-image" onerror="this.src='assets/images/placeholder-image.jpg'" />
+//                 <div class="product-item-info">
+//                     <div class="product-item-name">${item.product_name}</div>
+//                     ${item.product_brand ? `<div class="product-item-details">${item.product_brand}</div>` : ''}
+//                     <div class="product-item-details">
+//                         ${item.selected_size ? `Size: ${item.selected_size}` : ''} 
+//                         ${item.selected_color ? `Color: ${item.selected_color}` : ''}
+//                     </div>
+                  
+//                     ${item.general_customization ? `<div class="product-item-details">Customization: ${item.general_customization}</div>` : ''}
+//                     <div class="product-item-quantity">Qty: ${item.quantity}x</div>
+//                 </div>
+//                 <div class="product-item-price">₱${parseFloat(item.product_price).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+//             </div>
+//         `;
+//     });
+//     modalContent += '</div>';
+    
+//     // Add order summary
+//     modalContent += `
+//         <div class="order-summary-section">
+//             <div class="product-detail-item">
+//                 <span class="detail-label">Order ID:</span>
+//                 <span class="detail-value">#${orderData.checkout_id}</span>
+//             </div>
+//             <div class="product-detail-item">
+//                 <span class="detail-label">Order Date:</span>
+//                 <span class="detail-value">${new Date(orderData.created_at).toLocaleDateString()}</span>
+//             </div>
+//             ${orderData.payMethod_date ? `
+//                 <div class="product-detail-item payMethod-info">
+//                     <span class="detail-label">Get by:</span>
+//                     <span class="detail-value payMethod-date">${formatPayMethodDate(orderData.payMethod_date)}</span>
+//                 </div>
+//             ` : ''}
+//             <div class="product-detail-item">
+//                 <span class="detail-label">Payment Method:</span>
+//                 <span class="detail-value">${orderData.payment_method.toUpperCase()}</span>
+//             </div>
+//             ${(orderData.payment_method.toLowerCase() === 'gcash-pickup' || orderData.payment_method.toLowerCase() === 'cash-pickup') ? `
+//             <div class="product-detail-item">
+//                 <span class="detail-label">Seller Infos:</span>
+//                 <span class="detail-value">${orderData.pickup_location || 'N/A'}</span>
+//             </div>
+//             ` : ''}
+//             <div class="product-detail-item">
+//                 <span class="detail-label">Total Payment:</span>
+//                 <span class="detail-value">₱${parseFloat(orderData.total).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+//             </div>
+//     `;
+
+//     // Add decline reason for cancelled orders
+//     if (orderData.status.toLowerCase() === 'cancelled' && orderData.decline_reason) {
+//         modalContent += `
+//             <div class="product-detail-item decline-reason">
+//                 <span class="detail-label">Decline Reason:</span>
+//                 <span class="detail-value decline-reason-text">${orderData.decline_reason}</span>
+//             </div>
+//         `;
+//     }
+//     // Add cancel reason for cancelled orders
+//     if (orderData.status.toLowerCase() === 'cancelled' && orderData.cancel_reason) {
+//        modalContent += `
+//            <div class="product-detail-item cancel-reason">
+//                <span class="detail-label">Cancel Reason:</span>
+//                <span class="detail-value cancel-reason-text">${orderData.cancel_reason}</span>
+//            </div>
+//        `;
+//    }
+
+//     modalContent += '</div>';
+
+//     modalDetails.innerHTML = modalContent;
+    
+//     // Set action buttons based on status
+//     const status = orderData.status.toLowerCase();
+//     if (status === 'pending') {
+//         modalActions.innerHTML = '<button class="btn btn-cancel" onclick="cancelOrder()">Cancel Order</button>';
+//     } else if (status === 'completed') {
+//         modalActions.innerHTML = `
+//             <button class="btn btn-received" onclick="markAsReceived()">Received</button>
+//         `;
+//     } else if (status === 'cancelled') {
+//         modalActions.innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
+//     } else if (status === 'completed-order') {
+//         modalActions.innerHTML = `
+//             <button class="btn btn-rate" onclick="openRatingModal()">Rate</button>
+//             <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
+//         `;
+//     } else if (status === 'to receive') {
+//         modalActions.innerHTML = '<button class="btn btn-received" onclick="markAsReceived()">Received</button>';
+//     }
+    
+//     document.getElementById('orderModal').classList.add('show');
+//     document.body.style.overflow = 'hidden';
+// }
+
 function openCheckoutModal(orderId) {
     currentOrderId = orderId;
     const orderData = ordersData[orderId];
@@ -318,21 +438,25 @@ function openCheckoutModal(orderId) {
     
     // Set action buttons based on status
     const status = orderData.status.toLowerCase();
+    console.log('Order status:', status, 'Original:', orderData.status); // Debug log
+
     if (status === 'pending') {
         modalActions.innerHTML = '<button class="btn btn-cancel" onclick="cancelOrder()">Cancel Order</button>';
-    } else if (status === 'completed') {
-        modalActions.innerHTML = `
-            <button class="btn btn-received" onclick="markAsReceived()">Received</button>
-        `;
-    } else if (status === 'cancelled') {
-        modalActions.innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
+    } else if (status === 'completed' || status === 'to receive') {
+        // Show "Received" button for both "Completed" and "To Receive" status
+        modalActions.innerHTML = '<button class="btn btn-received" onclick="markAsReceived()">Received</button>';
     } else if (status === 'completed-order') {
+        // Show Rate and Reorder buttons for orders that have been marked as received
         modalActions.innerHTML = `
             <button class="btn btn-rate" onclick="openRatingModal()">Rate</button>
             <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
         `;
-    } else if (status === 'to receive') {
-        modalActions.innerHTML = '<button class="btn btn-received" onclick="markAsReceived()">Received</button>';
+    } else if (status === 'cancelled') {
+        modalActions.innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
+    } else {
+        // Default case - no action buttons
+        modalActions.innerHTML = '';
+        console.warn('Unknown status:', orderData.status);
     }
     
     document.getElementById('orderModal').classList.add('show');
@@ -429,6 +553,45 @@ function cancelOrder() {
 }
 
 // NEW FUNCTION: Mark order as received
+// function markAsReceived() {
+//     if (!currentOrderId) {
+//         alert('No order selected');
+//         return;
+//     }
+    
+//     // Send request to backend to mark order as completed
+//     fetch('./Backend/mark-as-received.php', {
+//         method: 'POST',
+//         headers: {
+//             'Content-Type': 'application/json',
+//         },
+//         body: JSON.stringify({
+//             checkout_id: currentOrderId
+//         })
+//     })
+//     .then(response => response.json())
+//     .then(data => {
+//         if (data.success) {
+//             // alert('Order marked as received successfully!');
+//             closeCheckoutModal();
+            
+//             // Refresh both To Receive and Completed tabs
+//             fetchOrders('toreceive');
+//             fetchOrders('completed');
+            
+//             // Switch to completed tab to show the updated order
+//             filterOrders('completed');
+//         } else {
+//             alert('Failed to mark order as received: ' + data.message);
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error marking order as received:', error);
+//         alert('Error updating order status. Please try again later.');
+//     });
+// }
+
+// NEW FUNCTION: Mark order as received
 function markAsReceived() {
     if (!currentOrderId) {
         alert('No order selected');
@@ -448,22 +611,27 @@ function markAsReceived() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            // alert('Order marked as received successfully!');
+            showToast('Order marked as received successfully!', 'success');
             closeCheckoutModal();
+            
+            // Clear the orders data cache for affected tabs
+            delete ordersData[currentOrderId];
             
             // Refresh both To Receive and Completed tabs
             fetchOrders('toreceive');
             fetchOrders('completed');
             
             // Switch to completed tab to show the updated order
-            filterOrders('completed');
+            setTimeout(() => {
+                filterOrders('completed');
+            }, 500); // Small delay to ensure data is fetched
         } else {
-            alert('Failed to mark order as received: ' + data.message);
+            showToast('Failed to mark order as received: ' + data.message, 'error');
         }
     })
     .catch(error => {
         console.error('Error marking order as received:', error);
-        alert('Error updating order status. Please try again later.');
+        showToast('Error updating order status. Please try again later.', 'error');
     });
 }
 

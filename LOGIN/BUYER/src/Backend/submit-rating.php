@@ -1,14 +1,9 @@
 <?php
 // submit-rating.php
-// Turn off error display for production
-ini_set('display_errors', 0);
+ini_set('display_errors', 1);
 ini_set('log_errors', 1);
 error_reporting(E_ALL);
-
-// Set response type to JSON
 header('Content-Type: application/json');
-
-// Start session to get buyer information
 session_start();
 
 // Get the buyer ID from session - CHECK ALL POSSIBLE SESSION VARIABLES
@@ -35,7 +30,21 @@ if (!$buyer_id) {
 }
 
 // Database connection
-include '../db-connect.php';
+$servername = "localhost";
+$username = "root";
+$password = "1234";
+$dbname = "capstone";
+
+try {
+    $conn = new mysqli($servername, $username, $password, $dbname);
+    if ($conn->connect_error) {
+        throw new Exception('Database connection failed: ' . $conn->connect_error);
+    }
+    $conn->set_charset("utf8mb4");
+} catch (Exception $e) {
+    echo json_encode(['success' => false, 'message' => 'Database connection error: ' . $e->getMessage()]);
+    exit;
+}
 
 // Get JSON data from request
 $input = file_get_contents('php://input');
@@ -59,25 +68,48 @@ if ($checkout_id <= 0 || $rating < 1 || $rating > 5) {
 }
 
 try {
-    // Step 1: Verify the checkout belongs to this buyer and is completed
-    $verify_query = "SELECT checkout_id, buyer_id FROM checkout 
-                     WHERE checkout_id = ? AND buyer_id = ? AND status = 'Completed'";
+    // Step 1: Verify the checkout belongs to this buyer and is in "Completed-Order" status
+    $verify_query = "SELECT checkout_id, buyer_id, status FROM checkout 
+                     WHERE checkout_id = ? AND buyer_id = ?";
     $verify_stmt = $conn->prepare($verify_query);
-    $verify_stmt->bind_param("ii", $checkout_id, $buyer_id); // Changed to "ii" - both are integers
+    
+    // Determine if buyer_id is string or integer
+    $buyer_id_str = (string)$buyer_id;
+    $verify_stmt->bind_param("is", $checkout_id, $buyer_id_str);
     $verify_stmt->execute();
     $verify_result = $verify_stmt->get_result();
     
     if ($verify_result->num_rows === 0) {
         echo json_encode([
             'success' => false, 
-            'message' => 'Order not found or not completed',
+            'message' => 'Order not found',
             'debug' => [
                 'checkout_id' => $checkout_id,
                 'buyer_id' => $buyer_id
             ]
         ]);
+        $verify_stmt->close();
         exit;
     }
+    
+    $order = $verify_result->fetch_assoc();
+    $order_status = $order['status'];
+    
+    // Check if order status is "Completed-Order" (the status after clicking "Received")
+    if ($order_status !== 'Completed-Order') {
+        echo json_encode([
+            'success' => false, 
+            'message' => 'Order not completed yet. Current status: ' . $order_status,
+            'debug' => [
+                'checkout_id' => $checkout_id,
+                'current_status' => $order_status,
+                'expected_status' => 'Completed-Order'
+            ]
+        ]);
+        $verify_stmt->close();
+        exit;
+    }
+    
     $verify_stmt->close();
     
     // Step 2: Get all products (shoe_ids) from this checkout
@@ -90,6 +122,7 @@ try {
     
     if ($products_result->num_rows === 0) {
         echo json_encode(['success' => false, 'message' => 'No products found in this order']);
+        $products_stmt->close();
         exit;
     }
     
@@ -143,6 +176,8 @@ try {
             if ($insert_stmt->execute()) {
                 $feedback_count++;
                 $products_rated[] = $shoe_id;
+            } else {
+                error_log("Failed to insert feedback for shoe_id $shoe_id: " . $insert_stmt->error);
             }
             $insert_stmt->close();
         }
@@ -167,12 +202,13 @@ try {
     } else {
         echo json_encode([
             'success' => false, 
-            'message' => 'Failed to save feedback'
+            'message' => 'Failed to save feedback. No products were rated.'
         ]);
     }
     
 } catch (Exception $e) {
     // Error response
+    error_log("Rating submission error: " . $e->getMessage());
     echo json_encode([
         'success' => false, 
         'message' => 'Error saving feedback: ' . $e->getMessage()
