@@ -1,65 +1,215 @@
 <?php
-// === CONFIGURATION ===
-$api_key = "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"; // OpenRouter key
-$model = "meta-llama/llama-3-8b-instruct"; // free-tier model
+$api_key = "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";
+$model = "meta-llama/llama-3-8b-instruct";
 
 $conn = new mysqli("localhost", "root", "1234", "capstone");
 if ($conn->connect_error) die("DB error: " . $conn->connect_error);
 
-// === HANDLE AJAX CHAT REQUEST ===
+// === SECURE AJAX HANDLER (replace your existing POST handler) ===
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $user_message = trim($_POST["message"] ?? "");
-
     if ($user_message === "") {
         echo json_encode(["reply" => "Please type a message."]);
         exit;
     }
 
-    // Save user message
+    // Save user message (optional)
     $conn->query("INSERT INTO ai_chat_history (sender, message) VALUES ('user', '" . $conn->real_escape_string($user_message) . "')");
 
-    // Build context (from database)
-    $context = "";
-    if (stripos($user_message, "trend") !== false || stripos($user_message, "design") !== false) {
-        $res = $conn->query("SELECT title, description, colors FROM ai_trend LIMIT 5");
-        while ($row = $res->fetch_assoc()) {
-            $context .= "{$row['title']} - {$row['description']} (Colors: {$row['colors']})\n";
-        }
-    } elseif (stripos($user_message, "order") !== false) {
-        $res = $conn->query("SELECT order_id, order_status, total_price FROM shoes_order ORDER BY order_id DESC LIMIT 3");
-        while ($row = $res->fetch_assoc()) {
-            $context .= "Order #{$row['order_id']} - Status: {$row['order_status']} - ₱{$row['total_price']}\n";
-        }
-    } elseif (stripos($user_message, "products") !== false) {
-        $res = $conn->query("SELECT shoe_name, shoe_stock, shoe_price FROM items LIMIT 5");
-        while ($row = $res->fetch_assoc()) {
-            $context .= "{$row['shoe_name']} - ₱{$row['shoe_price']} (Stock: {$row['shoe_stock']})\n";
+    // normalize message
+    $msg_lc = strtolower($user_message);
+
+    // Quick contact intent detection
+    $contact_keywords = ['contact', 'phone', 'mobile', 'tel', 'telephone', 'email', 'contact number', 'call'];
+    $is_contact_intent = false;
+    foreach ($contact_keywords as $k) {
+        if (strpos($msg_lc, $k) !== false) {
+            $is_contact_intent = true;
+            break;
         }
     }
 
-    // Prompt
-    $prompt = "You are SoleTech's assistant chatbot.
-You help sellers and buyers with their inquiries about the system.
-User question: \"$user_message\"
-System data (if relevant): 
-$context
-Respond in a friendly and clear way.";
+    // sensitive column name pattern (catch many variants)
+    $sensitive_pattern = '/pass(word)?|pwd|token|secret|ssn|pin|username|api_key|credential/i';
 
-    // Call OpenRouter
+    if ($is_contact_intent) {
+        // Extract a name to search for (simple heuristic: last word or quoted name)
+        // Better: you can use a small regex or NLP to get the name. We'll try a few heuristics:
+        $name = null;
+        if (preg_match('/contact of ([\w\-\s\.]+)/i', $user_message, $m)) {
+            $name = trim($m[1]);
+        } elseif (preg_match('/for ([\w\-\s\.]+)$/i', $user_message, $m)) {
+            $name = trim($m[1]);
+        } else {
+            // fallback: single word at end
+            $parts = preg_split('/\s+/', $user_message);
+            $last = end($parts);
+            if (strlen($last) > 1) $name = $last;
+        }
+
+        $name = $name ? $conn->real_escape_string($name) : '';
+
+        // Where to search: prioritize seller -> buyer -> users/admin
+        $contact_results = [];
+
+        $searchTables = [
+            'seller' => ['name_col' => 'seller_name', 'email_col' => 'seller_email', 'phone_col' => 'seller_phone'],
+            'buyer'  => ['name_col' => 'buyer_name', 'email_col' => 'buyer_email', 'phone_col' => 'buyer_phone'],
+            'admin'  => ['name_col' => 'admin_name', 'email_col' => 'admin_email', 'phone_col' => 'admin_phone'],
+            // if you have a unified users table, add it here
+            'users'  => ['name_col' => 'name', 'email_col' => 'email', 'phone_col' => 'phone']
+        ];
+
+        foreach ($searchTables as $table => $cols) {
+            // skip if table doesn't exist
+            $check = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($table) . "'");
+            if (!$check || $check->num_rows === 0) continue;
+
+            // build safe column names (fall back heuristics)
+            $nameCol = $cols['name_col'];
+            $emailCol = $cols['email_col'];
+            $phoneCol = $cols['phone_col'];
+
+            // build query selecting only safe contact columns (if they exist)
+            // confirm columns exist:
+            $available = [];
+            $resCols = $conn->query("SHOW COLUMNS FROM `$table`");
+            $colNames = [];
+            while ($c = $resCols->fetch_assoc()) {
+                $colNames[] = $c['Field'];
+            }
+
+            $selectCols = [];
+            foreach ([$nameCol, $emailCol, $phoneCol] as $c) {
+                if (in_array($c, $colNames)) $selectCols[] = "`$c`";
+            }
+            if (empty($selectCols)) continue;
+
+            // safe WHERE: match name or username (if present) using LIKE
+            $whereParts = [];
+            if ($name) {
+                foreach ($colNames as $cName) {
+                    if (preg_match('/name|full_name|fname|lname|username|user/i', $cName)) {
+                        $whereParts[] = "`$cName` LIKE '%" . $conn->real_escape_string($name) . "%'";
+                    }
+                }
+            }
+            if (empty($whereParts)) {
+                // fallback: return first row or nothing
+                $where = "1=0";
+            } else {
+                $where = implode(' OR ', $whereParts);
+            }
+
+            $query = "SELECT " . implode(", ", $selectCols) . " FROM `$table` WHERE $where";
+            $r = $conn->query($query);
+            if ($r && $r->num_rows > 0) {
+                while ($row = $r->fetch_assoc()) {
+                    // build result object with only allowed fields
+                    $contact = [];
+                    foreach ($selectCols as $colExp) {
+                        $col = trim($colExp, "`");
+                        if (!empty($row[$col])) $contact[$col] = $row[$col];
+                    }
+                    if (!empty($contact)) $contact_results[] = ['table' => $table, 'contact' => $contact];
+                }
+            }
+        }
+
+        if (!empty($contact_results)) {
+            // Build a short reply listing found contacts (concise)
+            $lines = [];
+            foreach ($contact_results as $resItem) {
+                $t = $resItem['table'];
+                $c = $resItem['contact'];
+                $display = [];
+                if (isset($c[$nameCol])) $display[] = $c[$nameCol]; // note: nameCol may not map; below we use the keys we have
+                // iterate fields
+                foreach ($c as $k => $v) {
+                    if (stripos($k, 'email') !== false) $display[] = "Email: $v";
+                    elseif (stripos($k, 'phone') !== false || stripos($k, 'mobile') !== false || stripos($k, 'contact') !== false) $display[] = "Phone: $v";
+                    elseif (stripos($k, 'name') !== false) $display[] = "Name: $v";
+                }
+                if (!empty($display)) $lines[] = implode(" • ", $display);
+            }
+            $safe_reply = implode("\n", array_unique($lines));
+            // save bot reply
+            $conn->query("INSERT INTO ai_chat_history (sender, message) VALUES ('bot', '" . $conn->real_escape_string($safe_reply) . "')");
+            echo json_encode(["reply" => $safe_reply]);
+            exit;
+        } else {
+            // Not found: respond concisely
+            $notFound = "I couldn't find public contact details for \"$name\" in the system.";
+            $conn->query("INSERT INTO ai_chat_history (sender, message) VALUES ('bot', '" . $conn->real_escape_string($notFound) . "')");
+            echo json_encode(["reply" => $notFound]);
+            exit;
+        }
+    }
+
+    // ---------- NON-CONTACT (general) PATH ----------
+    // Build concise context but exclude sensitive columns by pattern
+    $contextParts = [];
+    $tables = $conn->query("SHOW TABLES");
+    while ($tbl = $tables->fetch_array()) {
+        $tableName = $tbl[0];
+
+        // fetch columns for table
+        $colsRes = $conn->query("SHOW COLUMNS FROM `$tableName`");
+        $colNames = [];
+        while ($c = $colsRes->fetch_assoc()) $colNames[] = $c['Field'];
+
+        $pkCols = [];
+        $resKeys = $conn->query("SHOW KEYS FROM `$tableName` WHERE Key_name = 'PRIMARY'");
+        while ($k = $resKeys->fetch_assoc()) $pkCols[] = $k['Column_name'];
+
+        // choose safe columns only (exclude any matching sensitive_pattern)
+        $safeCols = array_filter($colNames, fn($c) => !preg_match($sensitive_pattern, $c) && !in_array($c, $pkCols));
+
+        if (empty($safeCols)) continue;
+
+        // limit to 3 columns for brevity
+        $safeCols = array_slice($safeCols, 0, 3);
+
+        $select = implode(", ", array_map(fn($c) => "`$c`", $safeCols));
+        $rows = $conn->query("SELECT $select FROM `$tableName`");
+        if ($rows && $rows->num_rows > 0) {
+            $contextParts[] = "📘 Table: $tableName";
+            while ($r = $rows->fetch_assoc()) {
+                // format row as "col: val, col: val"
+                $rowPairs = [];
+                foreach ($r as $k => $v) {
+                    $val = is_null($v) ? 'NULL' : (strlen($v) > 80 ? substr($v, 0, 77) . '...' : $v);
+                    $rowPairs[] = "$k: $val";
+                }
+                $contextParts[] = "- " . implode(", ", $rowPairs);
+            }
+        }
+    }
+
+    $context = implode("\n", $contextParts);
+
+    // Prompt: ask for concise answer
+    $prompt = "You are SoleTech's assistant. Answer the user's question concisely (1-3 short sentences). Only use the provided data if necessary.
+User question: \"$user_message\"
+Relevant system data (very short): 
+$context
+Keep answer short and directly relevant. If you don't know, say you don't know.";
+
+    // Call OpenRouter (same as before)
     $ch = curl_init("https://openrouter.ai/api/v1/chat/completions");
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_HTTPHEADER, [
         "Content-Type: application/json",
         "Authorization: Bearer $api_key",
-        "HTTP-Referer: http://localhost:3000/LOGIN/SellerCodes/chatbot.php",
-        "X-Title: SoleTech Assistant"
     ]);
     curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
         "model" => $model,
         "messages" => [
             ["role" => "system", "content" => "You are a helpful assistant for SoleTech, a shoe marketplace."],
             ["role" => "user", "content" => $prompt]
-        ]
+        ],
+        "temperature" => 0.2,
+        "max_tokens" => 200
     ]));
 
     $response = curl_exec($ch);
@@ -67,19 +217,17 @@ Respond in a friendly and clear way.";
 
     $result = json_decode($response, true);
     $reply = $result["choices"][0]["message"]["content"] ?? "⚠️ No AI response.";
-
-    // Clean up unwanted tokens
-    $reply = preg_replace('/<\|?\/?s\|?>/i', '', $reply);
-    $reply = preg_replace('/<\|?im_[a-z_]+?\|?>/i', '', $reply);
+    $reply = preg_replace($sensitive_pattern, '[REDACTED]', $reply); // double-check
     $reply = trim($reply);
 
-    // Save bot reply
     $conn->query("INSERT INTO ai_chat_history (sender, message) VALUES ('bot', '" . $conn->real_escape_string($reply) . "')");
 
     echo json_encode(["reply" => $reply]);
     exit;
 }
+
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
@@ -213,26 +361,19 @@ Respond in a friendly and clear way.";
         const chatBox = document.getElementById('chatBox');
         const input = document.getElementById('messageInput');
 
-        openBtn.onclick = () => {
-            modal.style.display = 'flex';
-        };
-        closeBtn.onclick = () => {
-            modal.style.display = 'none';
-        };
+        openBtn.onclick = () => modal.style.display = 'flex';
+        closeBtn.onclick = () => modal.style.display = 'none';
 
         form.onsubmit = async (e) => {
             e.preventDefault();
             const msg = input.value.trim();
             if (!msg) return;
 
-            // Show user message
             chatBox.innerHTML += `<div class="msg user"><strong>You:</strong> ${msg}</div>`;
             chatBox.scrollTop = chatBox.scrollHeight;
-
             input.value = "";
 
-            // Send to backend via fetch (✅ fixed URL)
-            const response = await fetch("/LOGIN/SellerCodes/chatbot.php", {
+            const response = await fetch("chatbot.php", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/x-www-form-urlencoded"
@@ -243,8 +384,6 @@ Respond in a friendly and clear way.";
             });
 
             const data = await response.json();
-
-            // Show bot reply
             chatBox.innerHTML += `<div class="msg bot"><strong>SoleTech:</strong> ${data.reply}</div>`;
             chatBox.scrollTop = chatBox.scrollHeight;
         };
