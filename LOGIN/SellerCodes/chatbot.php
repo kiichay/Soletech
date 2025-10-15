@@ -190,10 +190,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     // Prompt: ask for concise answer
     $prompt = "You are SoleTech's assistant. Answer the user's question concisely (1-3 short sentences). Only use the provided data if necessary.
-User question: \"$user_message\"
-Relevant system data (very short): 
-$context
-Keep answer short and directly relevant. If you don't know, say you don't know.";
+    User question: \"$user_message\"
+    Relevant system data (very short): 
+    $context
+    Keep answer short and directly relevant. If you don't know, say you don't know.";
 
     // Call OpenRouter (same as before)
     $ch = curl_init("https://openrouter.ai/api/v1/chat/completions");
