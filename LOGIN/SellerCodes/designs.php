@@ -6,29 +6,6 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$servername = "localhost";
-$username = "root";
-$password = "1234";
-$dbname = "capstone";
-
-$conn = new mysqli($servername, $username, $password, $dbname);
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-}
-
-// Handle search or filters
-$search = isset($_GET['search']) ? $_GET['search'] : '';
-$style = isset($_GET['style']) ? $_GET['style'] : '';
-
-$sql = "SELECT * FROM design_references WHERE 1=1";
-if (!empty($search)) {
-    $sql .= " AND title LIKE '%$search%'";
-}
-if (!empty($style) && $style != 'All') {
-    $sql .= " AND style_type = '$style'";
-}
-
-$result = $conn->query($sql);
 ?>
 
 <!DOCTYPE html>
@@ -65,8 +42,6 @@ $result = $conn->query($sql);
                 </ul>
             </nav>
         </aside>
-
-        <!-- <php include("ai_trend_recommendation.php"); ?>  -->
         
 </body>
 

@@ -29,7 +29,7 @@ if (!isset($_SESSION['user_id'])) {
 <body>
     <div class="app-container">
 
-        <?php include './chatbot.php'; ?>
+        <?php include $_SERVER['DOCUMENT_ROOT'] . '/LOGIN/chatbot_widget.php'; ?>
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="logo">

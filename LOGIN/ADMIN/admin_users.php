@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
@@ -20,6 +20,7 @@ if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
 <body>
     <?php include './sidebar.php'; ?>
     <?php include './admin_account.php'; ?>
+    <?php include $_SERVER['DOCUMENT_ROOT'] . '/LOGIN/chatbot_widget.php'; ?>
 
     <div class="bar-home">
         <h1>Users</h1>
@@ -457,7 +458,7 @@ if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
                 alert("⚠️ Server error — please try again later.");
             }
         });
-        
+
         const modal = document.getElementById("create-form");
         const openBtn = document.getElementById("openModalBtn");
 
@@ -491,142 +492,142 @@ if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
         });
 
 
-    function updateURL() {
-    const searchTerm = document.getElementById('searchInput').value;
-    const urlParams = new URLSearchParams(window.location.search);
+        function updateURL() {
+            const searchTerm = document.getElementById('searchInput').value;
+            const urlParams = new URLSearchParams(window.location.search);
 
-    if (searchTerm.trim() !== '') {
-    urlParams.set('search', searchTerm);
-    } else {
-    urlParams.delete('search');
-    }
+            if (searchTerm.trim() !== '') {
+                urlParams.set('search', searchTerm);
+            } else {
+                urlParams.delete('search');
+            }
 
-    // Reset to page 1 when searching
-    urlParams.set('page', '1');
+            // Reset to page 1 when searching
+            urlParams.set('page', '1');
 
-    const newURL = window.location.pathname + '?' + urlParams.toString();
-    window.history.replaceState({}, '', newURL);
-    }
+            const newURL = window.location.pathname + '?' + urlParams.toString();
+            window.history.replaceState({}, '', newURL);
+        }
 
-    function filterUsers() {
-    const searchInput = document.getElementById('searchInput');
-    const searchTerm = searchInput.value.toLowerCase();
-    const userRows = document.querySelectorAll('.user-row');
-    let visibleCount = 0;
+        function filterUsers() {
+            const searchInput = document.getElementById('searchInput');
+            const searchTerm = searchInput.value.toLowerCase();
+            const userRows = document.querySelectorAll('.user-row');
+            let visibleCount = 0;
 
-    updateURL();
+            updateURL();
 
-    userRows.forEach(row => {
-    const searchData = row.getAttribute('data-search');
-    if (searchData.includes(searchTerm)) {
-    row.style.display = '';
-    visibleCount++;
-    } else {
-    row.style.display = 'none';
-    }
-    });
+            userRows.forEach(row => {
+                const searchData = row.getAttribute('data-search');
+                if (searchData.includes(searchTerm)) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
 
-    // Show/hide no results message
-    const tableContainer = document.getElementById('tableContainer');
-    let noResultsMsg = document.querySelector('.search-no-results');
+            // Show/hide no results message
+            const tableContainer = document.getElementById('tableContainer');
+            let noResultsMsg = document.querySelector('.search-no-results');
 
-    if (visibleCount === 0 && searchTerm !== '') {
-    if (!noResultsMsg) {
-    noResultsMsg = document.createElement('div');
-    noResultsMsg.className = 'search-no-results';
-    noResultsMsg.innerHTML = `
+            if (visibleCount === 0 && searchTerm !== '') {
+                if (!noResultsMsg) {
+                    noResultsMsg = document.createElement('div');
+                    noResultsMsg.className = 'search-no-results';
+                    noResultsMsg.innerHTML = `
     <i class="fa fa-search"></i>
     <h3>No users found</h3>
     <p>No users match your search for "${searchTerm}"</p>
     `;
-    tableContainer.parentNode.appendChild(noResultsMsg);
-    }
-    noResultsMsg.style.display = 'block';
-    tableContainer.style.display = 'none';
-    } else {
-    if (noResultsMsg) {
-    noResultsMsg.style.display = 'none';
-    }
-    tableContainer.style.display = 'block';
-    }
-    }
+                    tableContainer.parentNode.appendChild(noResultsMsg);
+                }
+                noResultsMsg.style.display = 'block';
+                tableContainer.style.display = 'none';
+            } else {
+                if (noResultsMsg) {
+                    noResultsMsg.style.display = 'none';
+                }
+                tableContainer.style.display = 'block';
+            }
+        }
 
-    document.addEventListener('DOMContentLoaded', function() {
-    const searchInput = document.getElementById('searchInput');
-    if (searchInput.value.trim() !== '') {
-    filterUsers();
-    }
-    });
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput.value.trim() !== '') {
+                filterUsers();
+            }
+        });
 
-    function showUserDetails(row) {
-    const data = {
-    id: row.dataset.id,
-    username: row.dataset.username,
-    firstname: row.dataset.firstname,
-    lastname: row.dataset.lastname,
-    middle: row.dataset.middle,
-    password: row.dataset.password,
-    contact: row.dataset.contact,
-    address: row.dataset.address,
-    email: row.dataset.email,
-    image: row.dataset.image,
-    verified: parseInt(row.dataset.verified, 10),
-    verifiedby: row.dataset.verifiedby,
-    verifiedat: row.dataset.verifiedat
-    };
-    showUserPanel(data);
-    }
+        function showUserDetails(row) {
+            const data = {
+                id: row.dataset.id,
+                username: row.dataset.username,
+                firstname: row.dataset.firstname,
+                lastname: row.dataset.lastname,
+                middle: row.dataset.middle,
+                password: row.dataset.password,
+                contact: row.dataset.contact,
+                address: row.dataset.address,
+                email: row.dataset.email,
+                image: row.dataset.image,
+                verified: parseInt(row.dataset.verified, 10),
+                verifiedby: row.dataset.verifiedby,
+                verifiedat: row.dataset.verifiedat
+            };
+            showUserPanel(data);
+        }
 
-    function showUserPanel(data) {
-    // Fill in the details
-    document.getElementById('detail-username').innerText = data.username;
-    document.getElementById('detail-firstname').innerText = data.firstname;
-    document.getElementById('detail-lastname').innerText = data.lastname;
-    document.getElementById('detail-middleinit').innerText = data.middle || 'N/A';
-    document.getElementById('detail-contactnum').innerText = data.contact;
-    document.getElementById('detail-email').innerText = data.email;
-    document.getElementById('detail-address').innerText = data.address;
-    document.getElementById('detail-image').src = data.image;
-    document.getElementById('detail-id').innerText = data.id;
-    document.getElementById('detail-fullname').innerText = data.firstname + ' ' + data.lastname;
+        function showUserPanel(data) {
+            // Fill in the details
+            document.getElementById('detail-username').innerText = data.username;
+            document.getElementById('detail-firstname').innerText = data.firstname;
+            document.getElementById('detail-lastname').innerText = data.lastname;
+            document.getElementById('detail-middleinit').innerText = data.middle || 'N/A';
+            document.getElementById('detail-contactnum').innerText = data.contact;
+            document.getElementById('detail-email').innerText = data.email;
+            document.getElementById('detail-address').innerText = data.address;
+            document.getElementById('detail-image').src = data.image;
+            document.getElementById('detail-id').innerText = data.id;
+            document.getElementById('detail-fullname').innerText = data.firstname + ' ' + data.lastname;
 
-    // Handle verification info
-    const verificationInfo = document.getElementById('verificationInfo');
-    const verifiedBadge = document.getElementById('verified-badge');
+            // Handle verification info
+            const verificationInfo = document.getElementById('verificationInfo');
+            const verifiedBadge = document.getElementById('verified-badge');
 
-    if (data.verified === 1) {
-    document.getElementById('detail-verifiedBy').innerText = data.verifiedby || 'N/A';
-    document.getElementById('detail-verifiedDate').innerText = data.verifiedat || 'N/A';
-    verificationInfo.style.display = 'block';
-    verifiedBadge.style.display = 'flex';
-    } else {
-    verificationInfo.style.display = 'none';
-    verifiedBadge.style.display = 'none';
-    }
+            if (data.verified === 1) {
+                document.getElementById('detail-verifiedBy').innerText = data.verifiedby || 'N/A';
+                document.getElementById('detail-verifiedDate').innerText = data.verifiedat || 'N/A';
+                verificationInfo.style.display = 'block';
+                verifiedBadge.style.display = 'flex';
+            } else {
+                verificationInfo.style.display = 'none';
+                verifiedBadge.style.display = 'none';
+            }
 
-    // Show the modal
-    document.getElementById('userDetailModal').style.display = 'flex';
-    document.body.style.overflow = 'hidden';
-    }
+            // Show the modal
+            document.getElementById('userDetailModal').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
 
-    function closeUserPanel() {
-    document.getElementById('userDetailModal').style.display = 'none';
-    document.body.style.overflow = 'auto';
-    }
+        function closeUserPanel() {
+            document.getElementById('userDetailModal').style.display = 'none';
+            document.body.style.overflow = 'auto';
+        }
 
-    // Close modal when clicking outside
-    document.getElementById('userDetailModal').addEventListener('click', function(e) {
-    if (e.target === this) {
-    closeUserPanel();
-    }
-    });
+        // Close modal when clicking outside
+        document.getElementById('userDetailModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeUserPanel();
+            }
+        });
 
-    // Close modal with Escape key
-    document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-    closeUserPanel();
-    }
-    });
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeUserPanel();
+            }
+        });
     </script>
 
 </body>
