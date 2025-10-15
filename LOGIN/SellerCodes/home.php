@@ -28,6 +28,8 @@ if (!isset($_SESSION['user_id'])) {
 
 <body>
     <div class="app-container">
+
+        <?php include './chatbot.php'; ?>
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="logo">
