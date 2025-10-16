@@ -179,7 +179,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
                     $contact   = $row['seller_contactnumber'];
                     $email     = $row['seller_email'];
                     $address   = $row['seller_address'];
-                    $image     = './uploads/' . $row['seller_profileimage'];
+                    $image     = '../' . $row['seller_profileimage'];
                     $verified  = $row['verification_status'] == 1 ? 1 : 0;
                     $verifiedBy = $row['verified_by_admin'] ?? '';
                     $verifiedAt = $row['verified_at'] ?? '';
@@ -193,7 +193,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
                     $contact   = $row['buyer_contactnumber'];
                     $address   = $row['buyer_address'];
                     $email     = $row['buyer_email'];
-                    $image     = './uploads/' . $row['buyer_profileimage'];
+                    $image     = '../' . $row['buyer_profileimage'];
                     $verified  = 0;
                     $verifiedBy = '';
                     $verifiedAt = '';
@@ -368,7 +368,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
                 <div class="modal-content">
                     <div class="user-profile-section">
                         <div class="profile-image-container">
-                            <img id="detail-image" src="/placeholder.svg" alt="Profile Image">
+                            <img id="detail-image" src="./uploads/download.png" alt="Profile Image">
                             <div id="verified-badge" class="verified-badge-large">
                                 <i class="fa fa-check-circle"></i>
                             </div>

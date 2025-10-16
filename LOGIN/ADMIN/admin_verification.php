@@ -137,11 +137,11 @@ $offset = ($page - 1) * $limit;
                                     data-contact='" . htmlspecialchars($row['seller_contactnumber']) . "'
                                     data-address='" . htmlspecialchars($row['seller_address']) . "'
                                     data-email='" . htmlspecialchars($row['seller_email']) . "'
-                                    data-image='./uploads/" . htmlspecialchars($row['seller_profileimage']) . "'
+                                    data-image='../" . htmlspecialchars($row['seller_profileimage']) . "'
                                     data-legitimacy='" . htmlspecialchars($row['seller_legitimacy'] ?? '') . "'>";
 
                                 echo "<td class='profile-cell'>";
-                                echo "<img src='./uploads/" . htmlspecialchars($row["seller_profileimage"]) . "' alt='Profile' class='profile-img'>";
+                                echo "<img src='../" . htmlspecialchars($row["seller_profileimage"]) . "' alt='Profile' class='profile-img'>";
                                 echo "</td>";
 
                                 echo "<td class='name-cell'>" . htmlspecialchars($row["seller_firstname"] . " " . $row["seller_lastname"]) . "</td>";
@@ -259,7 +259,7 @@ $offset = ($page - 1) * $limit;
                         </div>
                         <div class="profile-section">
                             <div class="profile-image-container">
-                                <img id="detail-image" src="/placeholder.svg" alt="Profile Image" class="profile-image">
+                                <img id="detail-image" src="./uploads/download.png" alt="Profile Image" class="profile-image">
                             </div>
                         </div>
                     </div>
@@ -352,7 +352,7 @@ $offset = ($page - 1) * $limit;
                     const filename = data.legitimacy.split('/').pop();
                     const displayName = filename.length > 30 ? filename.substring(0, 27) + '...' : filename;
                     legitimacyElement.innerHTML = `
-                    <a href="${data.legitimacy}" download target="_blank" class="file-link">
+                    <a href="../${data.legitimacy}" download target="_blank" class="file-link">
                         <i class="fas fa-download"></i> ${displayName}
                     </a>`;
                 }

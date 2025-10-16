@@ -2,7 +2,7 @@
 // add_shoe.php
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: login.php');
+    header('Location: design.php');
     exit;
 }
 

@@ -5,6 +5,7 @@
     <link rel="stylesheet" href="css/sidebar.css">
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
 
@@ -30,6 +31,10 @@
             <a href="./admin_notification.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) == 'admin_notification.php') ? 'active' : ''; ?>">
                 <i class="fa fa-bell"></i>
                 <span>Notification</span>
+            </a>
+            <a href="./admin_design.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) == 'admin_design.php') ? 'active' : ''; ?>">
+                <i class="fas fa-shoe-prints"></i>
+                <span>Designs</span>
             </a>
         </nav>
         <a href="/LOGIN/logout.php" class="logout-btn">
