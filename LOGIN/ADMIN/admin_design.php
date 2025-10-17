@@ -1,9 +1,12 @@
 <?php
-require_once 'config.php';
+session_start();
+
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
+require_once 'config.php';
+
 
 // Fetch all shoes with their primary image
 $sql = "SELECT s.*, 
