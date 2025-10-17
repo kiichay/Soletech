@@ -21,9 +21,21 @@ $result = $conn->query($sql);
 
 <body>
     <?php include './sidebar.php'; ?>
+
+    <div class="bar-home">
+        <h1>Designs</h1>
+        <div class="search-box">
+            <input type="text" placeholder="Search shoe design" id="searchInput">
+            <i class="fa fa-search"></i>
+        </div>
+        <div class="user-profile">
+            <i class="fa fa-user-circle-o" style="font-size:40px"></i>
+            <span>Admin</span>
+        </div>
+    </div>
+
     <div class="container">
         <header>
-            <h1>Shoe Inventory Management</h1>
             <button class="btn btn-primary" onclick="openModal('createModal')">Add New Shoe</button>
         </header>
 

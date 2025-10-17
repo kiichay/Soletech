@@ -115,10 +115,11 @@ async function viewShoe(id) {
                 if (shoe.images.length > 1) {
                     thumbnailsHtml = '<div class="thumbnail-images">';
                     shoe.images.forEach((img, index) => {
+                        // use data-src instead of inline onclick
                         thumbnailsHtml += `
-                            <div class="thumbnail ${index === 0 ? "active" : ""}" onclick="changeMainImage('${img.image_path}', this)">
-                                <img src="${img.image_path}" alt="Thumbnail">
-                            </div>
+                        <div class="thumbnail ${index === 0 ? "active" : ""}" data-src="${img.image_path}">
+                            <img src="${img.image_path}" alt="Thumbnail">
+                        </div>
                         `;
                     });
                     thumbnailsHtml += "</div>";
@@ -165,6 +166,15 @@ async function viewShoe(id) {
             `;
 
             document.getElementById("viewContent").innerHTML = content;
+            document.querySelectorAll('.thumbnail').forEach(th => {
+                th.addEventListener('click', function () {
+                    const src = this.getAttribute('data-src');
+                    const main = document.getElementById('mainImage');
+                    if (main) main.src = src;
+                    document.querySelectorAll('.thumbnail').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
             openModal("viewModal");
         } else {
             alert("Error: " + result.message);
