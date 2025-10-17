@@ -47,73 +47,70 @@ include './Backend/shop-seller.php';
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <!-- Seller Header -->
-<div class="seller-header rounded-lg shadow-md p-6 mb-8">
-    <div class="flex items-start space-x-6">
-        <div class="flex-shrink-0">
-            <?php if (!empty($seller_info['SELLER_PROFILEIMAGE'])): ?>
-                <?php 
-                // Fix the seller profile image path
-                $profileImagePath = $seller_info['SELLER_PROFILEIMAGE'];
-                
-                // Construct correct path from LOGIN/BUYER/src/ to LOGIN/uploads/
-                if (strpos($profileImagePath, 'uploads/') === 0) {
-                    $profileImagePath = '../../' . $profileImagePath;  // Go up 2 levels: src -> BUYER -> LOGIN, then into uploads
-                } elseif (!strpos($profileImagePath, '../../') && !strpos($profileImagePath, '../') && !strpos($profileImagePath, './') && !strpos($profileImagePath, '/')) {
-                    // If it's just a filename, assume it's in uploads folder
-                    $profileImagePath = '../../uploads/' . $profileImagePath;
-                }
-                ?>
-                <img src="<?= htmlspecialchars($profileImagePath) ?>" 
-                     alt="Seller Profile" 
-                     class="w-24 h-24 rounded-full object-cover border-4 border-white/20"
-                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                <div class="w-24 h-24 rounded-full bg-white/20 flex items-center justify-center text-4xl font-bold" style="display: none;">
-                    <?= strtoupper(substr($seller_info['SELLER_FIRSTNAME'], 0, 1) . substr($seller_info['SELLER_LASTNAME'], 0, 1)) ?>
-                </div>
-            <?php else: ?>
-                <div class="w-24 h-24 rounded-full bg-white/20 flex items-center justify-center text-4xl font-bold">
-                    <?= strtoupper(substr($seller_info['SELLER_FIRSTNAME'], 0, 1) . substr($seller_info['SELLER_LASTNAME'], 0, 1)) ?>
-                </div>
-            <?php endif; ?>
-        </div>
-        
-        <div class="flex-1 min-w-0">
-            <h1 class="text-3xl font-bold mb-2">
-                <?= htmlspecialchars($seller_info['SELLER_FIRSTNAME'] . ' ' . $seller_info['SELLER_LASTNAME']) ?>
-            </h1>
-            <!-- <p class="text-xl text-white/80 mb-4">
-                @<?= htmlspecialchars($seller_info['SELLER_USERNAME']) ?>
-            </p> -->
-            
-            <div class="flex items-center space-x-6 text-white/90">
-                <div class="flex items-center">
-                    <i class="fas fa-box mr-2"></i>
-                    <?= number_format($total_seller_products) ?> Products
+        <div class="seller-header rounded-lg shadow-md p-6 mb-8">
+            <div class="flex items-start space-x-6">
+                <div class="flex-shrink-0">
+                    <?php if (!empty($seller_info['SELLER_PROFILEIMAGE'])): ?>
+                        <?php 
+                        // Fix the seller profile image path
+                        $profileImagePath = $seller_info['SELLER_PROFILEIMAGE'];
+                        
+                        // Construct correct path from LOGIN/BUYER/src/ to LOGIN/uploads/
+                        if (strpos($profileImagePath, 'uploads/') === 0) {
+                            $profileImagePath = '../../' . $profileImagePath;  // Go up 2 levels: src -> BUYER -> LOGIN, then into uploads
+                        } elseif (!strpos($profileImagePath, '../../') && !strpos($profileImagePath, '../') && !strpos($profileImagePath, './') && !strpos($profileImagePath, '/')) {
+                            // If it's just a filename, assume it's in uploads folder
+                            $profileImagePath = '../../uploads/' . $profileImagePath;
+                        }
+                        ?>
+                        <img src="<?= htmlspecialchars($profileImagePath) ?>" 
+                             alt="Seller Profile" 
+                             class="w-24 h-24 rounded-full object-cover border-4 border-white/20"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div class="w-24 h-24 rounded-full bg-white/20 flex items-center justify-center text-4xl font-bold" style="display: none;">
+                            <?= strtoupper(substr($seller_info['SELLER_FIRSTNAME'], 0, 1) . substr($seller_info['SELLER_LASTNAME'], 0, 1)) ?>
+                        </div>
+                    <?php else: ?>
+                        <div class="w-24 h-24 rounded-full bg-white/20 flex items-center justify-center text-4xl font-bold">
+                            <?= strtoupper(substr($seller_info['SELLER_FIRSTNAME'], 0, 1) . substr($seller_info['SELLER_LASTNAME'], 0, 1)) ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
                 
-                <?php if (!empty($seller_info['SELLER_CONTACTNUMBER'])): ?>
-                <div class="flex items-center">
-                    <i class="fas fa-phone mr-2"></i>
-                    <?= htmlspecialchars($seller_info['SELLER_CONTACTNUMBER']) ?>
+                <div class="flex-1 min-w-0">
+                    <h1 class="text-3xl font-bold mb-2">
+                        <?= htmlspecialchars($seller_info['SELLER_FIRSTNAME'] . ' ' . $seller_info['SELLER_LASTNAME']) ?>
+                    </h1>
+                    
+                    <div class="flex items-center space-x-6 text-white/90">
+                        <div class="flex items-center">
+                            <i class="fas fa-box mr-2"></i>
+                            <?= number_format($total_seller_products) ?> Products
+                        </div>
+                        
+                        <?php if (!empty($seller_info['SELLER_CONTACTNUMBER'])): ?>
+                        <div class="flex items-center">
+                            <i class="fas fa-phone mr-2"></i>
+                            <?= htmlspecialchars($seller_info['SELLER_CONTACTNUMBER']) ?>
+                        </div>
+                        <?php endif; ?>
+                        
+                        <?php if (!empty($seller_info['SELLER_ADDRESS'])): ?>
+                        <div class="flex items-center">
+                            <i class="fas fa-map-marker-alt mr-2"></i>
+                            <?= htmlspecialchars($seller_info['SELLER_ADDRESS']) ?>
+                        </div>
+                        <?php endif; ?>
+                    </div>
                 </div>
-                <?php endif; ?>
                 
-                <?php if (!empty($seller_info['SELLER_ADDRESS'])): ?>
-                <div class="flex items-center">
-                    <i class="fas fa-map-marker-alt mr-2"></i>
-                    <?= htmlspecialchars($seller_info['SELLER_ADDRESS']) ?>
+                <div class="flex items-center mt-8">
+                    <button class="btn-secondary px-6 py-2 rounded-lg font-semibold">
+                        <i class="fas fa-comment mr-2"></i>Message Seller
+                    </button>
                 </div>
-                <?php endif; ?>
             </div>
         </div>
-        
-        <div class="flex items-center mt-8">
-            <button class="btn-secondary px-6 py-2 rounded-lg font-semibold">
-                <i class="fas fa-comment mr-2"></i>Message Seller
-            </button>
-        </div>
-    </div>
-</div>
 
         <!-- Filters and Search -->
         <div class="bg-white rounded-lg shadow-md p-6 mb-8">
@@ -129,7 +126,7 @@ include './Backend/shop-seller.php';
                     </div>
                 </div>
                 
-                <!-- Category Filter - Remove dropdown icon and clean up -->
+                <!-- Category Filter -->
                 <select name="category" class="px-4 py-2 border rounded-lg focus:ring-2 appearance-none bg-white">
                     <option value="">All Categories</option>
                     <?php foreach ($categories as $cat): ?>
@@ -203,9 +200,11 @@ include './Backend/shop-seller.php';
                     
                     $isOnSale = $productData['shoe_sale'] > 0;
                     $finalPrice = calculateFinalPrice($productData['shoe_price'], $productData['shoe_sale']);
+                    // ===== SOLD OUT CHECK: Define if product is sold out =====
+                    $isSoldOut = $productData['shoe_stock'] <= 0;
                     ?>
                     
-                    <div class="product-card bg-white rounded-lg shadow-md overflow-hidden" 
+                    <div class="product-card bg-white rounded-lg shadow-md overflow-hidden <?= $isSoldOut ? 'opacity-75' : '' ?>" 
                         onclick="openProductModal(this)"
                         data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>"
                         data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>"
@@ -226,16 +225,21 @@ include './Backend/shop-seller.php';
                         data-seller-lastname="<?= htmlspecialchars($productData['seller_lastname']) ?>"
                         data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
                         data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
-                        data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>">
+                        data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
+                        data-is-sold-out="<?= $isSoldOut ? '1' : '0' ?>">
                         
                         <div class="relative">
-                            <?php if ($isOnSale): ?>
+                            <?php if ($isSoldOut): ?>
+                                <div class="absolute top-2 left-2 bg-gray-700 text-white px-2 py-1 text-xs font-bold rounded z-10">
+                                    SOLD OUT
+                                </div>
+                            <?php elseif ($isOnSale): ?>
                                 <div class="absolute top-2 left-2 bg-red-500 text-white px-2 py-1 text-xs font-bold rounded z-10">
                                     <?= number_format($productData['shoe_sale'], 0) ?>% OFF
                                 </div>
                             <?php endif; ?>
                             
-                            <?php if ($productData['shoe_stock'] <= 5): ?>
+                            <?php if (!$isSoldOut && $productData['shoe_stock'] <= 5): ?>
                                 <div class="absolute top-2 right-2 bg-orange-500 text-white px-2 py-1 text-xs font-bold rounded z-10">
                                     Low Stock
                                 </div>
@@ -243,7 +247,7 @@ include './Backend/shop-seller.php';
                             
                             <img src="<?= htmlspecialchars($firstImage) ?>" 
                                  alt="<?= htmlspecialchars($productData['shoe_name']) ?>" 
-                                 class="w-full h-48 object-cover" 
+                                 class="w-full h-48 object-cover <?= $isSoldOut ? 'grayscale' : '' ?>" 
                                  loading="lazy">
                         </div>
                         
@@ -254,28 +258,27 @@ include './Backend/shop-seller.php';
                             
                             <div class="flex items-center justify-between mb-2">
                                 <div>
-                                    <?php if ($isOnSale): ?>
+                                    <?php if ($isOnSale && !$isSoldOut): ?>
                                     <div class="text-lg font-bold text-brown-600">
                                         ₱<?= formatPrice($finalPrice) ?>
                                     </div>
                                     <div class="text-sm text-brown-400 line-through">
                                         ₱<?= formatPrice($productData['shoe_price']) ?>
                                     </div>
-                                <?php else: ?>
+                                    <?php else: ?>
                                     <div class="text-lg font-bold text-brown-800">
                                         ₱<?= formatPrice($productData['shoe_price']) ?>
                                     </div>
-                                <?php endif; ?>
+                                    <?php endif; ?>
                                 </div>
                                 
                                 <div class="text-right">
                                     <div class="text-sm text-brown-500">Stock:</div>
-                                    <div class="text-sm font-semibold <?= $productData['shoe_stock'] <= 5 ? 'text-red-600' : 'text-green-600' ?>">
-                                        <?= $productData['shoe_stock'] ?> pcs
+                                    <div class="text-sm font-semibold <?= $isSoldOut ? 'text-gray-600' : ($productData['shoe_stock'] <= 5 ? 'text-red-600' : 'text-green-600') ?>">
+                                        <?= $isSoldOut ? 'Out of Stock' : $productData['shoe_stock'] . ' pcs' ?>
                                     </div>
                                 </div>
                             </div>
-                            
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -318,7 +321,6 @@ include './Backend/shop-seller.php';
         <?php endif; ?>
     </div>
 
-    <!-- Keep all existing modals from the second document -->
     <!-- Product Modal -->
     <div id="productModal" class="modal">
         <div class="modal-content">
@@ -377,6 +379,7 @@ include './Backend/shop-seller.php';
                           <span class="stock-unit">pcs</span>
                         </div>
                     </div>
+                    
                     <!-- Special Requests -->
                     <div class="option-group">
                         <label class="option-label">customization <span style="color: #666; font-weight: normal;">(optional)</span></label>
@@ -390,7 +393,8 @@ include './Backend/shop-seller.php';
                         
                         <textarea class="customization-input" placeholder="Describe your customization request..."></textarea>
                     </div>
-                    <div class="action-buttons">
+                    
+                    <div class="action-buttons" id="actionButtons">
                         <button class="btn btn-cart" onclick="addToCart()">🛒 ADD TO CART</button>
                         <button class="btn btn-buy" onclick="buyNow()">BUY NOW</button>
                     </div>
@@ -426,8 +430,7 @@ include './Backend/shop-seller.php';
                     <p>Add some products to get started</p>
                 </div>
 
-                <div id="cartItems" class="cart-items" style="display: none;">
-                </div>
+                <div id="cartItems" class="cart-items" style="display: none;"></div>
 
                 <div id="cartError" class="cart-state" style="display: none;">
                     <i class="fas fa-exclamation-circle cart-error-icon"></i>
@@ -459,91 +462,85 @@ include './Backend/shop-seller.php';
     </div>
 
     <!-- Checkout Modal -->
-    <!-- Checkout Modal -->
-<div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
-    <div class="checkout-modal-container">
-        <span class="checkout-modal-close" onclick="closeCheckoutModal()">&times;</span>
-        <h2>Checkout</h2>
-        <hr>
-        
-        <!-- Address Form -->
-        <form id="addressForm" class="checkout-section">
-            <h3>Delivery Address</h3>
-            <div class="form-row">
-                <input type="text" id="fullName" placeholder="Full Name">
-                <input type="tel" id="phoneNumber" placeholder="Phone Number">
-            </div>
-            <div class="form-row">
-                <select name="region" id="region" required>
-                    <option value="">Select Region</option>
-                </select>
-                <select name="province" id="province" required>
-                    <option value="">Select Province</option>
-                </select>
-                <select name="city" id="city" required>
-                    <option value="">Select City</option>
-                </select>
-            </div>
-            <div class="form-row">
-                <select name="barangay" id="barangay" required>
-                    <option value="">Select Barangay</option>
-                </select>
-                <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
-            </div>
+    <div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
+        <div class="checkout-modal-container">
+            <span class="checkout-modal-close" onclick="closeCheckoutModal()">&times;</span>
+            <h2>Checkout</h2>
+            <hr>
             
-            <!-- <div class="address-label">
-                <label>Label As:</label>
-                <input type="radio" name="address_label" value="Home" checked> Home
-                <input type="radio" name="address_label" value="Work"> Work
-            </div> -->
-            <div class="form-actions">
-                <button type="submit" class="btn-submit">Save Address</button>
-            </div>
-        </form>
-        <hr>
-        
-        <!-- Products Ordered -->
-        <div class="checkout-section" id="productsOrdered">
-            <h3>Products Ordered</h3>
-            <div id="orderedItems"></div>
-        </div>
-        <hr>
-        
-        <!-- Payment & Delivery Method -->
-        <div class="checkout-section">
-            <h3>Payment & Delivery Method</h3>
-            <div class="form-row" style="grid-template-columns: 1fr;">
-                <div class="form-field">
-                    <label for="paymentMethod">Select Payment and Delivery Option</label>
-                    <select id="paymentMethod" name="payment_method" required onchange="toggleAddressSection()">
-                        <option value="">Select Payment Method</option>
-                        <option value="gcash-delivery">GCash - Delivery</option>
-                        <option value="gcash-pickup">GCash - Pick-up</option>
-                        <option value="cash-delivery">Cash - Delivery</option>
-                        <option value="cash-pickup">Cash - Pick-up</option>
+            <!-- Address Form -->
+            <form id="addressForm" class="checkout-section">
+                <h3>Delivery Address</h3>
+                <div class="form-row">
+                    <input type="text" id="fullName" placeholder="Full Name">
+                    <input type="tel" id="phoneNumber" placeholder="Phone Number">
+                </div>
+                <div class="form-row">
+                    <select name="region" id="region" required>
+                        <option value="">Select Region</option>
+                    </select>
+                    <select name="province" id="province" required>
+                        <option value="">Select Province</option>
+                    </select>
+                    <select name="city" id="city" required>
+                        <option value="">Select City</option>
                     </select>
                 </div>
+                <div class="form-row">
+                    <select name="barangay" id="barangay" required>
+                        <option value="">Select Barangay</option>
+                    </select>
+                    <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn-submit">Save Address</button>
+                </div>
+            </form>
+            <hr>
+            
+            <!-- Products Ordered -->
+            <div class="checkout-section" id="productsOrdered">
+                <h3>Products Ordered</h3>
+                <div id="orderedItems"></div>
             </div>
-        </div>
-        <hr>
-        
-        <!-- Order Summary -->
-        <div class="checkout-section">
-            <h3>Order Summary</h3>
-            <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
-            <div id="discountBreakdown" style="display: none;"></div>
-            <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
-            <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
-        </div>
-    </div> 
-</div>
+            <hr>
+            
+            <!-- Payment & Delivery Method -->
+            <div class="checkout-section">
+                <h3>Payment & Delivery Method</h3>
+                <div class="form-row" style="grid-template-columns: 1fr;">
+                    <div class="form-field">
+                        <label for="paymentMethod">Select Payment and Delivery Option</label>
+                        <select id="paymentMethod" name="payment_method" required onchange="toggleAddressSection()">
+                            <option value="">Select Payment Method</option>
+                            <option value="gcash-delivery">GCash - Delivery</option>
+                            <option value="gcash-pickup">GCash - Pick-up</option>
+                            <option value="cash-delivery">Cash - Delivery</option>
+                            <option value="cash-pickup">Cash - Pick-up</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <hr>
+            
+            <!-- Order Summary -->
+            <div class="checkout-section">
+                <h3>Order Summary</h3>
+                <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
+                <div id="discountBreakdown" style="display: none;"></div>
+                <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
+                <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
+            </div>
+        </div> 
+    </div>
 
     <!-- Toast Container -->
     <div class="toast-container" id="toastContainer"></div>
 
-    
     <!-- Import existing buyer-products.js for full functionality -->
     <script src="./scripts/buyer-products.js"></script>
+   
 
 </body>
 </html>

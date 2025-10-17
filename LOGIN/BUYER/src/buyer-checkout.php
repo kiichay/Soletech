@@ -1,17 +1,8 @@
 <?php 
-session_start();
 
 include './db-connect.php'; 
 include './sidebar.php';
 
-// session_start();
-
-// if (!isset($_SESSION['user_id'])) {
-//     header("Location: /LOGIN/login.php"); // redirect if not logged in
-//     exit;
-// }
-
-// $buyer_id = $_SESSION["user_id"];
 
 session_start();
 

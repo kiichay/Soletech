@@ -915,12 +915,51 @@ function updateReorderRating() {
 }
 
 // Update stock display
+// function updateReorderStock() {
+//     if (!currentReorderProduct) return;
+    
+//     const stockEl = document.getElementById('reorderStockQuantity');
+//     if (stockEl) stockEl.textContent = currentReorderProduct.stock;
+    
+//     const qtyInput = document.getElementById('reorderQuantity');
+//     if (qtyInput) {
+//         qtyInput.value = 1;
+//         qtyInput.max = currentReorderProduct.stock;
+//         qtyInput.disabled = currentReorderProduct.stock === 0;
+//     }
+    
+//     const cartBtn = document.querySelector('.reorder-btn-cart');
+//     const buyBtn = document.querySelector('.reorder-btn-buy');
+    
+//     if (currentReorderProduct.stock === 0) {
+//         if (cartBtn) {
+//             cartBtn.disabled = true;
+//             cartBtn.textContent = 'OUT OF STOCK';
+//         }
+//         if (buyBtn) {
+//             buyBtn.disabled = true;
+//             buyBtn.textContent = 'OUT OF STOCK';
+//         }
+//     } else {
+//         if (cartBtn) {
+//             cartBtn.disabled = false;
+//             cartBtn.innerHTML = '🛒 ADD TO CART';
+//         }
+//         if (buyBtn) {
+//             buyBtn.disabled = false;
+//             buyBtn.textContent = 'BUY NOW';
+//         }
+//     }
+// }
+
 function updateReorderStock() {
     if (!currentReorderProduct) return;
     
+    // Update stock quantity display
     const stockEl = document.getElementById('reorderStockQuantity');
     if (stockEl) stockEl.textContent = currentReorderProduct.stock;
     
+    // Update quantity input
     const qtyInput = document.getElementById('reorderQuantity');
     if (qtyInput) {
         qtyInput.value = 1;
@@ -928,26 +967,60 @@ function updateReorderStock() {
         qtyInput.disabled = currentReorderProduct.stock === 0;
     }
     
+    // Get buttons
     const cartBtn = document.querySelector('.reorder-btn-cart');
     const buyBtn = document.querySelector('.reorder-btn-buy');
     
+    // Handle sold out state
     if (currentReorderProduct.stock === 0) {
+        // Disable cart button with gray styling
         if (cartBtn) {
             cartBtn.disabled = true;
             cartBtn.textContent = 'OUT OF STOCK';
+            cartBtn.style.backgroundColor = '#cccccc';
+            cartBtn.style.color = '#666666';
+            cartBtn.style.cursor = 'not-allowed';
+            // cartBtn.style.opacity = '0.7';
+            cartBtn.style.border = 'none';
+            cartBtn.style.pointerEvents = 'none';
         }
+        
+        // Disable buy button with gray styling
         if (buyBtn) {
             buyBtn.disabled = true;
             buyBtn.textContent = 'OUT OF STOCK';
+            buyBtn.style.backgroundColor = '#cccccc';
+            buyBtn.style.color = '#666666';
+            buyBtn.style.cursor = 'not-allowed';
+            // buyBtn.style.opacity = '0.7';
+            buyBtn.style.border = 'none';
+            buyBtn.style.pointerEvents = 'none';
         }
-    } else {
+    } 
+    // Handle available stock state
+    else {
+        // Reset cart button to normal
         if (cartBtn) {
             cartBtn.disabled = false;
             cartBtn.innerHTML = '🛒 ADD TO CART';
+            cartBtn.style.backgroundColor = '';
+            cartBtn.style.color = '';
+            cartBtn.style.cursor = 'pointer';
+            cartBtn.style.opacity = '1';
+            cartBtn.style.border = '';
+            cartBtn.style.pointerEvents = 'auto';
         }
+        
+        // Reset buy button to normal
         if (buyBtn) {
             buyBtn.disabled = false;
             buyBtn.textContent = 'BUY NOW';
+            buyBtn.style.backgroundColor = '';
+            buyBtn.style.color = '';
+            buyBtn.style.cursor = 'pointer';
+            buyBtn.style.opacity = '1';
+            buyBtn.style.border = '';
+            buyBtn.style.pointerEvents = 'auto';
         }
     }
 }

@@ -2521,3 +2521,14 @@ select[name="barangay"]:focus,
     height: 60px;
   }
 }
+
+/* SA SOLD OUT*/
+
+/* Sold-out product card styling */
+.product-card[data-is-sold-out="1"] {
+    opacity: 0.75;
+}
+
+.product-card[data-is-sold-out="1"] img {
+    filter: grayscale(100%);
+}

@@ -289,42 +289,116 @@
         }
     }
 
+    // function updateStock() {
+    //     if (!currentProduct) return;
+        
+    //     const stockEl = document.getElementById('modalStockQuantity');
+    //     if (stockEl) stockEl.textContent = currentProduct.stock;
+        
+    //     const qtyInput = document.getElementById('quantity');
+    //     if (qtyInput) {
+    //         qtyInput.value = 1;
+    //         qtyInput.max = currentProduct.stock;
+    //         qtyInput.disabled = currentProduct.stock === 0;
+    //     }
+        
+    //     const cartBtn = document.querySelector('.btn-cart');
+    //     const buyBtn = document.querySelector('.btn-buy');
+        
+    //     if (currentProduct.stock === 0) {
+    //         if (cartBtn) {
+    //             cartBtn.disabled = true;
+    //             cartBtn.textContent = 'OUT OF STOCK';
+    //         }
+    //         if (buyBtn) {
+    //             buyBtn.disabled = true;
+    //             buyBtn.textContent = 'OUT OF STOCK';
+    //         }
+    //     } else {
+    //         if (cartBtn) {
+    //             cartBtn.disabled = false;
+    //             cartBtn.textContent = 'ADD TO CART';
+    //         }
+    //         if (buyBtn) {
+    //             buyBtn.disabled = false;
+    //             buyBtn.textContent = 'BUY NOW';
+    //         }
+    //     }
+    // }
+
+
     function updateStock() {
-        if (!currentProduct) return;
-        
-        const stockEl = document.getElementById('modalStockQuantity');
-        if (stockEl) stockEl.textContent = currentProduct.stock;
-        
-        const qtyInput = document.getElementById('quantity');
-        if (qtyInput) {
-            qtyInput.value = 1;
-            qtyInput.max = currentProduct.stock;
-            qtyInput.disabled = currentProduct.stock === 0;
+    if (!currentProduct) return;
+    
+    // Update stock quantity display
+    const stockEl = document.getElementById('modalStockQuantity');
+    if (stockEl) stockEl.textContent = currentProduct.stock;
+    
+    // Update quantity input
+    const qtyInput = document.getElementById('quantity');
+    if (qtyInput) {
+        qtyInput.value = 1;
+        qtyInput.max = currentProduct.stock;
+        qtyInput.disabled = currentProduct.stock === 0;
+    }
+    
+    // Get buttons
+    const cartBtn = document.querySelector('.btn-cart');
+    const buyBtn = document.querySelector('.btn-buy');
+    
+    // Handle sold out state
+    if (currentProduct.stock === 0) {
+        // Disable cart button with gray styling
+        if (cartBtn) {
+            cartBtn.disabled = true;
+            cartBtn.textContent = 'OUT OF STOCK';
+            cartBtn.style.backgroundColor = '#cccccc';
+            cartBtn.style.color = '#666666';
+            cartBtn.style.cursor = 'not-allowed';
+            cartBtn.style.opacity = '0.7';
+            cartBtn.style.border = 'none';
+            cartBtn.style.pointerEvents = 'none';
         }
         
-        const cartBtn = document.querySelector('.btn-cart');
-        const buyBtn = document.querySelector('.btn-buy');
+        // Disable buy button with gray styling
+        if (buyBtn) {
+            buyBtn.disabled = true;
+            buyBtn.textContent = 'OUT OF STOCK';
+            buyBtn.style.backgroundColor = '#cccccc';
+            buyBtn.style.color = '#666666';
+            buyBtn.style.cursor = 'not-allowed';
+            buyBtn.style.opacity = '0.7';
+            buyBtn.style.border = 'none';
+            buyBtn.style.pointerEvents = 'none';
+        }
+    } 
+    // Handle available stock state
+    else {
+        // Reset cart button to normal
+        if (cartBtn) {
+            cartBtn.disabled = false;
+            cartBtn.textContent = '🛒 ADD TO CART';
+            cartBtn.style.backgroundColor = '';
+            cartBtn.style.color = '';
+            cartBtn.style.cursor = 'pointer';
+            cartBtn.style.opacity = '1';
+            cartBtn.style.border = '';
+            cartBtn.style.pointerEvents = 'auto';
+        }
         
-        if (currentProduct.stock === 0) {
-            if (cartBtn) {
-                cartBtn.disabled = true;
-                cartBtn.textContent = 'OUT OF STOCK';
-            }
-            if (buyBtn) {
-                buyBtn.disabled = true;
-                buyBtn.textContent = 'OUT OF STOCK';
-            }
-        } else {
-            if (cartBtn) {
-                cartBtn.disabled = false;
-                cartBtn.textContent = 'ADD TO CART';
-            }
-            if (buyBtn) {
-                buyBtn.disabled = false;
-                buyBtn.textContent = 'BUY NOW';
-            }
+        // Reset buy button to normal
+        if (buyBtn) {
+            buyBtn.disabled = false;
+            buyBtn.textContent = 'BUY NOW';
+            buyBtn.style.backgroundColor = '';
+            buyBtn.style.color = '';
+            buyBtn.style.cursor = 'pointer';
+            buyBtn.style.opacity = '1';
+            buyBtn.style.border = '';
+            buyBtn.style.pointerEvents = 'auto';
         }
     }
+}
 
     // =====================================================
     // COLOR & SIZE SELECTION
@@ -3295,6 +3369,127 @@ function filterProducts(category) {
     createPaginationControls();
     showPage(1);
 }
+
+// ----------------------------------------------------
+// sa sold out paras seller shop
+// ----------------------------------------------------
+
+// Store the original functions
+const originalFillModalData = fillModalData;
+const originalAddToCart = addToCart;
+const originalBuyNow = buyNow;
+
+// ===================================================
+// MAIN: Update modal data and check if sold out
+// ===================================================
+window.fillModalData = function() {
+    // Call the original function first
+    originalFillModalData();
+    
+    // Check if product has no stock
+    if (currentProduct && currentProduct.stock <= 0) {
+        setTimeout(() => {
+            disableSoldOutButtons();
+            showSoldOutBanner();
+        }, 150);
+    }
+};
+
+// ===================================================
+// DISABLE: Gray out and disable buttons
+// ===================================================
+function disableSoldOutButtons() {
+    const cartBtn = document.querySelector('.btn-cart');
+    const buyBtn = document.querySelector('.btn-buy');
+    
+    // Disable cart button
+    if (cartBtn) {
+        cartBtn.disabled = true;
+        cartBtn.style.backgroundColor = '#cccccc';
+        cartBtn.style.cursor = 'not-allowed';
+        cartBtn.style.opacity = '0.6';
+        cartBtn.style.pointerEvents = 'none';
+    }
+    
+    // Disable buy button
+    if (buyBtn) {
+        buyBtn.disabled = true;
+        buyBtn.style.backgroundColor = '#cccccc';
+        buyBtn.style.cursor = 'not-allowed';
+        buyBtn.style.opacity = '0.6';
+        buyBtn.style.pointerEvents = 'none';
+    }
+}
+
+// ===================================================
+// DISPLAY: Show red banner in modal
+// ===================================================
+function showSoldOutBanner() {
+    const productDetails = document.querySelector('.product-details');
+    
+    // Stop if no product details found
+    if (!productDetails) return;
+    
+    // Stop if banner already exists
+    if (document.querySelector('.sold-out-banner')) return;
+    
+    // Create banner element
+    const banner = document.createElement('div');
+    banner.className = 'sold-out-banner';
+    banner.innerHTML = `
+        <i class="fas fa-ban"></i>
+        <span>This Product is Currently Sold Out</span>
+    `;
+    
+    // Style the banner
+    banner.style.cssText = `
+        background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        color: white;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 16px;
+        text-align: center;
+        font-weight: bold;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        box-shadow: 0 4px 12px rgba(231, 76, 60, 0.3);
+    `;
+    
+    // Add banner to the top of product details
+    productDetails.insertBefore(banner, productDetails.firstChild);
+}
+
+// ===================================================
+// PROTECT: Prevent adding sold out to cart
+// ===================================================
+window.addToCart = function() {
+    // Check if product is sold out
+    if (currentProduct && currentProduct.stock <= 0) {
+        showModalToast('This product is sold out', 'error');
+        return;
+    }
+    
+    // Call original add to cart function
+    originalAddToCart();
+};
+
+// ===================================================
+// PROTECT: Prevent buying sold out product
+// ===================================================
+window.buyNow = function() {
+    // Check if product is sold out
+    if (currentProduct && currentProduct.stock <= 0) {
+        showModalToast('This product is sold out', 'error');
+        return;
+    }
+    
+    // Call original buy now function
+    originalBuyNow();
+};
+
 
 
 // =====================================================

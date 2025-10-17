@@ -66,7 +66,7 @@ try {
     $limit = 12;
     $offset = ($page - 1) * $limit;
     
-    // Build query conditions
+    // ===== BUILD QUERY CONDITIONS =====
     $conditions = ["i.seller_id = ?", "i.shoe_status = 'Active'"];
     $params = [$seller_id];
     
@@ -93,66 +93,90 @@ try {
         default => 'ORDER BY i.shoe_id DESC'
     };
     
-    // Get total products count for pagination
-    $count_sql = "
-        SELECT COUNT(*) 
-        FROM items i 
-        $where_clause AND i.shoe_stock > 0
+    // ===== EXCLUDE SOLD OUT WITH ZERO SALES - SIMPLIFIED =====
+    // Get all products first with sales data
+    $base_sql = "
+        SELECT i.shoe_id,
+               i.shoe_stock,
+               COALESCE(SUM(CASE WHEN c.status = 'Completed-Order' THEN ci.quantity ELSE 0 END), 0) AS total_sales_quantity
+        FROM items i
+        LEFT JOIN checkout_items ci ON i.shoe_id = ci.product_id
+        LEFT JOIN checkout c ON ci.checkout_id = c.checkout_id
+        $where_clause
+        GROUP BY i.shoe_id
     ";
-    $count_stmt = $pdo->prepare($count_sql);
-    $count_stmt->execute($params);
-    $total_products = $count_stmt->fetchColumn();
+    
+    $base_stmt = $pdo->prepare($base_sql);
+    $base_stmt->execute($params);
+    $all_items = $base_stmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    // Filter out: stock = 0 AND sales = 0
+    $valid_shoe_ids = [];
+    foreach ($all_items as $item) {
+        if ($item['shoe_stock'] > 0 || $item['total_sales_quantity'] > 0) {
+            $valid_shoe_ids[] = $item['shoe_id'];
+        }
+    }
+    
+    // Calculate total valid products
+    $total_products = count($valid_shoe_ids);
     $total_pages = ceil($total_products / $limit);
     
-    // Get products with enhanced data
-    $products_sql = "
-    SELECT i.*,
-           CASE 
-               WHEN i.shoe_sale > 0 THEN i.shoe_price * (1 - i.shoe_sale / 100)
-               ELSE i.shoe_price 
-           END as final_price,
-           -- WHOLESALE TIERS - ADDED
-           (SELECT GROUP_CONCAT(
-               CONCAT(wt.min_quantity, '-', wt.max_quantity, ':', wt.wholesale_discount)
-               ORDER BY wt.min_quantity ASC
-               SEPARATOR '|'
-           ) FROM wholesale_tiers wt WHERE wt.shoe_id = i.shoe_id) AS wholesale_tiers,
-           COALESCE(AVG(f.rating), 0) as average_rating,
-           COALESCE(COUNT(DISTINCT f.feedback_id), 0) as total_reviews,
-           -- FIXED: Count only Delivered and Completed orders as sold
-           COALESCE(SUM(
-               CASE 
-                   WHEN c.status = 'Completed-Order'
-                   THEN ci.quantity 
-                   ELSE 0 
-               END
-           ), 0) AS total_sales_quantity,
-           s.SELLER_USERNAME as seller_username,
-           s.SELLER_FIRSTNAME as seller_firstname,
-           s.SELLER_LASTNAME as seller_lastname,
-           s.SELLER_PROFILEIMAGE as seller_profileimage,
-           s.SELLER_CONTACTNUMBER as seller_contactnumber,
-           s.SELLER_ADDRESS as seller_address
-    FROM items i
-    LEFT JOIN feedbacks f ON i.shoe_id = f.shoe_id
-    LEFT JOIN checkout_items ci ON i.shoe_id = ci.product_id
-    LEFT JOIN checkout c ON ci.checkout_id = c.checkout_id
-    LEFT JOIN seller s ON i.seller_id = s.SELLER_ID
-    $where_clause AND i.shoe_stock > 0
-    GROUP BY i.shoe_id
-    $order_clause
-    LIMIT $limit OFFSET $offset
-";
+    // Get the shoe IDs for current page
+    $page_shoe_ids = array_slice($valid_shoe_ids, $offset, $limit);
     
-    $products_stmt = $pdo->prepare($products_sql);
-    $products_stmt->execute($params);
-    $products = $products_stmt->fetchAll(PDO::FETCH_ASSOC);
+    // Get full product data for current page
+    if (empty($page_shoe_ids)) {
+        $products = [];
+    } else {
+        $placeholders = implode(',', array_fill(0, count($page_shoe_ids), '?'));
+        
+        $products_sql = "
+        SELECT i.*,
+               CASE 
+                   WHEN i.shoe_sale > 0 THEN i.shoe_price * (1 - i.shoe_sale / 100)
+                   ELSE i.shoe_price 
+               END as final_price,
+               (SELECT GROUP_CONCAT(
+                   CONCAT(wt.min_quantity, '-', wt.max_quantity, ':', wt.wholesale_discount)
+                   ORDER BY wt.min_quantity ASC
+                   SEPARATOR '|'
+               ) FROM wholesale_tiers wt WHERE wt.shoe_id = i.shoe_id) AS wholesale_tiers,
+               COALESCE(AVG(f.rating), 0) as average_rating,
+               COALESCE(COUNT(DISTINCT f.feedback_id), 0) as total_reviews,
+               COALESCE(SUM(
+                   CASE 
+                       WHEN c.status = 'Completed-Order'
+                       THEN ci.quantity 
+                       ELSE 0 
+                   END
+               ), 0) AS total_sales_quantity,
+               s.SELLER_USERNAME as seller_username,
+               s.SELLER_FIRSTNAME as seller_firstname,
+               s.SELLER_LASTNAME as seller_lastname,
+               s.SELLER_PROFILEIMAGE as seller_profileimage,
+               s.SELLER_CONTACTNUMBER as seller_contactnumber,
+               s.SELLER_ADDRESS as seller_address
+        FROM items i
+        LEFT JOIN feedbacks f ON i.shoe_id = f.shoe_id
+        LEFT JOIN checkout_items ci ON i.shoe_id = ci.product_id
+        LEFT JOIN checkout c ON ci.checkout_id = c.checkout_id
+        LEFT JOIN seller s ON i.seller_id = s.SELLER_ID
+        WHERE i.shoe_id IN ($placeholders)
+        GROUP BY i.shoe_id
+        $order_clause
+        ";
+        
+        $products_stmt = $pdo->prepare($products_sql);
+        $products_stmt->execute($page_shoe_ids);
+        $products = $products_stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
     
     // Get available categories for this seller
     $categories_stmt = $pdo->prepare("
         SELECT DISTINCT shoe_category 
         FROM items 
-        WHERE seller_id = ? AND shoe_stock > 0 AND shoe_status = 'Active'
+        WHERE seller_id = ? AND shoe_status = 'Active'
         ORDER BY shoe_category
     ");
     $categories_stmt->execute([$seller_id]);
@@ -171,7 +195,8 @@ try {
     die("Database error: " . $e->getMessage());
 }
 
-// Helper functions
+// ===== HELPER FUNCTIONS =====
+
 function processImagePath($imagePath) {
     if (empty($imagePath)) {
         return getPlaceholderImage();
@@ -251,7 +276,7 @@ function prepareProductData($row) {
         'final_price' => (float)($row['final_price'] ?? $row['shoe_price'] ?? 0),
         'average_rating' => (float)($row['average_rating'] ?? 0),
         'total_sales_quantity' => (int)($row['total_sales_quantity'] ?? 0),
-        'wholesale_tiers' => $row['wholesale_tiers'] ?? '', // ADD THIS LINE
+        'wholesale_tiers' => $row['wholesale_tiers'] ?? '',
         'seller_id' => $row['seller_id'] ?? '',
         'seller_username' => $row['seller_username'] ?? '',
         'seller_firstname' => $row['seller_firstname'] ?? '',
