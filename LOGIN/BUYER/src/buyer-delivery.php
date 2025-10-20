@@ -287,39 +287,50 @@ $deliveries = $stmt->get_result();
 
             // Order details
             orderDetails.innerHTML = `
-                <div class="detail-item">
-                    <div class="detail-label">Item Name</div>
-                    <div class="detail-value">${delivery.item_name || ''}</div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">Size</div>
-                    <div class="detail-value">${delivery.item_size || '-'}</div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">Color</div>
-                    <div class="detail-value">${delivery.item_color || '-'}</div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">Quantity</div>
-                    <div class="detail-value">${delivery.item_quantity || 1}</div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">${isPickup ? 'Pickup Date' : 'Delivery Date'}</div>
-                    <div class="detail-value">${delivery.delivery_date || ''}</div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">Current Status</div>
-                    <div class="detail-value">
-                        <span class="status-badge status-${(delivery.delivery_status || 'Pending').toLowerCase().replace(/ /g, '-')}">
-                            ${delivery.delivery_status || 'Pending'}
-                        </span>
+                    <div class="detail-item">
+                        <div class="detail-label">Item Name</div>
+                        <div class="detail-value">${delivery.item_name || ''}</div>
                     </div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">${isPickup ? 'Pickup Location' : 'Delivery Address'}</div>
-                    <div class="detail-value">${isPickup ? (delivery.address || 'Seller location (check order)') : (delivery.address || 'No address provided')}</div>
-                </div>
-            `;
+                    <div class="detail-item">
+                        <div class="detail-label">Size</div>
+                        <div class="detail-value">${delivery.item_size || '-'}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Color</div>
+                        <div class="detail-value">${delivery.item_color || '-'}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Quantity</div>
+                        <div class="detail-value">${delivery.item_quantity || 1}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">${isPickup ? 'Pickup Date' : 'Delivery Date'}</div>
+                        <div class="detail-value">${delivery.delivery_date || ''}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Current Status</div>
+                        <div class="detail-value">
+                            <span class="status-badge status-${(delivery.delivery_status || 'Pending').toLowerCase().replace(/ /g, '-')}">
+                                ${delivery.delivery_status || 'Pending'}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">${isPickup ? 'Pickup Location' : 'Delivery Address'}</div>
+                        <div class="detail-value">${isPickup ? (delivery.address || 'Seller location (check order)') : (delivery.address || 'No address provided')}</div>
+                    </div>
+                    ${
+                        !isPickup
+                            ? `
+                                <div class="detail-item">
+                                    <div class="detail-label">Delivery Driver</div>
+                                    <div class="detail-value">${delivery.driver_name || 'To be assigned'}</div>
+                                </div>
+                            `
+                            : ''
+                    }
+                `;
+
 
             // Payment details
             const totalPrice = parseFloat(delivery.total_price) || 0;
