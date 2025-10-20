@@ -19,17 +19,49 @@ if ($chat_id <= 0) {
     exit;
 }
 
+// ✅ Step 1: Mark pending buyer messages as delivered (but not seen)
+$conn->query("
+    UPDATE messages 
+    SET status = 'delivered' 
+    WHERE chat_id = $chat_id 
+      AND sender_type = 'buyer' 
+      AND status = 'pending'
+");
+
+$conn->query("
+    UPDATE messages 
+    SET status = 'seen', seen_at = NOW() 
+    WHERE chat_id = $chat_id 
+      AND sender_type = 'buyer' 
+      AND status = 'delivered'
+");
+
+// ✅ Step 2: Fetch all messages
 $sql = "
-    SELECT m.message_id, m.message, m.sent_at, m.sender_type,
-           COALESCE(b.buyer_firstname, s.seller_firstname) AS firstname,
-           COALESCE(b.buyer_profileimage, s.seller_profileimage) AS profileimage
-    FROM messages m
-    LEFT JOIN buyer b 
-        ON (m.sender_type = 'buyer' AND m.sender_id = b.buyer_id)
-    LEFT JOIN seller s 
-        ON (m.sender_type = 'seller' AND m.sender_id = s.seller_id)
-    WHERE m.chat_id = ?
-    ORDER BY m.sent_at ASC
+SELECT 
+    m.message_id,
+    m.message,
+    m.sent_at,
+    m.sender_type,
+    m.status,
+    m.seen_at,
+    CASE 
+        WHEN m.sender_type = 'buyer' THEN b.buyer_firstname
+        ELSE s.seller_firstname
+    END AS firstname,
+    CASE 
+        WHEN m.sender_type = 'buyer' THEN CONCAT('../', b.buyer_profileimage)
+        ELSE CONCAT('../', s.seller_profileimage)
+    END AS profileimage
+FROM messages m
+JOIN chats c 
+    ON m.chat_id = c.chat_id
+LEFT JOIN buyer b 
+    ON c.buyer_id = b.buyer_id
+LEFT JOIN seller s 
+    ON c.seller_id = s.seller_id
+WHERE m.chat_id = ?
+ORDER BY m.sent_at ASC;
 ";
 
 $stmt = $conn->prepare($sql);
@@ -47,4 +79,3 @@ echo json_encode($messages);
 
 $stmt->close();
 $conn->close();
-?>

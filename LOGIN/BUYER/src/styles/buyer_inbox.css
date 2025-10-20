@@ -1,63 +1,43 @@
 body {
     background-color: burlywood;
-    font-family: 'Poppins';
+    font-family: "Poppins";
+    margin: 0;
+    padding: 0;
 }
 
 /* -------------------- HOME BAR FIRST -------------------------------*/
 
 .bar-home {
     display: flex;
-    position: absolute;
     flex-direction: row;
-    left: 17.8%;
-    height: 12vh;
-    width: 82vw;
+    align-items: center;
+    justify-content: space-between;
+    height: auto;
+    padding: 20px 40px;
+    background-color: white;
+    position: relative;
+    z-index: 10;
+    margin-left: 20%;
+    transition: margin-left 0.3s ease;
 }
 
 .bar-home h1 {
     font-size: 30px;
-    margin-left: 40px;
-    margin-top: 34px;
-    color: white;
+    color: #333;
     letter-spacing: 2px;
+    margin: 0;
 }
 
 .bar-home i {
-    margin-left: 83%;
-    margin-top: 34px;
+    font-size: 50px;
+    color: #333;
 }
-
-
 
 /* -------------------- HOME BAR LAST -------------------------------*/
 
-
 /* -------------------- NAVIGATION BAR FIRST -------------------------------*/
 .active {
-    background-color: #BF9261;
-}
-
-.nav-bar {
-    display: flex;
-    position: absolute;
-    flex-direction: column;
-    background: rgba(0, 0, 0, 0.3);
-    padding: 20px;
-    font-size: 25px;
-    height: 94vh;
-    width: 15vw;
-}
-
-.nav-bar a {
-    padding: 10px;
-    color: white;
-    text-decoration: none;
-    padding-left: 40px;
-}
-
-.nav-bar a:hover {
-    background-color: #bf926198;
-    color: rgba(0, 0, 0, 0.418);
+    background-color: #bf9261;
 }
 
 /* --------------------NAVIGATION BAR LAST-------------------------------*/
@@ -74,7 +54,7 @@ body {
 
 /* Handle */
 ::-webkit-scrollbar-thumb {
-    background: #BF9261;
+    background: #bf9261;
 }
 
 /* Handle on hover */
@@ -82,306 +62,423 @@ body {
     background: #7e644898;
 }
 
-  @media (max-width: 1366px) {
- .bar-home {
+/* Main inbox container - changed from absolute positioning to flexbox layout */
+.inbox_messages {
     display: flex;
-    position: absolute;
-    flex-direction: row;
-    left: 18.8%;
-    height: 120px;
-    width: 1040px;
-}
-
-.bar-home h1 {
-    font-size: 30px;
-    margin-left: 40px;
-    margin-top: 34px;
-    color: white;
-    letter-spacing: 2px;
-}
-
-.bar-home i {
-    margin-left: 83%;
-    margin-top: 25px;
-}
-
-.bar-home .fa-user-circle-o{
-    margin-left: 75%;
-    margin-top: 25px;
-}
-
-.bar-home .search-box {
-    display: flex;
-    position: absolute;
-    width: 12vw;
-    left: 72%;
-    top: 30%;
-}
-
-.bar-home .search-box input {
-    height: 25px;
-    width: 100%;
-    padding: 10px 40px;
-    border: 1px solid #ccc;
-    border-radius: 20px;
-    font-size: 20px;
-}
-
-.bar-home .search-box .fa-search {
-    position: absolute;
-    right: 82%;
-    padding-bottom: 7px;
-    transform: translateY(-50%);
-    color: #252525;
-    pointer-events: none;
-    font-size: 20px;
-}
-
-.nav-bar {
-    display: flex;
-    position: absolute;
     flex-direction: column;
-    background: rgba(0, 0, 0, 0.3);
-    padding: 20px;
-    font-size: 25px;
-    height: 580px;
-    width: 200px;
-}
-
-.nav-bar a {
-    padding: 10px;
-    color: white;
-    text-decoration: none;
-    padding-left: 40px;
-}
-
-.nav-bar a:hover {
-    background-color: #bf926198;
-    color: rgba(0, 0, 0, 0.418);
-}
-
-.inbox_messages{
-    display: flex;
-    position: absolute;
-    background-color: #e9e9e9a2;
-    height: 620px;
-    width: 1020px;
-    left: 20%;
-    border-radius: 20px;
-    flex-direction: row;
-    
-}
-
-.received_messages{
-    background-color: #BF9261;
-    height: 500px;
-    width: 350px;
-    margin-right: 30px;
-    margin-top: 120px;
-}
-
-.send_feedback{
+    margin-left: 20%;
     margin-top: 10px;
-    background-color: #BF9261;
-    height: 600px;
-    width: 625px;
+    margin-bottom: 20px;
+    background-color: #e9e9e9a2;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
     border-radius: 20px;
+    padding: 20px;
+    gap: 20px;
+    transition: margin-left 0.3s ease;
 }
 
+/* Search box - made responsive with flexbox */
 .inbox_messages .search-box {
-    position: absolute;
-    width: 310px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
     background-color: #ecaa64;
-    height: 80px;
-    padding: 20px;
+    padding: 15px 20px;
+    border-radius: 10px;
+    width: 100%;
+    max-width: 350px;
 }
 
 .inbox_messages .search-box input {
-    height: 25px;
-    padding: 10px 50px;
+    flex: 1;
+    height: 35px;
+    padding: 10px 15px;
     border: 1px solid #ccc;
     border-radius: 10px;
-    font-size: 20px;
-    width: 200px;
+    font-size: 16px;
+    min-width: 0;
 }
 
 .inbox_messages .search-box .fa-search {
-    transform: translateY(-50%);
     color: #252525;
+    font-size: 18px;
     pointer-events: none;
-    font-size: 22px;
-    margin-left: 10px;
-    position: absolute;
-    left: 20px;
-    top: 42px;
 }
-.received_messages .chats{
-    background-color: #ddc5ab;
-    width: 320px;
-    height: 65px;
-    margin-left: 10px;
-    margin-top: 15px;
-    border-radius: 20px;
+
+/* Chat container - flexbox layout for responsive design */
+.inbox_messages>div:not(.search-box) {
     display: flex;
-    flex-direction: column;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+/* Received messages - responsive width */
+.received_messages {
+    background-color: #bf9261;
+    border-radius: 10px;
+    overflow-y: auto;
+    flex: 1;
+    min-width: 250px;
+    max-width: 350px;
+    max-height: 600px;
+}
+
+.received_messages .chats {
+    background-color: #ddc5ab;
+    margin: 10px;
+    padding: 10px;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
     cursor: pointer;
+    transition: all 0.3s ease;
 }
 
-.received_messages .chats:hover{
+.received_messages .chats:hover {
     background-color: #ccc;
+    transform: translateX(5px);
 }
 
-.received_messages .seller-image {
+.received_messages .chat-image {
     width: 40px;
     height: 40px;
     object-fit: cover;
     border-radius: 50%;
     border: 2px solid #ccc;
-    margin: 10px;
+    flex-shrink: 0;
 }
 
-.send_feedback .user-detail-panel{
-    width: 625px;
-    height: 530px;
+.names {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.preview-msg {
+    font-size: 12px;
+    color: #333;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 200px;
+}
+
+/* Send feedback - responsive flex layout */
+.send_feedback {
+    background-color: #bf9261;
+    border-radius: 15px;
+    flex: 1;
+    min-width: 250px;
+    display: flex;
+    flex-direction: column;
+    min-height: 500px;
+}
+
+.send_feedback .user-detail-panel {
     background-color: #e9e7e6;
-    border-radius: 20px 20px 0 0;
+    border-radius: 15px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    display: none;
 }
 
-.send_feedback .user-detail-panel .user-container{
+.send_feedback .user-detail-panel.active {
+    display: flex;
+}
+
+.send_feedback .user-detail-panel .user-container {
     display: flex;
     background-color: #ffffff;
-    width: 625px;
-    height: 89px;
     align-items: center;
-    border-radius: 20px 20px 0 0;
+    gap: 15px;
+    padding: 15px 20px;
+    border-radius: 15px 15px 0 0;
+    flex-direction: row;
 }
 
-  .user-container img {
-      width: 60px;
-      height: 60px;
-      object-fit: cover;
-      border-radius: 50%;
-      border: 3px solid #cccccc;
-      margin-left: 30px;
-      margin-right: 20px;
-  }
+.user-container img {
+    width: 50px;
+    height: 50px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 3px solid #cccccc;
+    flex-shrink: 0;
+}
 
-  .user-container h2{
-    font-size: 20px;
-    margin-right: 10px;
-  }
+.user-container h2 {
+    font-size: 16px;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 
- .send_feedback .user-detail-panel .submit-message{
-    background-color: #ffffff;
-    width: 625px;
-    height: 70px;
-    position: absolute;
-    bottom: 10px;
-    border-radius: 0 0 20px 20px;
-  }
-
-  .send_feedback .user-detail-panel .submit-message input{
-    border-radius: 20px;
-    border: none;
-    height: 40px;
-    width: 400px;
-    background-color: #eeecec;
-    margin: 10px 50px;
-    font-size: 15px;
-    padding-left: 20px;
-  }
-
-  .send_feedback .user-detail-panel .submit-message .fa-send{
-    border: none;
-    font-size: 25px;
-    cursor: pointer;
-    margin-left: 0px;
-    background-color: #ffffff;
-    margin-top: 10px;
-    border-radius: 20px;
-    padding: 10px;
-  }
-
-  .send_feedback .user-detail-panel .submit-message .fa-send:hover{
-    background-color: #BF9261;
-  }
-
-  .chat-thread {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 15px;
-  height: auto;
-  max-height: 800px;
-  overflow-y: auto;
+.send_feedback .user-detail-panel .chat-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 15px;
+    flex: 1;
+    overflow-y: scroll;
+    max-height: 400px;
 }
 
 .buyer-msg {
-  align-self: flex-end;
-  display: flex;
-  gap: 8px;
-  flex-direction: row-reverse;
+    align-self: flex-end;
+    display: flex;
+    gap: 8px;
+    flex-direction: row-reverse;
+    max-width: 80%;
 }
 
 .seller-msg {
-  align-self: flex-start;
-  display: flex;
-  gap: 8px;
-  flex-direction: row;
+    align-self: flex-start;
+    display: flex;
+    gap: 8px;
+    max-width: 80%;
 }
 
 .chat-avatar {
-  width: 35px;
-  height: 35px;
-  border-radius: 50%;
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    flex-shrink: 0;
 }
 
-.chat-bubble { 
-  background: #4b9deb;
-  color: white;
-  padding: 8px 12px;
-  border-radius: 12px;
-  max-width: 60%;
-  word-wrap: break-word;
+.chat-bubble {
+    background: #f1f1f1;
+    padding: 10px 15px;
+    border-radius: 12px;
+    word-wrap: break-word;
+    font-size: 14px;
+    /* space for status */
 }
 
-.seller-msg .chat-bubble {
- background: #f1f1f1;
-  padding: 8px 12px;
-  border-radius: 12px;
-  max-width: 60%;
-  color: black;
+.msg-status {
+    font-size: 12px;
+    color: #777;
+    margin-top: 4px;
+    text-align: right;
+    padding-right: 8px;
+    font-style: italic;
 }
 
-.chat-image{
+.buyer-msg .msg-status {
+    color: #787885;
+    /* light blue for sent messages */
+}
+
+.buyer-msg .msg-status.seen {
+    color: #5cb85c;
+    /* green when seen */
+}
+
+.buyer-msg .chat-bubble {
+    background: #4b9deb;
+    color: white;
+}
+
+.send_feedback .user-detail-panel .submit-message {
+    background-color: #ffffff;
+    padding: 15px 20px;
+    border-radius: 0 0 15px 15px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.send_feedback .user-detail-panel .submit-message input {
+    flex: 1;
+    border-radius: 20px;
+    border: none;
+    height: 40px;
+    background-color: #eeecec;
+    font-size: 14px;
+    padding: 0 15px;
+    min-width: 0;
+}
+
+.send_feedback .user-detail-panel .submit-message button {
+    border: none;
+    font-size: 20px;
+    cursor: pointer;
+    background-color: #ffffff;
+    border-radius: 50%;
     width: 40px;
-      height: 40px;
-      object-fit: cover;
-      border-radius: 50%;
-      border: 3px solid #cccccc;
-      margin-left: 20px;
-      margin-right: 20px;
-      margin-top: 10px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    flex-shrink: 0;
 }
 
-.names{
-    margin-top: 10px;
-    margin-left: 80px;
-    font-size: 15px;
-    position: absolute;
+.send_feedback .user-detail-panel .submit-message button:hover {
+    background-color: #bf9261;
+    color: white;
 }
 
-.preview-msg{
-    position: absolute;
-    font-size: 15px;
-    margin-left: 80px;
-    margin-top: 32px;
-    color: #eeeeed;
-    max-width: 200px;         /* adjust to fit your layout */
-    white-space: nowrap;      /* keep in one line */
-    overflow: hidden;         /* hide overflow text */
-    text-overflow: ellipsis;  /* show "..." at the end */
+/* Responsive design for tablets and smaller screens */
+@media (max-width: 1024px) {
+    .bar-home {
+        margin-left: 25%;
+    }
+
+    .inbox_messages {
+        margin-left: 25%;
+        padding: 15px;
+    }
+
+    .received_messages {
+        max-width: 300px;
+        max-height: 450px;
+    }
+
+    .send_feedback {
+        min-width: 200px;
+    }
 }
 
+/* Responsive design for mobile devices */
+@media (max-width: 768px) {
+    .bar-home {
+        padding: 15px 20px;
+        margin-left: 0;
+        padding-top: 80px;
+    }
+
+    .bar-home h1 {
+        font-size: 24px;
+    }
+
+    .bar-home i {
+        font-size: 40px;
+    }
+
+    .inbox_messages {
+        margin-left: 0;
+        margin-top: 0;
+        flex-direction: column;
+        min-height: auto;
+        padding: 10px;
+    }
+
+    .inbox_messages .search-box {
+        max-width: 100%;
+    }
+
+    .received_messages {
+        max-width: 100%;
+        max-height: 300px;
+        order: 2;
+    }
+
+    .send_feedback {
+        max-width: 100%;
+        min-width: 100%;
+        order: 3;
+        min-height: 400px;
+    }
+
+    .send_feedback .user-detail-panel .user-container {
+        padding: 10px 15px;
+    }
+
+    .user-container h2 {
+        font-size: 14px;
+    }
+
+    .chat-bubble {
+        font-size: 13px;
+        padding: 8px 12px;
+    }
+
+    .buyer-msg,
+    .seller-msg {
+        max-width: 90%;
+    }
 }
 
+/* Responsive design for small mobile devices */
+@media (max-width: 480px) {
+    .bar-home {
+        padding: 10px 15px;
+        padding-top: 70px;
+    }
+
+    .bar-home h1 {
+        font-size: 20px;
+    }
+
+    .bar-home i {
+        font-size: 35px;
+    }
+
+    .inbox_messages {
+        padding: 8px;
+        gap: 10px;
+    }
+
+    .inbox_messages .search-box {
+        padding: 10px 12px;
+    }
+
+    .inbox_messages .search-box input {
+        font-size: 14px;
+        height: 32px;
+    }
+
+    .received_messages {
+        max-height: 250px;
+    }
+
+    .received_messages .chats {
+        margin: 8px;
+        padding: 8px;
+    }
+
+    .names {
+        font-size: 12px;
+    }
+
+    .preview-msg {
+        font-size: 11px;
+    }
+
+    .send_feedback {
+        min-height: 350px;
+    }
+
+    .send_feedback .user-detail-panel .chat-thread {
+        padding: 10px;
+        gap: 8px;
+    }
+
+    .send_feedback .user-detail-panel .submit-message {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .send_feedback .user-detail-panel .submit-message input {
+        font-size: 13px;
+        height: 36px;
+    }
+
+    .send_feedback .user-detail-panel .submit-message button {
+        width: 36px;
+        height: 36px;
+        font-size: 18px;
+    }
+
+    .chat-bubble {
+        font-size: 12px;
+        padding: 7px 10px;
+    }
+}

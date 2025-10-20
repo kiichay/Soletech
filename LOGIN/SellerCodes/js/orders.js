@@ -147,6 +147,11 @@ function renderOrderModal(order) {
                         <span class="info-label">Contact:</span>
                         <span class="info-value">${order.phone_number || order.buyer_contact || 'N/A'}</span>
                     </div>
+                    <div class="info-item">
+                        <a href="/LOGIN/SellerCodes/start_chat.php?buyer_id=${order.buyer_id}" class="chat-link">
+                            💬 Message Buyer
+                        </a>
+                    </div>
                 </div>
             </div>
             

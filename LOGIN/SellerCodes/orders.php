@@ -9,10 +9,11 @@ if (!isset($_SESSION['user_id'])) {
 $seller_Id = $_SESSION["user_id"];
 
 //image handling function
-function getFirstProductImage($imageJson) {
+function getFirstProductImage($imageJson)
+{
     if (empty($imageJson) || $imageJson === 'null') {
         return './images/placeholder.jpg';
-    }    
+    }
     $images = json_decode($imageJson, true);
     if (is_array($images) && !empty($images)) {
         $firstImage = $images[0];
@@ -36,7 +37,7 @@ $dbname = "capstone";
 try {
     $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
     $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-} catch(PDOException $e) {
+} catch (PDOException $e) {
     die("Connection failed: " . $e->getMessage());
 }
 
@@ -44,7 +45,7 @@ try {
 try {
     // Get all pending orders for this seller
     $checkOrdersStmt = $conn->prepare("
-        SELECT DISTINCT c.checkout_id, c.created_at,
+        SELECT DISTINCT c.checkout_id, c.created_at, c.buyer_id,
                COUNT(ci.checkout_id) as item_count,
                GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') as product_names
         FROM checkout c
@@ -56,15 +57,15 @@ try {
     ");
     $checkOrdersStmt->execute([$seller_Id]);
     $pendingOrdersCheck = $checkOrdersStmt->fetchAll(PDO::FETCH_ASSOC);
-    
+
     foreach ($pendingOrdersCheck as $order) {
         $notif_type = 'new_order';
-        $item_text = $order['item_count'] > 1 
-            ? "{$order['item_count']} items" 
+        $item_text = $order['item_count'] > 1
+            ? "{$order['item_count']} items"
             : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
-        
+
         $notif_message = "NEW ORDER: Order #{$order['checkout_id']} with {$item_text} is waiting for your review. Please accept or decline.";
-        
+
         // Check if notification already exists for this order (to avoid duplicates)
         $checkNotifStmt = $conn->prepare("
             SELECT notif_id 
@@ -75,7 +76,7 @@ try {
         ");
         $searchPattern = "%Order #{$order['checkout_id']}%";
         $checkNotifStmt->execute([$seller_Id, $searchPattern, $notif_type]);
-        
+
         // Only create notification if none exists for this order
         if ($checkNotifStmt->rowCount() == 0) {
             $insertNotifStmt = $conn->prepare("
@@ -84,7 +85,7 @@ try {
                 VALUES (?, NULL, ?, ?, 'unread', NOW())
             ");
             $insertNotifStmt->execute([
-                $seller_Id, 
+                $seller_Id,
                 $notif_message,
                 $notif_type
             ]);
@@ -98,16 +99,16 @@ try {
 // Handle AJAX requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     header('Content-Type: application/json');
-    
+
     $checkout_id = $_POST['checkout_id'] ?? '';
     $action = $_POST['action'];
-    
+
     try {
         switch ($action) {
             case 'accept':
                 // Start transaction for atomic operation
                 $conn->beginTransaction();
-                
+
                 try {
                     // First, get all items in this order
                     $stmt = $conn->prepare("
@@ -118,18 +119,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     ");
                     $stmt->execute([$checkout_id, $seller_Id]);
                     $orderItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                    
+
                     if (empty($orderItems)) {
                         throw new Exception("No items found for this order");
                     }
-                    
+
                     // Check if we have enough stock for all items
                     foreach ($orderItems as $item) {
                         if ($item['shoe_stock'] < $item['quantity']) {
                             throw new Exception("Insufficient stock for " . $item['shoe_name'] . ". Available: " . $item['shoe_stock'] . ", Required: " . $item['quantity']);
                         }
                     }
-                    
+
                     // Update stock for each item and record stock out
                     foreach ($orderItems as $item) {
                         // Reduce stock in items table
@@ -139,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             WHERE shoe_id = ? AND seller_id = ?
                         ");
                         $updateStmt->execute([$item['quantity'], $item['product_id'], $seller_Id]);
-                        
+
                         // Record stock out in stock_in_out table
                         $stockOutStmt = $conn->prepare("
                             INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at) 
@@ -147,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         ");
                         $stockOutStmt->execute([$item['product_id'], $seller_Id, $item['quantity']]);
                     }
-                    
+
                     // Update order status to accepted
                     $statusStmt = $conn->prepare("UPDATE checkout SET status = 'To Receive' WHERE checkout_id = ?");
                     $statusStmt->execute([$checkout_id]);
@@ -172,35 +173,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     }
 
                     // CREATE BUYER NOTIFICATION for accepted order
-            try {
-                // Get buyer_id from checkout
-                $buyerStmt = $conn->prepare("SELECT buyer_id FROM checkout WHERE checkout_id = ?");
-                $buyerStmt->execute([$checkout_id]);
-                $buyerData = $buyerStmt->fetch(PDO::FETCH_ASSOC);
-                
-                if ($buyerData) {
-                    // Check if notification already exists
-                    $checkBuyerNotif = $conn->prepare("
+                    try {
+                        // Get buyer_id from checkout
+                        $buyerStmt = $conn->prepare("SELECT buyer_id FROM checkout WHERE checkout_id = ?");
+                        $buyerStmt->execute([$checkout_id]);
+                        $buyerData = $buyerStmt->fetch(PDO::FETCH_ASSOC);
+
+                        if ($buyerData) {
+                            // Check if notification already exists
+                            $checkBuyerNotif = $conn->prepare("
                         SELECT notif_id FROM buyer_notifications 
                         WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_accepted'
                     ");
-                    $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
-                    
-                    if ($checkBuyerNotif->rowCount() == 0) {
-                        $buyerMessage = "Great news! Your order #" . $checkout_id . " has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
-                        
-                        $insertBuyerNotif = $conn->prepare("
+                            $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
+
+                            if ($checkBuyerNotif->rowCount() == 0) {
+                                $buyerMessage = "Great news! Your order #" . $checkout_id . " has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
+
+                                $insertBuyerNotif = $conn->prepare("
                             INSERT INTO buyer_notifications 
                             (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
                             VALUES (?, ?, ?, 'order_accepted', 'unread', NOW())
                         ");
-                        $insertBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id, $buyerMessage]);
+                                $insertBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id, $buyerMessage]);
+                            }
+                        }
+                    } catch (Exception $e) {
+                        error_log("Buyer notification creation error: " . $e->getMessage());
                     }
-                }
-            } catch (Exception $e) {
-                error_log("Buyer notification creation error: " . $e->getMessage());
-            }
-                    
+
                     echo json_encode(['success' => true, 'message' => 'Order accepted and inventory updated']);
                 } catch (Exception $e) {
                     // Rollback transaction on error
@@ -208,14 +209,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     throw $e;
                 }
                 break;
-                
+
             case 'decline':
                 $decline_reason = $_POST['decline_reason'] ?? '';
                 if (empty($decline_reason)) {
                     echo json_encode(['success' => false, 'message' => 'Decline reason is required']);
                     break;
                 }
-                
+
                 $stmt = $conn->prepare("UPDATE checkout SET status = 'Cancelled', decline_reason = ? WHERE checkout_id = ?");
                 $stmt->execute([$decline_reason, $checkout_id]);
 
@@ -225,7 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $buyerStmt = $conn->prepare("SELECT buyer_id FROM checkout WHERE checkout_id = ?");
                     $buyerStmt->execute([$checkout_id]);
                     $buyerData = $buyerStmt->fetch(PDO::FETCH_ASSOC);
-            
+
                     if ($buyerData) {
                         // Check if notification already exists
                         $checkBuyerNotif = $conn->prepare("
@@ -233,10 +234,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_declined'
                         ");
                         $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
-                
+
                         if ($checkBuyerNotif->rowCount() == 0) {
                             $buyerMessage = "We're sorry, but your order #" . $checkout_id . " has been cancelled. Reason: " . $decline_reason . " If you have any questions, please contact support.";
-                    
+
                             $insertBuyerNotif = $conn->prepare("
                                 INSERT INTO buyer_notifications 
                                 (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
@@ -251,13 +252,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 echo json_encode(['success' => true, 'message' => 'Order declined']);
                 break;
-                
+
             case 'to_paymethod':
                 $stmt = $conn->prepare("UPDATE checkout SET status = 'To Pay' WHERE checkout_id = ?");
                 $stmt->execute([$checkout_id]);
                 echo json_encode(['success' => true, 'message' => 'Order moved to receive']);
                 break;
-                
+
             case 'complete':
                 $stmt = $conn->prepare("UPDATE checkout SET status = 'Completed' WHERE checkout_id = ?");
                 $stmt->execute([$checkout_id]);
@@ -272,17 +273,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                                 ");
                     $delivery->execute([$checkout_id, $seller_Id, NULL, 'Pending', NULL]);
                 }
-                
+
                 // CREATE BUYER NOTIFICATION for order ready for delivery/pickup
                 try {
                     // Get buyer_id and payment method from checkout
                     $buyerStmt = $conn->prepare("SELECT buyer_id, payment_method, payMethod_date FROM checkout WHERE checkout_id = ?");
                     $buyerStmt->execute([$checkout_id]);
                     $buyerData = $buyerStmt->fetch(PDO::FETCH_ASSOC);
-            
+
                     if ($buyerData) {
                         $payment = strtolower($buyerData['payment_method']);
-                
+
                         // For delivery orders
                         if (in_array($payment, ['gcash-delivery', 'cash-delivery'])) {
                             // Check if notification already exists
@@ -291,10 +292,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_in_transit'
                             ");
                             $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
-                    
+
                             if ($checkBuyerNotif->rowCount() == 0) {
                                 $buyerMessage = "Your order #" . $checkout_id . " is being prepared for delivery! It will be in transit soon. Please keep your phone nearby for delivery updates.";
-                        
+
                                 $insertBuyerNotif = $conn->prepare("
                                     INSERT INTO buyer_notifications 
                                     (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
@@ -303,7 +304,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 $insertBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id, $buyerMessage]);
                             }
                         }
-                
+
                         // For pickup orders
                         if (in_array($payment, ['gcash-pickup', 'cash-pickup'])) {
                             // Check if notification already exists
@@ -312,11 +313,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_ready_pickup'
                             ");
                             $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
-                            
+
                             if ($checkBuyerNotif->rowCount() == 0) {
                                 $pickupDate = $buyerData['payMethod_date'] ? date('F j, Y', strtotime($buyerData['payMethod_date'])) : 'the scheduled date';
                                 $buyerMessage = "Your order #" . $checkout_id . " is ready for pickup! Please collect it by " . $pickupDate . ". Don't forget to bring a valid ID.";
-                        
+
                                 $insertBuyerNotif = $conn->prepare("
                                     INSERT INTO buyer_notifications 
                                     (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
@@ -329,27 +330,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 } catch (Exception $e) {
                     error_log("Buyer notification creation error: " . $e->getMessage());
                 }
-        
+
                 echo json_encode(['success' => true, 'message' => 'Order completed']);
                 break;
-                
+
             case 'update_payMethod_date':
                 $payMethod_date = $_POST['payMethod_date'] ?? '';
                 if (empty($payMethod_date)) {
                     echo json_encode(['success' => false, 'message' => 'Date is required']);
                     break;
                 }
-                
+
                 // Check if order is still pending before allowing date update
                 $check_stmt = $conn->prepare("SELECT status FROM checkout WHERE checkout_id = ?");
                 $check_stmt->execute([$checkout_id]);
                 $order_status = $check_stmt->fetchColumn();
-                
+
                 if ($order_status !== 'Pending') {
                     echo json_encode(['success' => false, 'message' => 'Cannot update date for non-pending orders']);
                     break;
                 }
-                
+
                 $stmt = $conn->prepare("UPDATE checkout SET payMethod_date = ? WHERE checkout_id = ?");
                 $stmt->execute([$payMethod_date, $checkout_id]);
                 echo json_encode(['success' => true, 'message' => 'Date updated successfully']);
@@ -364,13 +365,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 // Get order details for modal
 if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
     header('Content-Type: application/json');
-    
+
     $checkout_id = $_GET['checkout_id'];
-    
+
     try {
         // Get checkout details with buyer information
         $stmt = $conn->prepare("
-            SELECT c.*, b.BUYER_FIRSTNAME as fname, b.BUYER_LASTNAME as lname, 
+            SELECT c.*, b.BUYER_ID as id, b.BUYER_FIRSTNAME as fname, b.BUYER_LASTNAME as lname, 
                    b.BUYER_EMAIL as email, b.BUYER_CONTACTNUMBER as buyer_contact
             FROM checkout c
             LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
@@ -378,27 +379,12 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
         ");
         $stmt->execute([$checkout_id]);
         $checkout = $stmt->fetch(PDO::FETCH_ASSOC);
-        
+
         if (!$checkout) {
             echo json_encode(['success' => false, 'message' => 'Order not found']);
             exit;
         }
-        
-        $stmt = $conn->prepare("
-            SELECT c.*, b.BUYER_FIRSTNAME as fname, b.BUYER_LASTNAME as lname, 
-                   b.BUYER_EMAIL as email, b.BUYER_CONTACTNUMBER as buyer_contact
-            FROM checkout c
-            LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
-            WHERE c.checkout_id = ?
-        ");
-        $stmt->execute([$checkout_id]);
-        $checkout = $stmt->fetch(PDO::FETCH_ASSOC);
-        
-        if (!$checkout) {
-            echo json_encode(['success' => false, 'message' => 'Order not found']);
-            exit;
-        }
-        
+
         // Use the EXACT same query and logic as fetch-checkoutOrders.php
         $stmt = $conn->prepare("
             SELECT 
@@ -423,24 +409,24 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
             if (!empty($item['shoe_image'])) {
                 $image = getFirstProductImage($item['shoe_image']);
             }
-            
+
             $item['image'] = $image ?? './images/placeholder.jpg';
             $item['product_name'] = $item['display_name'] ?? 'Unknown Product';
             $item['product_price'] = $item['display_price'] ?? 0;
         }
-        
+
         // Calculate payMethod date if not set (1 week from order date)
         if (empty($checkout['payMethod_date'])) {
             $order_date = new DateTime($checkout['created_at']);
             $order_date->add(new DateInterval('P7D')); // Add 7 days
             $checkout['payMethod_date'] = $order_date->format('Y-m-d');
-            
+
             $update_stmt = $conn->prepare("UPDATE checkout SET payMethod_date = ? WHERE checkout_id = ?");
             $update_stmt->execute([$checkout['payMethod_date'], $checkout_id]);
         }
-        
+
         $checkout['items'] = $items;
-        
+
         echo json_encode(['success' => true, 'order' => $checkout]);
     } catch (Exception $e) {
         echo json_encode(['success' => false, 'message' => 'Error fetching order details: ' . $e->getMessage()]);
@@ -449,7 +435,8 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
 }
 
 // Fetch orders by status
-function getOrdersByStatus($conn, $status, $seller_id) {
+function getOrdersByStatus($conn, $status, $seller_id)
+{
     try {
         $stmt = $conn->prepare("
             SELECT DISTINCT c.*, 
@@ -483,6 +470,7 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -494,6 +482,7 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
+
 <body>
 
     <!-- Sidebar -->
@@ -790,4 +779,5 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
 
     <script src="js/orders.js"></script>
 </body>
+
 </html>
