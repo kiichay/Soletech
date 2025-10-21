@@ -1,7 +1,7 @@
 <?php
 session_start();
 
- if (!isset($_SESSION['user_id'])) {
+if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
@@ -17,12 +17,13 @@ $dbname = "capstone";
 try {
     $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-} catch(PDOException $e) {
+} catch (PDOException $e) {
     die("DB Connection failed: " . $e->getMessage());
 }
 
 // Color mapping function - maps hex values to color names
-function getColorMapping() {
+function getColorMapping()
+{
     return [
         '#000000' => 'Black',
         '#DCDCDC' => 'Grey',
@@ -44,10 +45,11 @@ function getColorMapping() {
 }
 
 // Function to convert hex colors to color names
-function hexToColorNames($hexColors) {
+function hexToColorNames($hexColors)
+{
     $colorMapping = getColorMapping();
     $colorNames = [];
-    
+
     if (is_array($hexColors)) {
         foreach ($hexColors as $hex) {
             if (isset($colorMapping[$hex])) {
@@ -55,15 +57,16 @@ function hexToColorNames($hexColors) {
             }
         }
     }
-    
+
     return $colorNames;
 }
 
 // Function to convert color names back to hex (for display purposes)
-function colorNamesToHex($colorNames) {
+function colorNamesToHex($colorNames)
+{
     $colorMapping = array_flip(getColorMapping()); // Flip to get name => hex mapping
     $hexColors = [];
-    
+
     if (is_array($colorNames)) {
         foreach ($colorNames as $name) {
             if (isset($colorMapping[$name])) {
@@ -71,7 +74,7 @@ function colorNamesToHex($colorNames) {
             }
         }
     }
-    
+
     return $hexColors;
 }
 
@@ -85,17 +88,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0777, true);
             }
-            
+
             for ($i = 0; $i < count($_FILES['images']['name']) && $i < 9; $i++) {
                 if ($_FILES['images']['error'][$i] === UPLOAD_ERR_OK) {
                     // Validate file type
                     $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
                     $fileType = $_FILES['images']['type'][$i];
-                    
+
                     if (in_array($fileType, $allowedTypes)) {
                         $fileName = time() . '_' . $i . '_' . basename($_FILES['images']['name'][$i]);
                         $targetPath = $uploadDir . $fileName;
-                        
+
                         if (move_uploaded_file($_FILES['images']['tmp_name'][$i], $targetPath)) {
                             $uploadedImages[] = $targetPath;
                         }
@@ -103,13 +106,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
         }
-        
+
         // Convert hex colors to color names
         $colorNames = [];
         if (isset($_POST['colors']) && isset($_POST['color_names'])) {
             $hexColors = $_POST['colors'];
             $colorNamesInput = $_POST['color_names'];
-    
+
             for ($i = 0; $i < count($hexColors); $i++) {
                 if (isset($colorNamesInput[$i])) {
                     // Store custom colors with their hex value embedded
@@ -124,15 +127,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
         }
-        
+
         // Prepare colors and sizes as JSON
         $colors = json_encode($colorNames);
         $sizes = isset($_POST['sizes']) ? json_encode($_POST['sizes']) : json_encode([]);
         $images = json_encode($uploadedImages);
-        
+
         // Insert into database (removed wholesale_price)
         $stmt = $pdo->prepare("INSERT INTO items (shoe_name, shoe_description, shoe_material, shoe_category, shoe_type, shoe_price, shoe_stock, shoe_color, shoe_size, shoe_sale, shoe_image, shoe_status, seller_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        
+
         $stmt->execute([
             $_POST['name'],
             $_POST['description'],
@@ -143,20 +146,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $_POST['stock'],
             $colors,
             $sizes,
-            !empty($_POST['sale']) ? $_POST['sale'] : null, 
+            !empty($_POST['sale']) ? $_POST['sale'] : null,
             $images,
             'Active',
             $seller_Id
         ]);
-        
+
         $itemId = $pdo->lastInsertId();
-        
+
         // Save wholesale tiers
         if (isset($_POST['min_quantity']) && is_array($_POST['min_quantity'])) {
             $minQuantities = $_POST['min_quantity'];
             $maxQuantities = $_POST['max_quantity'];
             $discountPercentages = $_POST['wholesale_discount'];
-            
+
             for ($i = 0; $i < count($minQuantities); $i++) {
                 if (!empty($minQuantities[$i]) && !empty($maxQuantities[$i]) && !empty($discountPercentages[$i])) {
                     $tierStmt = $pdo->prepare("INSERT INTO wholesale_tiers (shoe_id, min_quantity, max_quantity, wholesale_discount) VALUES (?, ?, ?, ?)");
@@ -169,7 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
         }
-        
+
         $success = "Item added successfully!";
     } catch (Exception $e) {
         $error = "Error adding item: " . $e->getMessage();
@@ -184,11 +187,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if (isset($_POST['colors']) && isset($_POST['color_names'])) {
             $hexColors = $_POST['colors'];
             $colorNamesInput = $_POST['color_names'];
-    
+
             for ($i = 0; $i < count($hexColors); $i++) {
                 if (isset($colorNamesInput[$i])) {
                     // Store custom colors with their hex value embedded
-                   $colorMapping = getColorMapping();
+                    $colorMapping = getColorMapping();
                     if (!isset($colorMapping[$hexColors[$i]])) {
                         // This is a custom color, store it as "ColorName|#hexvalue"
                         $colorNames[] = $colorNamesInput[$i] . '|' . $hexColors[$i];
@@ -199,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
         }
-        
+
         $colors = json_encode($colorNames);
         $sizes = isset($_POST['sizes']) ? json_encode($_POST['sizes']) : json_encode([]);
 
@@ -211,10 +214,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         // Handle image operations
         $finalImages = [];
-        
+
         // Check if we should keep existing images (from form data)
         $keepExistingImages = isset($_POST['keep_existing_images']) ? json_decode($_POST['keep_existing_images'], true) : [];
-        
+
         // Add kept existing images
         if (!empty($keepExistingImages)) {
             foreach ($keepExistingImages as $imagePath) {
@@ -223,7 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
         }
-        
+
         // Remove old images that are not being kept
         $imagesToDelete = array_diff($existingImages, $keepExistingImages);
         foreach ($imagesToDelete as $imageToDelete) {
@@ -239,16 +242,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0777, true);
             }
-            
+
             for ($i = 0; $i < count($_FILES['images']['name']) && $i < 9; $i++) {
                 if ($_FILES['images']['error'][$i] === UPLOAD_ERR_OK) {
                     $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
                     $fileType = $_FILES['images']['type'][$i];
-                    
+
                     if (in_array($fileType, $allowedTypes)) {
                         $fileName = time() . '_' . $i . '_' . basename($_FILES['images']['name'][$i]);
                         $targetPath = $uploadDir . $fileName;
-                        
+
                         if (move_uploaded_file($_FILES['images']['tmp_name'][$i], $targetPath)) {
                             $uploadedImages[] = $targetPath;
                         }
@@ -256,10 +259,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
         }
-        
+
         // Combine kept existing images with new ones
         $finalImages = array_merge($finalImages, $uploadedImages);
-        
+
         // Limit to 9 images total
         $finalImages = array_slice($finalImages, 0, 9);
 
@@ -289,7 +292,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $_POST['stock'],
             $colors,
             $sizes,
-            !empty($_POST['sale']) ? $_POST['sale'] : null, 
+            !empty($_POST['sale']) ? $_POST['sale'] : null,
             json_encode($finalImages),
             $_POST['shoe_id'],
             $seller_Id
@@ -299,13 +302,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         // First, delete existing tiers
         $deleteStmt = $pdo->prepare("DELETE FROM wholesale_tiers WHERE shoe_id = ?");
         $deleteStmt->execute([$_POST['shoe_id']]);
-        
+
         // Insert new tiers
         if (isset($_POST['min_quantity']) && is_array($_POST['min_quantity'])) {
             $minQuantities = $_POST['min_quantity'];
             $maxQuantities = $_POST['max_quantity'];
             $discountPercentages = $_POST['wholesale_discount'];
-            
+
             for ($i = 0; $i < count($minQuantities); $i++) {
                 if (!empty($minQuantities[$i]) && !empty($maxQuantities[$i]) && !empty($discountPercentages[$i])) {
                     $tierStmt = $pdo->prepare("INSERT INTO wholesale_tiers (shoe_id, min_quantity, max_quantity, wholesale_discount) VALUES (?, ?, ?, ?)");
@@ -332,14 +335,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $stmt = $pdo->prepare("SELECT shoe_status FROM items WHERE shoe_id = ? AND seller_id = ?");
         $stmt->execute([$_POST['shoe_id'], $seller_Id]);
         $item = $stmt->fetch(PDO::FETCH_ASSOC);
-        
+
         if ($item) {
             // Toggle status: Active <-> Inactive
             $newStatus = ($item['shoe_status'] === 'Active') ? 'Inactive' : 'Active';
-            
+
             $stmt = $pdo->prepare("UPDATE items SET shoe_status = ? WHERE shoe_id = ? AND seller_id = ?");
             $stmt->execute([$newStatus, $_POST['shoe_id'], $seller_Id]);
-            
+
             $success = "Item status changed to " . $newStatus;
         } else {
             $error = "Item not found";
@@ -376,7 +379,8 @@ $stmt->execute([$seller_Id, $seller_Id]);
 $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Function to truncate text
-function truncateText($text, $limit = 50) {
+function truncateText($text, $limit = 50)
+{
     if (strlen($text) > $limit) {
         return substr($text, 0, $limit) . '...';
     }
@@ -384,15 +388,35 @@ function truncateText($text, $limit = 50) {
 }
 
 // Function to get wholesale tiers for an item
-function getWholesaleTiers($pdo, $shoe_id) {
+function getWholesaleTiers($pdo, $shoe_id)
+{
     $stmt = $pdo->prepare("SELECT * FROM wholesale_tiers WHERE shoe_id = ? ORDER BY min_quantity ASC");
     $stmt->execute([$shoe_id]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
+
+// Access PLAN
+function canAccess($feature)
+{
+    $plan = $_SESSION['plan'] ?? 'Free'; // Default to Free
+
+    $features = [
+        'Free' => ['inventory', 'orders', 'message', 'create_item'],
+        'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
+        'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
+    ];
+
+    return in_array($feature, $features[$plan]);
+}
+// 
+//disabled tools
+$plan = $_SESSION['plan'] ?? 'Free';
+$is_free = ($plan === 'Free');
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -403,6 +427,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
+
 <body>
     <div class="app-container">
         <!-- Sidebar -->
@@ -419,12 +444,16 @@ function getWholesaleTiers($pdo, $shoe_id) {
                     <li><a href="seller_inbox.php">Inbox</a></li>
                     <li><a href="notification.php">Notification</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
-                    <li><a href="designs.php">Designs</a></li>
+                    <?php if (canAccess('designs')): ?>
+                        <li><a href="designs.php">Designs</a></li>
+                    <?php else: ?>
+                        <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                    <?php endif; ?>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
             </nav>
         </aside>
-        
+
         <!-- Main Content -->
         <main class="main-content">
             <div class="content-container">
@@ -472,7 +501,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                     <!-- Search Section -->
                     <section class="search-section">
                         <span class="items-count">My Items (<?php echo count($items); ?>)</span>
-                        
+
                         <!-- Pagination Controls -->
                         <div id="paginationControls" class="pagination-container">
                             <div class="pagination">
@@ -496,13 +525,13 @@ function getWholesaleTiers($pdo, $shoe_id) {
 
                     <div id="itemsList" class="items-list">
                         <?php foreach ($items as $item): ?>
-                            <?php 
+                            <?php
                             $images = json_decode($item['shoe_image'], true) ?: [];
                             $colorNames = json_decode($item['shoe_color'], true) ?: [];
                             $colors = colorNamesToHex($colorNames); // Convert back to hex for display
                             $sizes = json_decode($item['shoe_size'], true) ?: [];
                             $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
-                            
+
                             // Parse wholesale tiers
                             $wholesaleTiersData = [];
                             if (!empty($item['wholesale_tiers'])) {
@@ -565,7 +594,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                                             if ($salePercentage > 0) {
                                                 $discountAmount = $originalPrice * ($salePercentage / 100);
                                                 $finalPrice = $originalPrice - $discountAmount;
-                                                ?>
+                                            ?>
                                                 <div class="item-price-container">
                                                     <div class="item-price sale-price">₱<?php echo number_format($finalPrice, 0); ?></div>
                                                     <div class="original-price">₱<?php echo number_format($originalPrice, 0); ?></div>
@@ -589,7 +618,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                         <?php endforeach; ?>
                     </div>
 
-                    
+
 
                     <?php if (empty($items)): ?>
                         <div class="empty-state" id="emptyState">
@@ -612,7 +641,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            
+
             <div class="modal-body">
                 <div class="item-details-container">
                     <!-- Left side - Images -->
@@ -632,14 +661,14 @@ function getWholesaleTiers($pdo, $shoe_id) {
                             <!-- Thumbnails will be populated by JavaScript -->
                         </div>
                     </div>
-                    
+
                     <!-- Right side - Details -->
                     <div class="item-info-section">
                         <div class="item-header">
                             <h3 id="modalItemName"></h3>
                             <div class="item-status-badge" id="modalItemStatus"></div>
                         </div>
-                        
+
                         <div class="price-section">
                             <div class="current-price" id="modalItemPrice"></div>
                             <div class="sale-info" id="modalSaleInfo" style="display: none;">
@@ -647,7 +676,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                                 <span class="sale-percentage" id="modalSalePercentage"></span>
                             </div>
                         </div>
-                        
+
                         <div class="details-grid">
                             <div class="detail-item">
                                 <span class="detail-label">Category:</span>
@@ -662,31 +691,31 @@ function getWholesaleTiers($pdo, $shoe_id) {
                                 <span class="detail-value" id="modalStock"></span>
                             </div>
                         </div>
-                        
+
                         <div class="section">
                             <h4>Description</h4>
                             <p id="modalDescription"></p>
                         </div>
-                        
+
                         <div class="section">
                             <h4>Materials</h4>
                             <p id="modalMaterials"></p>
                         </div>
-                        
+
                         <div class="section">
                             <h4>Wholesale Tier(s)</h4>
                             <div class="wholesale-tiers-display" id="modalWholesaleTiers">
                                 <!-- Wholesale tiers will be populated by JavaScript -->
                             </div>
                         </div>
-                        
+
                         <div class="section">
                             <h4>Colors</h4>
                             <div class="colors-display" id="modalColors">
                                 <!-- Colors will be populated by JavaScript -->
                             </div>
                         </div>
-                        
+
                         <div class="section">
                             <h4>Sizes</h4>
                             <div class="sizes-display" id="modalSizes">
@@ -785,7 +814,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                             <span>Discount (%)</span>
 
                             <button type="button" class="add-tier-btn" onclick="addTier()">
-                                 <i class="fas fa-plus"></i> Add Tier
+                                <i class="fas fa-plus"></i> Add Tier
                             </button>
                         </div>
                         <div class="wholesale-tier">
@@ -796,7 +825,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                                 <i class="fas fa-times"></i>
                             </button>
                         </div>
-                    </div>               
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -820,15 +849,15 @@ function getWholesaleTiers($pdo, $shoe_id) {
                         <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>
                     <div class="custom-color-container">
-    <div class="custom-color-input-group">
-        <input type="color" id="customColorPicker" value="#ffffff" class="custom-color-input">
-        <input type="text" id="customColorName" placeholder="Color name" class="custom-color-name">
-        <button type="button" onclick="addCustomColor()" class="add-custom-color-btn">
-            <i class="fas fa-plus"></i> Add
-        </button>
-    </div>
-    <div class="custom-colors-grid" id="customColorsGrid"></div>
-</div>
+                        <div class="custom-color-input-group">
+                            <input type="color" id="customColorPicker" value="#ffffff" class="custom-color-input">
+                            <input type="text" id="customColorName" placeholder="Color name" class="custom-color-name">
+                            <button type="button" onclick="addCustomColor()" class="add-custom-color-btn">
+                                <i class="fas fa-plus"></i> Add
+                            </button>
+                        </div>
+                        <div class="custom-colors-grid" id="customColorsGrid"></div>
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -947,7 +976,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                             <span>Discount (%)</span>
 
                             <button type="button" class="add-tier-btn" onclick="addEditTier()">
-                               <i class="fas fa-plus"></i> Add Tier
+                                <i class="fas fa-plus"></i> Add Tier
                             </button>
                         </div>
                         <!-- Tiers will be populated by JavaScript -->
@@ -975,15 +1004,15 @@ function getWholesaleTiers($pdo, $shoe_id) {
                         <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>
                     <div class="custom-color-container">
-    <div class="custom-color-input-group">
-        <input type="color" id="editCustomColorPicker" value="#ffffff" class="custom-color-input">
-        <input type="text" id="editCustomColorName" placeholder="Color name" class="custom-color-name">
-        <button type="button" onclick="addCustomColorEdit()" class="add-custom-color-btn">
-            <i class="fas fa-plus"></i> Add
-        </button>
-    </div>
-    <div class="custom-colors-grid" id="editCustomColorsGrid"></div>
-</div>
+                        <div class="custom-color-input-group">
+                            <input type="color" id="editCustomColorPicker" value="#ffffff" class="custom-color-input">
+                            <input type="text" id="editCustomColorName" placeholder="Color name" class="custom-color-name">
+                            <button type="button" onclick="addCustomColorEdit()" class="add-custom-color-btn">
+                                <i class="fas fa-plus"></i> Add
+                            </button>
+                        </div>
+                        <div class="custom-colors-grid" id="editCustomColorsGrid"></div>
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -999,11 +1028,11 @@ function getWholesaleTiers($pdo, $shoe_id) {
                     <label class="form-label">
                         <span class="image-count" id="editImageCount">0/9</span>
                     </label>
-                    
+
                     <div id="editExistingImages" class="existing-images-container">
                         <!-- Existing images will be populated here -->
                     </div>
-                    
+
                     <!-- Upload New Images Section -->
                     <div class="upload-area" onclick="document.getElementById('editImageInput').click()">
                         <input type="file" name="images[]" multiple accept="image/*" id="editImageInput" style="display: none;">
@@ -1015,7 +1044,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
                         <!-- New image previews will be shown here -->
                     </div>
                 </div>
-            
+
                 <div class="form-actions">
                     <button type="button" class="btn btn-secondary" onclick="closeEditItemModal()">Cancel</button>
                     <button type="submit" class="btn btn-primary">Update Item</button>
@@ -1027,7 +1056,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
     <!-- Status Toggle Modal -->
     <div id="statusModal" class="modal-overlay hidden">
         <div class="modal-content modal-small">
-           <div class="modal-header">
+            <div class="modal-header">
                 <h3>Change Item Status</h3>
             </div>
             <div class="modal-body">
@@ -1039,7 +1068,7 @@ function getWholesaleTiers($pdo, $shoe_id) {
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn btn-secondary" onclick="closeStatusModal()">Cancel</button>
-                    <form method="POST" style="display: inline;">
+                <form method="POST" style="display: inline;">
                     <input type="hidden" name="action" value="toggle_status">
                     <input type="hidden" name="shoe_id" id="statusItemId">
                     <button type="submit" class="btn btn-primary" id="confirmStatusButton">Confirm</button>
@@ -1050,4 +1079,5 @@ function getWholesaleTiers($pdo, $shoe_id) {
 
     <script src="js/myitems.js"></script>
 </body>
+
 </html>

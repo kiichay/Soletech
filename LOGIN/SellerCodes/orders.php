@@ -466,6 +466,25 @@ $pendingOrders = getOrdersByStatus($conn, 'Pending', $seller_Id);
 $processingOrders = getOrdersByStatus($conn, 'To Receive', $seller_Id);
 $completedOrders = getOrdersByStatus($conn, 'Completed-order', $seller_Id);
 $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
+
+
+
+function canAccess($feature)
+{
+    $plan = $_SESSION['plan'] ?? 'Free'; // Default to Free
+
+    $features = [
+        'Free' => ['inventory', 'orders', 'message', 'create_item'],
+        'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
+        'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
+    ];
+
+    return in_array($feature, $features[$plan]);
+}
+// 
+//disabled tools
+$plan = $_SESSION['plan'] ?? 'Free';
+$is_free = ($plan === 'Free');
 ?>
 
 <!DOCTYPE html>
@@ -499,7 +518,11 @@ $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
                 <li><a href="seller_inbox.php">Inbox</a></li>
                 <li><a href="notification.php">Notification</a></li>
                 <li><a href="delivery.php">Delivery</a></li>
-                <li><a href="designs.php">Designs</a></li>
+                <?php if (canAccess('designs')): ?>
+                    <li><a href="designs.php">Designs</a></li>
+                <?php else: ?>
+                    <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                <?php endif; ?>
                 <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
             </ul>
         </nav>
