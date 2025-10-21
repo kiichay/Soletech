@@ -6,11 +6,12 @@ include './Backend/shop-seller.php';
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($seller_info['SELLER_USERNAME']) ?>'s Shop</title>
-    
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome -->
@@ -20,7 +21,7 @@ include './Backend/shop-seller.php';
     <link rel="preload" href="./styles/seller-shop.css" as="style">
     <link href="./output.css" rel="stylesheet">
     <link href="./styles/seller-shop.css" rel="stylesheet">
-    
+
 </head>
 
 <body class="bg-brown-50">
@@ -31,11 +32,11 @@ include './Backend/shop-seller.php';
                 <span class="text-brown-700 cursor-pointer hover:text-brown-800 transition-colors" onclick="window.location.href='./buyer-products.php?from_seller=<?= $seller_id ?>'">
                     <i class="fas fa-arrow-left mr-2"></i>Back to Products
                 </span>
-                                    
+
                 <h1 class="text-xl font-bold text-brown-800">
                     <?= htmlspecialchars($seller_info['SELLER_USERNAME']) ?>'s Shop
                 </h1>
-                
+
                 <div class="flex items-center space-x-4">
                     <span class="text-sm text-brown-600">
                         <?= number_format($total_seller_products) ?> Products
@@ -51,10 +52,10 @@ include './Backend/shop-seller.php';
             <div class="flex items-start space-x-6">
                 <div class="flex-shrink-0">
                     <?php if (!empty($seller_info['SELLER_PROFILEIMAGE'])): ?>
-                        <?php 
+                        <?php
                         // Fix the seller profile image path
                         $profileImagePath = $seller_info['SELLER_PROFILEIMAGE'];
-                        
+
                         // Construct correct path from LOGIN/BUYER/src/ to LOGIN/uploads/
                         if (strpos($profileImagePath, 'uploads/') === 0) {
                             $profileImagePath = '../../' . $profileImagePath;  // Go up 2 levels: src -> BUYER -> LOGIN, then into uploads
@@ -63,10 +64,10 @@ include './Backend/shop-seller.php';
                             $profileImagePath = '../../uploads/' . $profileImagePath;
                         }
                         ?>
-                        <img src="<?= htmlspecialchars($profileImagePath) ?>" 
-                             alt="Seller Profile" 
-                             class="w-24 h-24 rounded-full object-cover border-4 border-white/20"
-                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <img src="<?= htmlspecialchars($profileImagePath) ?>"
+                            alt="Seller Profile"
+                            class="w-24 h-24 rounded-full object-cover border-4 border-white/20"
+                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div class="w-24 h-24 rounded-full bg-white/20 flex items-center justify-center text-4xl font-bold" style="display: none;">
                             <?= strtoupper(substr($seller_info['SELLER_FIRSTNAME'], 0, 1) . substr($seller_info['SELLER_LASTNAME'], 0, 1)) ?>
                         </div>
@@ -76,38 +77,41 @@ include './Backend/shop-seller.php';
                         </div>
                     <?php endif; ?>
                 </div>
-                
+
                 <div class="flex-1 min-w-0">
                     <h1 class="text-3xl font-bold mb-2">
                         <?= htmlspecialchars($seller_info['SELLER_FIRSTNAME'] . ' ' . $seller_info['SELLER_LASTNAME']) ?>
                     </h1>
-                    
+
                     <div class="flex items-center space-x-6 text-white/90">
                         <div class="flex items-center">
                             <i class="fas fa-box mr-2"></i>
                             <?= number_format($total_seller_products) ?> Products
                         </div>
-                        
+
                         <?php if (!empty($seller_info['SELLER_CONTACTNUMBER'])): ?>
-                        <div class="flex items-center">
-                            <i class="fas fa-phone mr-2"></i>
-                            <?= htmlspecialchars($seller_info['SELLER_CONTACTNUMBER']) ?>
-                        </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-phone mr-2"></i>
+                                <?= htmlspecialchars($seller_info['SELLER_CONTACTNUMBER']) ?>
+                            </div>
                         <?php endif; ?>
-                        
+
                         <?php if (!empty($seller_info['SELLER_ADDRESS'])): ?>
-                        <div class="flex items-center">
-                            <i class="fas fa-map-marker-alt mr-2"></i>
-                            <?= htmlspecialchars($seller_info['SELLER_ADDRESS']) ?>
-                        </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-map-marker-alt mr-2"></i>
+                                <?= htmlspecialchars($seller_info['SELLER_ADDRESS']) ?>
+                            </div>
                         <?php endif; ?>
                     </div>
                 </div>
-                
+
                 <div class="flex items-center mt-8">
-                    <button class="btn-secondary px-6 py-2 rounded-lg font-semibold">
+                    <button
+                        class="btn-secondary px-6 py-2 rounded-lg font-semibold"
+                        onclick="window.location.href='/LOGIN/BUYER/src/buyer_start_chat.php?seller_id=<?= $seller_info['SELLER_ID'] ?>'">
                         <i class="fas fa-comment mr-2"></i>Message Seller
                     </button>
+
                 </div>
             </div>
         </div>
@@ -116,16 +120,16 @@ include './Backend/shop-seller.php';
         <div class="bg-white rounded-lg shadow-md p-6 mb-8">
             <form method="GET" class="flex flex-wrap items-center gap-4">
                 <input type="hidden" name="seller_id" value="<?= $seller_id ?>">
-                
+
                 <!-- Search -->
                 <div class="flex-1 min-w-64">
                     <div class="relative">
-                        <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" 
-                               placeholder="Search products..." 
-                               class="w-full pl-5 pr-4 py-2 border rounded-lg focus:ring-2 focus:border-transparent placeholder-brown-500">
+                        <input type="text" name="search" value="<?= htmlspecialchars($search) ?>"
+                            placeholder="Search products..."
+                            class="w-full pl-5 pr-4 py-2 border rounded-lg focus:ring-2 focus:border-transparent placeholder-brown-500">
                     </div>
                 </div>
-                
+
                 <!-- Category Filter -->
                 <select name="category" class="px-4 py-2 border rounded-lg focus:ring-2 appearance-none bg-white">
                     <option value="">All Categories</option>
@@ -135,7 +139,7 @@ include './Backend/shop-seller.php';
                         </option>
                     <?php endforeach; ?>
                 </select>
-                
+
                 <!-- Sort -->
                 <select name="sort" class="px-4 py-2 border rounded-lg focus:ring-2">
                     <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest First</option>
@@ -145,15 +149,15 @@ include './Backend/shop-seller.php';
                     <option value="name_za" <?= $sort === 'name_za' ? 'selected' : '' ?>>Name: Z-A</option>
                     <option value="stock_high" <?= $sort === 'stock_high' ? 'selected' : '' ?>>Highest Stock</option>
                 </select>
-                
+
                 <button type="submit" class="btn-primary px-6 py-2 rounded-lg font-semibold">
                     <i class="fas fa-filter mr-2"></i>Filter
                 </button>
-                
+
                 <?php if ($search || $category): ?>
-                <a href="?seller_id=<?= $seller_id ?>" class="px-4 py-2 bg-brown-100 text-brown-700 rounded-lg hover:bg-brown-200">
-                    <i class="fas fa-times mr-1"></i>Clear
-                </a>
+                    <a href="?seller_id=<?= $seller_id ?>" class="px-4 py-2 bg-brown-100 text-brown-700 rounded-lg hover:bg-brown-200">
+                        <i class="fas fa-times mr-1"></i>Clear
+                    </a>
                 <?php endif; ?>
             </form>
         </div>
@@ -162,7 +166,7 @@ include './Backend/shop-seller.php';
         <div class="mb-6">
             <div class="flex justify-between items-center">
                 <h2 class="text-2xl font-bold text-brown-800">
-                    Products 
+                    Products
                     <?php if ($search): ?>
                         <span class="text-lg font-normal text-brown-600">for "<?= htmlspecialchars($search) ?>"</span>
                     <?php endif; ?>
@@ -197,14 +201,14 @@ include './Backend/shop-seller.php';
                     $allImages = getAllImages($productData['shoe_image']);
                     $sizes = getSizes($productData['shoe_size']);
                     $colors = getColors($productData['shoe_color']);
-                    
+
                     $isOnSale = $productData['shoe_sale'] > 0;
                     $finalPrice = calculateFinalPrice($productData['shoe_price'], $productData['shoe_sale']);
                     // ===== SOLD OUT CHECK: Define if product is sold out =====
                     $isSoldOut = $productData['shoe_stock'] <= 0;
                     ?>
-                    
-                    <div class="product-card bg-white rounded-lg shadow-md overflow-hidden <?= $isSoldOut ? 'opacity-75' : '' ?>" 
+
+                    <div class="product-card bg-white rounded-lg shadow-md overflow-hidden <?= $isSoldOut ? 'opacity-75' : '' ?>"
                         onclick="openProductModal(this)"
                         data-product-id="<?= htmlspecialchars($productData['shoe_id']) ?>"
                         data-product-name="<?= htmlspecialchars($productData['shoe_name']) ?>"
@@ -227,7 +231,7 @@ include './Backend/shop-seller.php';
                         data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
                         data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
                         data-is-sold-out="<?= $isSoldOut ? '1' : '0' ?>">
-                        
+
                         <div class="relative">
                             <?php if ($isSoldOut): ?>
                                 <div class="absolute top-2 left-2 bg-gray-700 text-white px-2 py-1 text-xs font-bold rounded z-10">
@@ -238,40 +242,40 @@ include './Backend/shop-seller.php';
                                     <?= number_format($productData['shoe_sale'], 0) ?>% OFF
                                 </div>
                             <?php endif; ?>
-                            
+
                             <?php if (!$isSoldOut && $productData['shoe_stock'] <= 5): ?>
                                 <div class="absolute top-2 right-2 bg-orange-500 text-white px-2 py-1 text-xs font-bold rounded z-10">
                                     Low Stock
                                 </div>
                             <?php endif; ?>
-                            
-                            <img src="<?= htmlspecialchars($firstImage) ?>" 
-                                 alt="<?= htmlspecialchars($productData['shoe_name']) ?>" 
-                                 class="w-full h-48 object-cover <?= $isSoldOut ? 'grayscale' : '' ?>" 
-                                 loading="lazy">
+
+                            <img src="<?= htmlspecialchars($firstImage) ?>"
+                                alt="<?= htmlspecialchars($productData['shoe_name']) ?>"
+                                class="w-full h-48 object-cover <?= $isSoldOut ? 'grayscale' : '' ?>"
+                                loading="lazy">
                         </div>
-                        
+
                         <div class="p-4">
                             <h3 class="font-semibold text-brown-800 mb-2 line-clamp-2 min-h-12">
                                 <?= htmlspecialchars($productData['shoe_name']) ?>
                             </h3>
-                            
+
                             <div class="flex items-center justify-between mb-2">
                                 <div>
                                     <?php if ($isOnSale && !$isSoldOut): ?>
-                                    <div class="text-lg font-bold text-brown-600">
-                                        ₱<?= formatPrice($finalPrice) ?>
-                                    </div>
-                                    <div class="text-sm text-brown-400 line-through">
-                                        ₱<?= formatPrice($productData['shoe_price']) ?>
-                                    </div>
+                                        <div class="text-lg font-bold text-brown-600">
+                                            ₱<?= formatPrice($finalPrice) ?>
+                                        </div>
+                                        <div class="text-sm text-brown-400 line-through">
+                                            ₱<?= formatPrice($productData['shoe_price']) ?>
+                                        </div>
                                     <?php else: ?>
-                                    <div class="text-lg font-bold text-brown-800">
-                                        ₱<?= formatPrice($productData['shoe_price']) ?>
-                                    </div>
+                                        <div class="text-lg font-bold text-brown-800">
+                                            ₱<?= formatPrice($productData['shoe_price']) ?>
+                                        </div>
                                     <?php endif; ?>
                                 </div>
-                                
+
                                 <div class="text-right">
                                     <div class="text-sm text-brown-500">Stock:</div>
                                     <div class="text-sm font-semibold <?= $isSoldOut ? 'text-gray-600' : ($productData['shoe_stock'] <= 5 ? 'text-red-600' : 'text-green-600') ?>">
@@ -288,31 +292,31 @@ include './Backend/shop-seller.php';
             <?php if ($total_pages > 1): ?>
                 <div class="flex justify-center items-center space-x-2 bg-white rounded-lg">
                     <?php if ($page > 1): ?>
-                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>" 
-                           class="px-3 py-2 bg-brown-100 text-brown-600 rounded hover:bg-brown-200 transition-colors">
+                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>"
+                            class="px-3 py-2 bg-brown-100 text-brown-600 rounded hover:bg-brown-200 transition-colors">
                             <i class="fas fa-chevron-left"></i>
                         </a>
                     <?php endif; ?>
-                    
+
                     <?php
                     $start = max(1, $page - 2);
                     $end = min($total_pages, $page + 2);
-                    
+
                     for ($i = $start; $i <= $end; $i++):
                     ?>
-                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $i])) ?>" 
-                           class="px-3 py-2 <?= $i === $page ? 'bg-brown-600 text-white' : 'bg-brown-100 text-brown-600 hover:bg-brown-200' ?> rounded transition-colors">
+                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $i])) ?>"
+                            class="px-3 py-2 <?= $i === $page ? 'bg-brown-600 text-white' : 'bg-brown-100 text-brown-600 hover:bg-brown-200' ?> rounded transition-colors">
                             <?= $i ?>
                         </a>
                     <?php endfor; ?>
-                    
+
                     <?php if ($page < $total_pages): ?>
-                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>" 
-                           class="px-3 py-2 bg-brown-100 text-brown-600 rounded hover:bg-brown-200 transition-colors">
+                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>"
+                            class="px-3 py-2 bg-brown-100 text-brown-600 rounded hover:bg-brown-200 transition-colors">
                             <i class="fas fa-chevron-right"></i>
                         </a>
                     <?php endif; ?>
-                    
+
                     <span class="ml-4 text-sm text-brown-600">
                         <!-- Page <?= $page ?> of <?= $total_pages ?> (<?= number_format($total_products) ?> total) -->
                     </span>
@@ -351,12 +355,12 @@ include './Backend/shop-seller.php';
                         <span class="current-price" id="modalCurrentPrice">₱ 0.00</span>
                         <span class="original-price" id="modalOriginalPrice" style="display: none;">₱ 0.00</span>
                     </div>
-                    
+
                     <div class="material-tag">
                         <span>Material:</span>
                         <span id="modalMaterial">Premium Leather</span>
                     </div>
-                      
+
                     <div class="option-group">
                         <label class="option-label">COLOR</label>
                         <div class="color-options" id="colorOptions"></div>
@@ -365,7 +369,7 @@ include './Backend/shop-seller.php';
                         <label class="option-label">SIZE (EU)</label>
                         <div class="size-options" id="sizeOptions"></div>
                     </div>
-                    
+
                     <div class="option-group">
                         <label class="option-label">QUANTITY</label>
                         <div class="quantity-controls">
@@ -374,26 +378,26 @@ include './Backend/shop-seller.php';
                             <button class="qty-btn plus" onclick="increaseQuantity()">+</button>
                         </div>
                         <div class="stock-info">
-                          <span class="stock-label">Stock:</span>
-                          <span id="modalStockQuantity" class="stock-quantity">0</span>
-                          <span class="stock-unit">pcs</span>
+                            <span class="stock-label">Stock:</span>
+                            <span id="modalStockQuantity" class="stock-quantity">0</span>
+                            <span class="stock-unit">pcs</span>
                         </div>
                     </div>
-                    
+
                     <!-- Special Requests -->
                     <div class="option-group">
                         <label class="option-label">customization <span style="color: #666; font-weight: normal;">(optional)</span></label>
-                        
+
                         <div style="background: #fffbf0; border: 1px solid #ffd966; padding: 10px 12px; margin-bottom: 10px; border-radius: 6px; display: flex; gap: 10px; align-items: start;">
                             <span style="color: #ff9800; font-size: 16px; flex-shrink: 0;">💰</span>
                             <p style="margin: 0; font-size: 12px; color: #7d5c00; line-height: 1.4;">
                                 <strong>Customization Notice:</strong> Additional fees may apply. The seller will contact you to confirm pricing and details before processing your order.
                             </p>
                         </div>
-                        
+
                         <textarea class="customization-input" placeholder="Describe your customization request..."></textarea>
                     </div>
-                    
+
                     <div class="action-buttons" id="actionButtons">
                         <button class="btn btn-cart" onclick="addToCart()">🛒 ADD TO CART</button>
                         <button class="btn btn-buy" onclick="buyNow()">BUY NOW</button>
@@ -406,7 +410,7 @@ include './Backend/shop-seller.php';
     <!-- Cart Modal -->
     <div id="cartViewModal" class="cart-modal">
         <div class="cart-modal-overlay" onclick="closeCartViewModal()"></div>
-        
+
         <div class="cart-modal-container">
             <div class="cart-header">
                 <h3 class="cart-title">
@@ -447,7 +451,7 @@ include './Backend/shop-seller.php';
                         <span id="cartTotal">₱0.00</span>
                     </div>
                 </div>
-                
+
                 <div class="cart-actions">
                     <button class="btn-checkout" id="btnCheckout" disabled>
                         <i class="fas fa-credit-card"></i>
@@ -467,7 +471,7 @@ include './Backend/shop-seller.php';
             <span class="checkout-modal-close" onclick="closeCheckoutModal()">&times;</span>
             <h2>Checkout</h2>
             <hr>
-            
+
             <!-- Address Form -->
             <form id="addressForm" class="checkout-section">
                 <h3>Delivery Address</h3>
@@ -492,20 +496,20 @@ include './Backend/shop-seller.php';
                     </select>
                     <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
                 </div>
-                
+
                 <div class="form-actions">
                     <button type="submit" class="btn-submit">Save Address</button>
                 </div>
             </form>
             <hr>
-            
+
             <!-- Products Ordered -->
             <div class="checkout-section" id="productsOrdered">
                 <h3>Products Ordered</h3>
                 <div id="orderedItems"></div>
             </div>
             <hr>
-            
+
             <!-- Payment & Delivery Method -->
             <div class="checkout-section">
                 <h3>Payment & Delivery Method</h3>
@@ -523,7 +527,7 @@ include './Backend/shop-seller.php';
                 </div>
             </div>
             <hr>
-            
+
             <!-- Order Summary -->
             <div class="checkout-section">
                 <h3>Order Summary</h3>
@@ -532,7 +536,7 @@ include './Backend/shop-seller.php';
                 <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
                 <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
             </div>
-        </div> 
+        </div>
     </div>
 
     <!-- Toast Container -->
@@ -540,7 +544,8 @@ include './Backend/shop-seller.php';
 
     <!-- Import existing buyer-products.js for full functionality -->
     <script src="./scripts/buyer-products.js"></script>
-   
+
 
 </body>
+
 </html>

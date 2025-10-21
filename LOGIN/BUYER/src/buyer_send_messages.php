@@ -1,5 +1,5 @@
 <?php
-//session_start();
+session_start();
 
 $servername = "localhost";
 $username = "root";
@@ -40,4 +40,3 @@ if ($stmt->execute()) {
 
 $stmt->close();
 $conn->close();
-?>

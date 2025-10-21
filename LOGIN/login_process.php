@@ -55,14 +55,36 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $user = $result->fetch_assoc();
             if ($password === $user['seller_password']) {
                 $_SESSION['user_id'] = $user['seller_id'];
-                $_SESSION['username'] = $user['username'];
+                $_SESSION['username'] = $user['seller_username'];
                 $_SESSION['role'] = 'seller';
+
+                // === FETCH SELLER PLAN ===
+                $plan_query = "
+                SELECT sp.name AS plan_name 
+                FROM users u
+                LEFT JOIN subscription_plans sp ON u.plan_id = sp.id
+                WHERE u.seller_id = ?
+                LIMIT 1
+            ";
+                $plan_stmt = $conn->prepare($plan_query);
+                $plan_stmt->bind_param("i", $user['seller_id']);
+                $plan_stmt->execute();
+                $plan_result = $plan_stmt->get_result();
+                $plan = $plan_result->fetch_assoc();
+
+                // Default to "Free" if no active plan found
+                $_SESSION['plan'] = $plan['plan_name'] ?? 'Free';
+
+                $plan_stmt->close();
+
+                // Redirect after setting all session data
                 header("Location: /LOGIN/SellerCodes/home.php");
                 $user_found = true;
             }
         }
         $stmt->close();
     }
+
 
     // 6. IF NOT SELLER, CHECK BUYER TABLE
     if (!$user_found) {

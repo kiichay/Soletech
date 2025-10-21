@@ -29,7 +29,7 @@
       <a href="./buyer-checkout.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) == 'buyer-checkout.php') ? 'active' : ''; ?>">
         <img src="./img/cart2.png" alt="Checkout" class="icon" /> Checkout
       </a>
-      <a href="#" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) == 'inbox.php') ? 'active' : ''; ?>">
+      <a href="./buyer-inbox.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) == 'buyer-inbox.php') ? 'active' : ''; ?>">
         <img src="./img/inbox.png" alt="Inbox" class="icon" /> Inbox
       </a>
       <a href="./buyer-delivery.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) == 'buyer-delivery.php') ? 'active' : ''; ?>">
@@ -38,7 +38,7 @@
     </nav>
   </div>
   <!-- Logout at bottom -->
-  <a href="/LOGIN/logout.php" class="nav-link mb-8">
+  <a href="/LOGIN/logout.php" class="nav-link logout-link">
     <img src="./img/logout2.png" alt="Logout" class="icon" /> Logout
   </a>
 </aside>

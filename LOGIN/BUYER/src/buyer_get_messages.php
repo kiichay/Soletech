@@ -12,36 +12,57 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-$chat_id   = isset($_GET['chat_id']) ? intval($_GET['chat_id']) : 0;
+$chat_id = isset($_GET['chat_id']) ? intval($_GET['chat_id']) : 0;
 
 if ($chat_id <= 0) {
     echo json_encode(["error" => "Invalid chat_id"]);
     exit;
 }
 
+// ✅ Step 1: Mark pending seller messages as delivered
+$conn->query("
+    UPDATE messages 
+    SET status = 'delivered' 
+    WHERE chat_id = $chat_id 
+      AND sender_type = 'seller' 
+      AND status = 'pending'
+");
+
+// ✅ Step 2: Mark delivered seller messages as seen (add timestamp)
+$conn->query("
+    UPDATE messages 
+    SET status = 'seen', seen_at = NOW() 
+    WHERE chat_id = $chat_id 
+      AND sender_type = 'seller' 
+      AND status = 'delivered'
+");
+
+// ✅ Step 3: Fetch all messages for this chat
 $sql = "
-    SELECT 
-        m.message_id, 
-        m.message, 
-        m.sent_at, 
-        m.sender_type,
-        m.sender_id,
-        -- sender details
-        CASE 
-            WHEN m.sender_type = 'buyer' THEN b.buyer_firstname
-            ELSE s.seller_firstname 
-        END AS firstname,
-        CASE 
-            WHEN m.sender_type = 'buyer' THEN b.buyer_profileimage
-            ELSE s.seller_profileimage 
-        END AS profileimage
-    FROM messages m
-    LEFT JOIN buyer b 
-        ON (m.sender_type = 'buyer' AND m.sender_id = b.buyer_id)
-    LEFT JOIN seller s 
-        ON (m.sender_type = 'seller' AND m.sender_id = s.seller_id)
-    WHERE m.chat_id = ?
-    ORDER BY m.sent_at ASC
+SELECT 
+    m.message_id,
+    m.message,
+    m.sent_at,
+    m.sender_type,
+    m.status,
+    m.seen_at,
+    CASE 
+        WHEN m.sender_type = 'buyer' THEN b.buyer_firstname
+        ELSE s.seller_firstname
+    END AS firstname,
+    CASE 
+        WHEN m.sender_type = 'buyer' THEN CONCAT('../../', b.buyer_profileimage)
+        ELSE CONCAT('../../', s.seller_profileimage)
+    END AS profileimage
+FROM messages m
+JOIN chats c 
+    ON m.chat_id = c.chat_id
+LEFT JOIN buyer b 
+    ON c.buyer_id = b.buyer_id
+LEFT JOIN seller s 
+    ON c.seller_id = s.seller_id
+WHERE m.chat_id = ?
+ORDER BY m.sent_at ASC;
 ";
 
 $stmt = $conn->prepare($sql);
@@ -59,4 +80,3 @@ echo json_encode($messages);
 
 $stmt->close();
 $conn->close();
-?>

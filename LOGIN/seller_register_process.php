@@ -146,6 +146,16 @@ if (empty($errors)) {
             $stmtVerification->close();
         }
 
+        $sellerPlan = "INSERT INTO users 
+                                    (seller_id, plan_id, status, next_billing)
+                                VALUES (?, 1, 'active', NULL)";
+        $stmtPlan = $conn->prepare($sellerPlan);
+        if ($stmtPlan) {
+            $stmtPlan->bind_param("i", $seller_id);
+            $stmtPlan->execute();
+            $stmtPlan->close();
+        }
+
         $notifVerification = "INSERT INTO admin_notifications (title, message, type, link)
                               VALUES ('New Seller Verification Request', 'A new seller has submitted documents for verification.', 'verification', '/admin_verification.php'
                             )";

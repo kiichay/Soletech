@@ -3306,13 +3306,14 @@ function openSellerShop(sellerId) {
 
 function messageSeller(sellerId) {
     console.log('Message seller clicked for seller ID:', sellerId);
-    
+
     if (!sellerId) {
         showToast('Unable to message seller - missing seller ID', 'error');
         return;
     }
-    
-    showToast('Messaging feature coming soon!', 'info');
+
+    // ✅ Redirect the buyer to the chat page with the seller ID
+    window.location.href = `/LOGIN/BUYER/src/buyer_start_chat.php?seller_id=${sellerId}`;
 }
 
 
