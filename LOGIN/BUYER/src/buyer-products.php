@@ -215,7 +215,7 @@ $currentCategoryName = $categoryNames[$activeCategory] ?? 'All Products';
                         <span class="rating-info" id="modalRatingText">0 Reviews | 0 Sold</span>
                     </div>
 
-                     <!-- ✅ SELLER SECTION HERE -->
+                     <!-- SELLER SECTION HERE -->
                   <div class="seller-info-section">
                       <div class="seller-avatar">
                           <img id="modalSellerImage" src="" alt="Seller" class="seller-img" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">
