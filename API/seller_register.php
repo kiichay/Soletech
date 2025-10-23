@@ -127,6 +127,7 @@ if ($stmt->execute()) {
     // Optional additional tables
     $conn->query("INSERT INTO seller_verification (SELLER_ID, IS_VERIFIED) VALUES ($seller_id, 0)");
     $conn->query("INSERT INTO users (seller_id, plan_id, status) VALUES ($seller_id, 1, 'active')");
+    $conn->query("INSERT INTO admin_notifications (title, message, type, link)VALUES ('New Seller Verification Request', 'A new seller has submitted documents for verification.', 'verification', '/admin_verification.php')");
 
     http_response_code(201);
     echo json_encode([
