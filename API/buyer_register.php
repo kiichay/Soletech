@@ -54,24 +54,26 @@ if (!$username || !$password || !$firstname || !$lastname || !$email) {
 
 // Handle profile image upload
 $photo_path = null;
+$target_dir = __DIR__ . "/../LOGIN/uploads/"; // go up one folder, then into LOGIN/uploads/
+
+if (!is_dir($target_dir)) {
+    mkdir($target_dir, 0755, true);
+}
+
 if (isset($_FILES['profile_image']) && $_FILES['profile_image']['error'] === 0) {
-    $target_dir = "../uploads/";
-
-    if (!is_dir($target_dir)) {
-        mkdir($target_dir, 0755, true);
-    }
-
     $photo_filename = time() . "_" . basename($_FILES["profile_image"]["name"]);
     $target_file = $target_dir . $photo_filename;
 
     if (move_uploaded_file($_FILES["profile_image"]["tmp_name"], $target_file)) {
-        $photo_path = $target_file;
+        // Save relative path for database
+        $photo_path = "uploads/" . $photo_filename;
     } else {
         http_response_code(500);
         echo json_encode(["status" => "error", "message" => "Failed to upload image"]);
         exit();
     }
 }
+
 
 // Insert into database
 $sql = "INSERT INTO BUYER (

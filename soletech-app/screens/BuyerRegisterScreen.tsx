@@ -21,17 +21,13 @@ const BuyerRegisterScreen = ({ navigation }: { navigation: any }) => {
   const [image, setImage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  // 📷 Function to pick from gallery or camera
+  // 📷 Select Image
   const handleImageSelect = async () => {
-    Alert.alert(
-      "Select Image",
-      "Choose an option",
-      [
-        { text: "Camera", onPress: openCamera },
-        { text: "Gallery", onPress: openGallery },
-        { text: "Cancel", style: "cancel" },
-      ]
-    )
+    Alert.alert("Select Image", "Choose an option", [
+      { text: "Camera", onPress: openCamera },
+      { text: "Gallery", onPress: openGallery },
+      { text: "Cancel", style: "cancel" },
+    ])
   }
 
   const openCamera = async () => {
@@ -46,7 +42,6 @@ const BuyerRegisterScreen = ({ navigation }: { navigation: any }) => {
       aspect: [1, 1],
       quality: 0.8,
     })
-
     if (!result.canceled) setImage(result.assets[0].uri)
   }
 
@@ -63,22 +58,23 @@ const BuyerRegisterScreen = ({ navigation }: { navigation: any }) => {
       aspect: [1, 1],
       quality: 0.8,
     })
-
     if (!result.canceled) setImage(result.assets[0].uri)
   }
 
+  // 🧾 Handle Registration
   const handleRegister = async () => {
-    if (!email || !username || !password || !confirmPassword) {
-      Alert.alert("Error", "Please fill in all fields")
+    if (!email || !username || !password || !confirmPassword || !firstname || !lastname || !contact || !image || !address) {
+      Alert.alert("Error", "Please fill in all required fields.")
       return
     }
 
     if (password !== confirmPassword) {
-      Alert.alert("Error", "Passwords do not match")
+      Alert.alert("Error", "Passwords do not match.")
       return
     }
 
     setLoading(true)
+
     try {
       const formData = new FormData()
       formData.append("email", email)
@@ -86,34 +82,37 @@ const BuyerRegisterScreen = ({ navigation }: { navigation: any }) => {
       formData.append("password", password)
       formData.append("firstname", firstname)
       formData.append("lastname", lastname)
-      formData.append("middle", middle)
-      formData.append("contact", contact)
+      formData.append("middleinitial", middle)
+      formData.append("contactnumber", contact)
       formData.append("address", address)
 
       if (image) {
+        const filename = image.split("/").pop() || "profile.jpg"
+        const fileType = filename.split(".").pop()
         formData.append("profile_image", {
           uri: image,
-          name: "profile.jpg",
-          type: "image/jpeg",
+          name: filename,
+          type: `image/${fileType}`,
         } as any)
       }
 
       const response = await fetch("http://192.168.1.10:8000/API/buyer_register.php", {
         method: "POST",
         body: formData,
-        headers: { "Content-Type": "multipart/form-data" },
+        // ❌ Don't set Content-Type manually — let fetch handle it
       })
 
       const data = await response.json()
 
-      if (response.ok) {
+      if (response.ok && data.status === "success") {
         Alert.alert("Success", "Registration successful! Please log in.")
         navigation.navigate("Login")
       } else {
-        Alert.alert("Error", data.message || "Registration failed")
+        Alert.alert("Error", data.message || "Registration failed.")
       }
     } catch (error) {
-      Alert.alert("Error", "Failed to connect to server")
+      console.error("Registration error:", error)
+      Alert.alert("Error", "Failed to connect to server. Make sure your PHP server is running.")
     } finally {
       setLoading(false)
     }
@@ -140,27 +139,30 @@ const BuyerRegisterScreen = ({ navigation }: { navigation: any }) => {
           )}
         </TouchableOpacity>
 
-        {/* 👇 Form Inputs */}
-        <Text style={styles.label}>Firstname:</Text>
-        <TextInput style={styles.input} placeholder="Enter Firstname" value={firstname} onChangeText={setFirstname} />
-
-        <Text style={styles.label}>Lastname:</Text>
-        <TextInput style={styles.input} placeholder="Enter Lastname" value={lastname} onChangeText={setLastname} />
-
-        <Text style={styles.label}>M.I:</Text>
-        <TextInput style={styles.input} placeholder="Enter Middle Initial" value={middle} onChangeText={setMiddle} />
-
-        <Text style={styles.label}>Contact No.:</Text>
-        <TextInput style={styles.input} placeholder="Enter Contact No." value={contact} onChangeText={setContact} />
-
-        <Text style={styles.label}>Address:</Text>
-        <TextInput style={styles.input} placeholder="Enter Address" value={address} onChangeText={setAddress} />
-
-        <Text style={styles.label}>Email:</Text>
-        <TextInput style={styles.input} placeholder="your@email.com" keyboardType="email-address" value={email} onChangeText={setEmail} />
-
-        <Text style={styles.label}>Username:</Text>
-        <TextInput style={styles.input} placeholder="Username" value={username} onChangeText={setUsername} />
+        {/* Form Inputs */}
+        {(
+          [
+            ["Firstname", firstname, setFirstname],
+            ["Lastname", lastname, setLastname],
+            ["M.I", middle, setMiddle],
+            ["Contact No.", contact, setContact],
+            ["Address", address, setAddress],
+            ["Email", email, setEmail],
+            ["Username", username, setUsername],
+          ] as [string, string, React.Dispatch<React.SetStateAction<string>>][]
+        ).map(([label, value, setter], idx) => (
+          <View key={idx}>
+            <Text style={styles.label}>{label}:</Text>
+            <TextInput
+              style={styles.input}
+              placeholder={`Enter ${label}`}
+              value={value as string}
+              onChangeText={setter as any}
+              autoCapitalize="none"
+              keyboardType={label === "Contact No." ? "phone-pad" : "default"}
+            />
+          </View>
+        ))}
 
         <Text style={styles.label}>Password:</Text>
         <TextInput style={styles.input} placeholder="••••••" secureTextEntry value={password} onChangeText={setPassword} />
@@ -212,12 +214,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#fff",
   },
-  imageText: {
-    fontSize: 12,
-    color: "#4a2c2a",
-    marginTop: 5,
-    fontWeight: "500",
-  },
+  imageText: { fontSize: 12, color: "#4a2c2a", marginTop: 5, fontWeight: "500" },
   profileImage: {
     width: 120,
     height: 120,
