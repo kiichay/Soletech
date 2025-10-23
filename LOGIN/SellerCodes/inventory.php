@@ -1,7 +1,7 @@
 <?php
 session_start();
 
- if (!isset($_SESSION['user_id'])) {
+if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
@@ -17,14 +17,14 @@ $dbname = "capstone";
 try {
     $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-} catch(PDOException $e) {
+} catch (PDOException $e) {
     die("Connection failed: " . $e->getMessage());
 }
 
 // AUTO-CHECK INVENTORY AND CREATE NOTIFICATIONS
 try {
     $LOW_STOCK_THRESHOLD = 5;
-    
+
     // Get all active items
     $checkStmt = $pdo->prepare("
         SELECT shoe_id, shoe_name, shoe_stock 
@@ -33,11 +33,11 @@ try {
     ");
     $checkStmt->execute([$seller_Id]);
     $itemsToCheck = $checkStmt->fetchAll(PDO::FETCH_ASSOC);
-    
+
     foreach ($itemsToCheck as $item) {
         $notif_type = '';
         $notif_message = '';
-        
+
         // Check for out of stock
         if ($item['shoe_stock'] == 0) {
             $notif_type = 'out_of_stock';
@@ -48,7 +48,7 @@ try {
             $notif_type = 'low_stock';
             $notif_message = "LOW STOCK ALERT: '{$item['shoe_name']}' only has {$item['shoe_stock']} units left. Consider restocking soon.";
         }
-        
+
         // If notification needed, check if similar notification already exists (within last 24 hours)
         if ($notif_type) {
             $checkNotifStmt = $pdo->prepare("
@@ -60,7 +60,7 @@ try {
                 AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
             ");
             $checkNotifStmt->execute([$seller_Id, $item['shoe_id'], $notif_type]);
-            
+
             // Only create notification if none exists in last 24 hours
             if ($checkNotifStmt->rowCount() == 0) {
                 $insertNotifStmt = $pdo->prepare("
@@ -69,8 +69,8 @@ try {
                     VALUES (?, ?, ?, ?, 'unread', NOW())
                 ");
                 $insertNotifStmt->execute([
-                    $seller_Id, 
-                    $item['shoe_id'], 
+                    $seller_Id,
+                    $item['shoe_id'],
                     $notif_message,
                     $notif_type
                 ]);
@@ -88,15 +88,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         try {
             $stmt = $pdo->prepare("UPDATE items SET shoe_stock = ? WHERE shoe_id = ?");
             $stmt->execute([
-                $_POST['new_stock'], 
-                $_POST['shoe_id']]);
-                
+                $_POST['new_stock'],
+                $_POST['shoe_id']
+            ]);
+
             $success = "Stock updated successfully!";
         } catch (Exception $e) {
             $error = "Error updating stock: " . $e->getMessage();
         }
     }
-    
+
     if ($_POST['action'] === 'restock_item') {
         try {
             // 1. Update stock in items table
@@ -111,16 +112,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $success = "Item restocked successfully!";
 
             try {
-            $newStockStmt = $pdo->prepare("SELECT shoe_stock FROM items WHERE shoe_id = ?");
-            $newStockStmt->execute([$_POST['shoe_id']]);
-            $newStockResult = $newStockStmt->fetch(PDO::FETCH_ASSOC);
-            
-            if ($newStockResult) {
-                $newStock = $newStockResult['shoe_stock'];
-                
-                // Mark old low-stock/out-of-stock notifications as read if stock is now sufficient
-                if ($newStock > 5) {
-                    $updateNotifStmt = $pdo->prepare("
+                $newStockStmt = $pdo->prepare("SELECT shoe_stock FROM items WHERE shoe_id = ?");
+                $newStockStmt->execute([$_POST['shoe_id']]);
+                $newStockResult = $newStockStmt->fetch(PDO::FETCH_ASSOC);
+
+                if ($newStockResult) {
+                    $newStock = $newStockResult['shoe_stock'];
+
+                    // Mark old low-stock/out-of-stock notifications as read if stock is now sufficient
+                    if ($newStock > 5) {
+                        $updateNotifStmt = $pdo->prepare("
                         UPDATE notifications 
                         SET notif_status = 'read' 
                         WHERE seller_id = ? 
@@ -128,13 +129,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         AND notif_type IN ('low_stock', 'out_of_stock')
                         AND notif_status = 'unread'
                     ");
-                    $updateNotifStmt->execute([$seller_Id, $_POST['shoe_id']]);
+                        $updateNotifStmt->execute([$seller_Id, $_POST['shoe_id']]);
+                    }
                 }
+            } catch (Exception $e) {
+                error_log("Notification update error: " . $e->getMessage());
             }
-        } catch (Exception $e) {
-            error_log("Notification update error: " . $e->getMessage());
-        }
-
         } catch (Exception $e) {
             $error = "Error restocking item: " . $e->getMessage();
         }
@@ -173,7 +173,7 @@ $stmt->execute([$seller_Id, $seller_Id]);
 $allItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Filter only active items for inventory display
-$items = array_filter($allItems, function($item) {
+$items = array_filter($allItems, function ($item) {
     return strtolower($item['shoe_status']) === 'active';
 });
 
@@ -187,11 +187,11 @@ $activeItemsCount = count($items);
 $inactiveItemsCount = $totalItemsCount - $activeItemsCount;
 
 // Separate items by stock status (only from active items)
-$inStockItems = array_filter($items, function($item) {
+$inStockItems = array_filter($items, function ($item) {
     return $item['shoe_stock'] > 0;
 });
 
-$outOfStockItems = array_filter($items, function($item) {
+$outOfStockItems = array_filter($items, function ($item) {
     return $item['shoe_stock'] == 0;
 });
 
@@ -230,10 +230,29 @@ $stockOutLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 // Current month display (for badge)
 $currentMonth = date('M, Y');
 
+
+function canAccess($feature)
+{
+    $plan = $_SESSION['plan'] ?? 'Free'; // Default to Free
+
+    $features = [
+        'Free' => ['inventory', 'orders', 'message', 'create_item'],
+        'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
+        'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
+    ];
+
+    return in_array($feature, $features[$plan]);
+}
+// 
+//disabled tools
+$plan = $_SESSION['plan'] ?? 'Free';
+$is_free = ($plan === 'Free');
+
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -244,6 +263,7 @@ $currentMonth = date('M, Y');
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
+
 <body>
     <div class="app-container">
         <!-- Sidebar -->
@@ -260,12 +280,16 @@ $currentMonth = date('M, Y');
                     <li><a href="seller_inbox.php">Inbox</a></li>
                     <li><a href="notification.php">Notification</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
-                    <li><a href="designs.php">Designs</a></li>
+                    <?php if (canAccess('designs')): ?>
+                        <li><a href="designs.php">Designs</a></li>
+                    <?php else: ?>
+                        <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                    <?php endif; ?>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
             </nav>
         </aside>
-        
+
         <!-- Main Content -->
         <main class="main-content">
             <div class="content-container">
@@ -296,214 +320,214 @@ $currentMonth = date('M, Y');
 
                 <!-- Inventory Overview -->
                 <section class="inventory-container">
-                <section class="inventory-overview">
-                    <div class="overview-card total-items">
-                        <i class="fas fa-boxes"></i>
-                        <div class="card-info">
-                            <h3><?php echo $activeItemsCount; ?></h3>
-                            <p>Active Items</p>
+                    <section class="inventory-overview">
+                        <div class="overview-card total-items">
+                            <i class="fas fa-boxes"></i>
+                            <div class="card-info">
+                                <h3><?php echo $activeItemsCount; ?></h3>
+                                <p>Active Items</p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="overview-card in-stock">
-                        <i class="fas fa-check-circle"></i>
-                        <div class="card-info">
-                            <h3><?php echo count($inStockItems); ?></h3>
-                            <p>In Stock</p>
+                        <div class="overview-card in-stock">
+                            <i class="fas fa-check-circle"></i>
+                            <div class="card-info">
+                                <h3><?php echo count($inStockItems); ?></h3>
+                                <p>In Stock</p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="overview-card out-of-stock">
-                        <i class="fas fa-exclamation-triangle"></i>
-                        <div class="card-info">
-                            <h3><?php echo count($outOfStockItems); ?></h3>
-                            <p>Out of Stock</p>
+                        <div class="overview-card out-of-stock">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <div class="card-info">
+                                <h3><?php echo count($outOfStockItems); ?></h3>
+                                <p>Out of Stock</p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="overview-card total-value">
-                        <i class="fas fa-peso-sign"></i>
-                        <div class="card-info">
-                            <h3>₱<?php echo number_format(array_sum(array_map(function($item) { 
-                                return $item['shoe_price'] * $item['shoe_stock']; 
-                            }, $items)), 2); ?></h3>
-                            <p>Total Value</p>
+                        <div class="overview-card total-value">
+                            <i class="fas fa-peso-sign"></i>
+                            <div class="card-info">
+                                <h3>₱<?php echo number_format(array_sum(array_map(function ($item) {
+                                            return $item['shoe_price'] * $item['shoe_stock'];
+                                        }, $items)), 2); ?></h3>
+                                <p>Total Value</p>
+                            </div>
                         </div>
-                    </div>
-                </section>
+                    </section>
 
-                <!-- Main Inventory Table -->
-                <section class="inventory-table-section">
-                    <div class="table-header">
-                        <h2>Items</h2>
-                        <div class="table-filters">
-                            <select id="statusFilter" class="filter-select">
-                                <option value="all">All Items</option>
-                                <option value="in-stock">In Stock</option>
-                                <option value="out-of-stock">Out of Stock</option>
-                            </select>
-                            <input type="text" id="searchInventory" class="search-input" placeholder="Search items...">
+                    <!-- Main Inventory Table -->
+                    <section class="inventory-table-section">
+                        <div class="table-header">
+                            <h2>Items</h2>
+                            <div class="table-filters">
+                                <select id="statusFilter" class="filter-select">
+                                    <option value="all">All Items</option>
+                                    <option value="in-stock">In Stock</option>
+                                    <option value="out-of-stock">Out of Stock</option>
+                                </select>
+                                <input type="text" id="searchInventory" class="search-input" placeholder="Search items...">
+                            </div>
                         </div>
-                    </div>
 
-                    <div class="table-container">
-                        <table class="inventory-table">
-                            <thead>
-                                <tr>
-                                    <th>Item</th>
-                                    <th>Item Name</th>
-                                    <th>ID</th>
-                                    <th>Category</th>
-                                    <th>Price</th>
-                                    <th>Stock</th>
-                                    <th>Sold</th>
-                                    <th>Last Restock</th>
-                                    <th>Status</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody id="inventoryTableBody">
-                                <?php if (!empty($items)): ?>
-                                    <?php foreach ($items as $item): ?>
-                                        <?php 
-                                        $images = json_decode($item['shoe_image'], true) ?: [];
-                                        $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
-                                        $stockStatus = $item['shoe_stock'] > 0 ? 'in-stock' : 'out-of-stock';
-                                        ?>
-                                        <tr class="inventory-row" 
-                                            data-status="<?php echo $stockStatus; ?>" 
-                                            data-stock="<?php echo $item['shoe_stock']; ?>"
-                                            data-name="<?php echo strtolower($item['shoe_name']); ?>">
-                                            <td>
-                                                <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['shoe_name']); ?>" class="item-thumbnail">
-                                            </td>
-                                            <td class="item-name"><?php echo htmlspecialchars($item['shoe_name']); ?></td>
-                                            <td>#<?php echo str_pad($item['shoe_id'], 4, '0', STR_PAD_LEFT); ?></td>
-                                            <td><?php echo ucfirst($item['shoe_category']); ?></td>
-                                            <td>₱<?php echo number_format($item['shoe_price'], 2); ?></td>
-                                            <td>
-                                                <span class="stock-quantity <?php echo $item['shoe_stock'] <= 5 ? 'low-stock' : ''; ?>">
-                                                    <?php echo $item['shoe_stock']; ?> pcs
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <span class="sold-quantity">
-                                                    <?php echo $item['shoe_sold']; ?> pcs
-                                                </span>
-                                            </td>
-                                            <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td>
-                                            <td>
-                                                <span class="status-badge <?php echo $stockStatus; ?>">
-                                                    <?php echo $item['shoe_stock'] > 0 ? 'In Stock' : 'Out of Stock'; ?>
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <button class="btn btn-restock" onclick="openRestockModal(<?php echo $item['shoe_id']; ?>, '<?php echo htmlspecialchars($item['shoe_name']); ?>')">
-                                                    Add Stock
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php else: ?>
-                                    <tr>
-                                        <td colspan="10" style="text-align:center; padding:20px; color:#6c757d;">
-                                            <i class="fas fa-box-open"></i><br>No active items found
-                                        </td>
-                                    </tr>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <!-- Stock In/Out Tables -->
-                <section class="stock-tables">
-                    <!-- STOCK IN -->
-                    <div class="stock-section stock-in">
-                        <div class="section-header">
-                            <h3>Stock In</h3>
-                            <form method="GET" class="month-filter">
-                                <label for="monthPicker"></label>
-                                <input type="month" id="monthPicker" name="month" value="<?php echo $selectedMonth; ?>" onchange="this.form.submit()">
-                            </form>
-                        </div>
-                        <div class="stock-table-container">
-                            <table class="stock-table">
+                        <div class="table-container">
+                            <table class="inventory-table">
                                 <thead>
                                     <tr>
                                         <th>Item</th>
                                         <th>Item Name</th>
-                                        <th>Quantity</th>
-                                        <th>Restock Date</th>
+                                        <th>ID</th>
+                                        <th>Category</th>
+                                        <th>Price</th>
+                                        <th>Stock</th>
+                                        <th>Sold</th>
+                                        <th>Last Restock</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
                                     </tr>
                                 </thead>
-                                <tbody>
-                                    <?php if (!empty($stockInLogs)): ?>
-                                        <?php foreach ($stockInLogs as $log): ?>
-                                            <?php 
-                                            $images = json_decode($log['shoe_image'], true) ?: [];
+                                <tbody id="inventoryTableBody">
+                                    <?php if (!empty($items)): ?>
+                                        <?php foreach ($items as $item): ?>
+                                            <?php
+                                            $images = json_decode($item['shoe_image'], true) ?: [];
                                             $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
+                                            $stockStatus = $item['shoe_stock'] > 0 ? 'in-stock' : 'out-of-stock';
                                             ?>
-                                            <tr>
-                                                <td><img src="<?php echo $firstImage; ?>" class="stock-item-img"></td>
-                                                <td><?php echo htmlspecialchars($log['shoe_name']); ?></td>
-                                                <td><?php echo $log['total_in']; ?> pcs</td>
-                                                <td><?php echo date('M, Y', strtotime($selectedMonth . "-01")); ?></td>
+                                            <tr class="inventory-row"
+                                                data-status="<?php echo $stockStatus; ?>"
+                                                data-stock="<?php echo $item['shoe_stock']; ?>"
+                                                data-name="<?php echo strtolower($item['shoe_name']); ?>">
+                                                <td>
+                                                    <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['shoe_name']); ?>" class="item-thumbnail">
+                                                </td>
+                                                <td class="item-name"><?php echo htmlspecialchars($item['shoe_name']); ?></td>
+                                                <td>#<?php echo str_pad($item['shoe_id'], 4, '0', STR_PAD_LEFT); ?></td>
+                                                <td><?php echo ucfirst($item['shoe_category']); ?></td>
+                                                <td>₱<?php echo number_format($item['shoe_price'], 2); ?></td>
+                                                <td>
+                                                    <span class="stock-quantity <?php echo $item['shoe_stock'] <= 5 ? 'low-stock' : ''; ?>">
+                                                        <?php echo $item['shoe_stock']; ?> pcs
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <span class="sold-quantity">
+                                                        <?php echo $item['shoe_sold']; ?> pcs
+                                                    </span>
+                                                </td>
+                                                <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td>
+                                                <td>
+                                                    <span class="status-badge <?php echo $stockStatus; ?>">
+                                                        <?php echo $item['shoe_stock'] > 0 ? 'In Stock' : 'Out of Stock'; ?>
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <button class="btn btn-restock" onclick="openRestockModal(<?php echo $item['shoe_id']; ?>, '<?php echo htmlspecialchars($item['shoe_name']); ?>')">
+                                                        Add Stock
+                                                    </button>
+                                                </td>
                                             </tr>
                                         <?php endforeach; ?>
                                     <?php else: ?>
                                         <tr>
-                                            <td colspan="4" style="text-align:center; padding:20px; color:#6c757d;">
-                                                <i class="fas fa-box-open"></i><br>No stock-in records for this month
+                                            <td colspan="10" style="text-align:center; padding:20px; color:#6c757d;">
+                                                <i class="fas fa-box-open"></i><br>No active items found
                                             </td>
                                         </tr>
                                     <?php endif; ?>
                                 </tbody>
                             </table>
                         </div>
-                    </div>
-                    <!-- STOCK OUT -->
-                    <div class="stock-section stock-out">
-                        <div class="section-header">
-                            <h3>Stock Out</h3>
-                            <form method="GET" class="month-filter">
-                                <label for="monthPicker"></label>
-                                <input type="month" id="monthPicker" name="month" value="<?php echo $selectedMonth; ?>" onchange="this.form.submit()">
-                            </form>
-                        </div>
-                        <div class="stock-table-container">
-                            <table class="stock-table">
-                                <thead>
-                                    <tr>
-                                        <th>Item</th>
-                                        <th>Item Name</th>
-                                        <th>Quantity</th>
-                                        <th>De-stocking Date</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php if (!empty($stockOutLogs)): ?>
-                                        <?php foreach ($stockOutLogs as $log): ?>
-                                            <?php 
-                                            $images = json_decode($log['shoe_image'], true) ?: [];
-                                            $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
-                                            ?>
-                                            <tr>
-                                                <td><img src="<?php echo $firstImage; ?>" class="stock-item-img"></td>
-                                                <td><?php echo htmlspecialchars($log['shoe_name']); ?></td>
-                                                <td><?php echo $log['restock_quantity']; ?> pcs</td>
-                                                <td><?php echo date('m/d/Y', strtotime($log['created_at'])); ?></td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    <?php else: ?>
+                    </section>
+
+                    <!-- Stock In/Out Tables -->
+                    <section class="stock-tables">
+                        <!-- STOCK IN -->
+                        <div class="stock-section stock-in">
+                            <div class="section-header">
+                                <h3>Stock In</h3>
+                                <form method="GET" class="month-filter">
+                                    <label for="monthPicker"></label>
+                                    <input type="month" id="monthPicker" name="month" value="<?php echo $selectedMonth; ?>" onchange="this.form.submit()">
+                                </form>
+                            </div>
+                            <div class="stock-table-container">
+                                <table class="stock-table">
+                                    <thead>
                                         <tr>
-                                            <td colspan="4" style="text-align:center; padding:20px; color:#6c757d;">
-                                                <i class="fas fa-box-open"></i><br>No stock-out records for this month
-                                            </td>
+                                            <th>Item</th>
+                                            <th>Item Name</th>
+                                            <th>Quantity</th>
+                                            <th>Restock Date</th>
                                         </tr>
-                                    <?php endif; ?>
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        <?php if (!empty($stockInLogs)): ?>
+                                            <?php foreach ($stockInLogs as $log): ?>
+                                                <?php
+                                                $images = json_decode($log['shoe_image'], true) ?: [];
+                                                $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
+                                                ?>
+                                                <tr>
+                                                    <td><img src="<?php echo $firstImage; ?>" class="stock-item-img"></td>
+                                                    <td><?php echo htmlspecialchars($log['shoe_name']); ?></td>
+                                                    <td><?php echo $log['total_in']; ?> pcs</td>
+                                                    <td><?php echo date('M, Y', strtotime($selectedMonth . "-01")); ?></td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <tr>
+                                                <td colspan="4" style="text-align:center; padding:20px; color:#6c757d;">
+                                                    <i class="fas fa-box-open"></i><br>No stock-in records for this month
+                                                </td>
+                                            </tr>
+                                        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
-                    </div>
-                </section>
+                        <!-- STOCK OUT -->
+                        <div class="stock-section stock-out">
+                            <div class="section-header">
+                                <h3>Stock Out</h3>
+                                <form method="GET" class="month-filter">
+                                    <label for="monthPicker"></label>
+                                    <input type="month" id="monthPicker" name="month" value="<?php echo $selectedMonth; ?>" onchange="this.form.submit()">
+                                </form>
+                            </div>
+                            <div class="stock-table-container">
+                                <table class="stock-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Item</th>
+                                            <th>Item Name</th>
+                                            <th>Quantity</th>
+                                            <th>De-stocking Date</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php if (!empty($stockOutLogs)): ?>
+                                            <?php foreach ($stockOutLogs as $log): ?>
+                                                <?php
+                                                $images = json_decode($log['shoe_image'], true) ?: [];
+                                                $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
+                                                ?>
+                                                <tr>
+                                                    <td><img src="<?php echo $firstImage; ?>" class="stock-item-img"></td>
+                                                    <td><?php echo htmlspecialchars($log['shoe_name']); ?></td>
+                                                    <td><?php echo $log['restock_quantity']; ?> pcs</td>
+                                                    <td><?php echo date('m/d/Y', strtotime($log['created_at'])); ?></td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <tr>
+                                                <td colspan="4" style="text-align:center; padding:20px; color:#6c757d;">
+                                                    <i class="fas fa-box-open"></i><br>No stock-out records for this month
+                                                </td>
+                                            </tr>
+                                        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
             </div>
         </main>
     </div>
@@ -520,7 +544,7 @@ $currentMonth = date('M, Y');
             <form method="POST" id="restockForm">
                 <input type="hidden" name="action" value="restock_item">
                 <input type="hidden" name="shoe_id" id="restockItemId">
-                
+
                 <div class="modal-body">
                     <p>Add stock for: <strong id="restockItemName"></strong></p>
                     <div class="form-group">
@@ -528,7 +552,7 @@ $currentMonth = date('M, Y');
                         <input type="number" name="restock_amount" min="1" required class="form-input" placeholder="Enter quantity">
                     </div>
                 </div>
-                
+
                 <div class="modal-actions">
                     <button type="button" class="btn btn-secondary" onclick="closeRestockModal()">Cancel</button>
                     <button type="submit" class="btn btn-primary">Add Stock</button>
@@ -539,4 +563,5 @@ $currentMonth = date('M, Y');
 
     <script src="js/inventory.js"></script>
 </body>
+
 </html>

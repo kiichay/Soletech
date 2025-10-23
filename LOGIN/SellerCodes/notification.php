@@ -1,7 +1,7 @@
 <?php
 session_start();
 
- if (!isset($_SESSION['user_id'])) {
+if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
     exit;
 }
@@ -14,7 +14,7 @@ $username = "root";
 $password = "1234";
 $dbname = "capstone";
 
-$notifications = []; 
+$notifications = [];
 $filter = isset($_GET['filter']) ? $_GET['filter'] : 'all';
 
 try {
@@ -29,7 +29,7 @@ try {
             header("Location: notification.php?filter=" . $filter);
             exit;
         }
-        
+
         if (isset($_POST['mark_all_read'])) {
             $stmt = $pdo->prepare("UPDATE notifications SET notif_status = 'read' WHERE seller_id = ? AND notif_status = 'unread'");
             $stmt->execute([$seller_Id]);
@@ -53,15 +53,31 @@ try {
     $unreadStmt = $pdo->prepare("SELECT COUNT(*) as unread_count FROM notifications WHERE seller_id = ? AND notif_status = 'unread'");
     $unreadStmt->execute([$seller_Id]);
     $unreadCount = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_count'];
-
 } catch (PDOException $e) {
     die("DB Connection failed: " . $e->getMessage());
 }
 
+function canAccess($feature)
+{
+    $plan = $_SESSION['plan'] ?? 'Free'; // Default to Free
+
+    $features = [
+        'Free' => ['inventory', 'orders', 'message', 'create_item'],
+        'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
+        'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
+    ];
+
+    return in_array($feature, $features[$plan]);
+}
+// 
+//disabled tools
+$plan = $_SESSION['plan'] ?? 'Free';
+$is_free = ($plan === 'Free');
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -73,6 +89,7 @@ try {
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
+
 <body>
     <div class="app-container">
         <!-- Sidebar -->
@@ -89,7 +106,11 @@ try {
                     <li><a href="seller_inbox.php">Inbox</a></li>
                     <li><a href="notification.php" class="active">Notification</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
-                    <li><a href="designs.php">Designs</a></li>
+                    <?php if (canAccess('designs')): ?>
+                        <li><a href="designs.php">Designs</a></li>
+                    <?php else: ?>
+                        <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                    <?php endif; ?>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
             </nav>
@@ -115,10 +136,10 @@ try {
                         <div class="notif-actions">
                             <div class="filter-btns">
                                 <a href="notification.php?filter=all">
-                                    <button class="<?php echo ($filter=='all') ? 'active' : ''; ?>">All</button>
+                                    <button class="<?php echo ($filter == 'all') ? 'active' : ''; ?>">All</button>
                                 </a>
                                 <a href="notification.php?filter=unread">
-                                    <button class="<?php echo ($filter=='unread') ? 'active' : ''; ?>">
+                                    <button class="<?php echo ($filter == 'unread') ? 'active' : ''; ?>">
                                         Unread
                                         <?php if ($unreadCount > 0): ?>
                                             <span class="notification-badge"><?php echo $unreadCount; ?></span>
@@ -140,12 +161,12 @@ try {
                     if (!empty($notifications)) {
                         $today = date("Y-m-d");
                         $thisWeek = date("Y-m-d", strtotime("-7 days"));
-                        
+
                         // Group notifications by date
                         $todayNotifs = [];
                         $weekNotifs = [];
                         $olderNotifs = [];
-                        
+
                         foreach ($notifications as $notif) {
                             $date = date("Y-m-d", strtotime($notif['created_at']));
                             if ($date >= $today) {
@@ -156,14 +177,14 @@ try {
                                 $olderNotifs[] = $notif;
                             }
                         }
-                        
+
                         // Display Today's notifications
                         if (!empty($todayNotifs)) {
                             echo '<div class="notif-section-header"><i class="fas fa-calendar-day"></i><span>Today</span></div>';
-                            
+
                             foreach ($todayNotifs as $notif) {
                                 $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
-                                ?>
+                    ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">
                                         <div class="notif-icon">
@@ -190,17 +211,17 @@ try {
                                         <?php endif; ?>
                                     </div>
                                 </div>
-                                <?php
+                            <?php
                             }
                         }
-                        
+
                         // Display This Week's notifications
                         if (!empty($weekNotifs)) {
                             echo '<div class="notif-section-header"><i class="fas fa-calendar-week"></i><span>This Week</span></div>';
-                            
+
                             foreach ($weekNotifs as $notif) {
                                 $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
-                                ?>
+                            ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">
                                         <div class="notif-icon">
@@ -227,17 +248,17 @@ try {
                                         <?php endif; ?>
                                     </div>
                                 </div>
-                                <?php
+                            <?php
                             }
                         }
-                        
+
                         // Display Older notifications
                         if (!empty($olderNotifs)) {
                             echo '<div class="notif-section-header"><i class="fas fa-history"></i><span>Older</span></div>';
-                            
+
                             foreach ($olderNotifs as $notif) {
                                 $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
-                                ?>
+                            ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">
                                         <div class="notif-icon">
@@ -264,7 +285,7 @@ try {
                                         <?php endif; ?>
                                     </div>
                                 </div>
-                                <?php
+                        <?php
                             }
                         }
                     } else {
@@ -275,7 +296,7 @@ try {
                             <h3>No notifications</h3>
                             <p>You're all caught up! Check back later for updates.</p>
                         </div>
-                        <?php
+                    <?php
                     }
                     ?>
                 </section>
@@ -287,4 +308,5 @@ try {
 
     <script src="js/notification.js"></script>
 </body>
+
 </html>

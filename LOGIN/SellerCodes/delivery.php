@@ -244,7 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $buyerStmt->execute();
                     $buyerResult = $buyerStmt->get_result();
                     $buyerData = $buyerResult->fetch_assoc();
-                    
+
                     if ($buyerData) {
                         // Check if notification already exists
                         $checkBuyerNotif = $conn->prepare("
@@ -254,10 +254,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $checkBuyerNotif->bind_param("ii", $buyerData['buyer_id'], $checkout_id);
                         $checkBuyerNotif->execute();
                         $checkResult = $checkBuyerNotif->get_result();
-                        
+
                         if ($checkResult->num_rows == 0) {
                             $buyerMessage = "Thank you for your order #" . $checkout_id . "! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
-                            
+
                             $insertBuyerNotif = $conn->prepare("
                                 INSERT INTO buyer_notifications 
                                 (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
@@ -270,7 +270,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 } catch (Exception $e) {
                     error_log("Buyer notification creation error: " . $e->getMessage());
                 }
-
             } else {
                 error_log('Prepare failed (checkout complete): ' . $conn->error);
             }
@@ -284,7 +283,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $buyerStmt->execute();
                     $buyerResult = $buyerStmt->get_result();
                     $buyerData = $buyerResult->fetch_assoc();
-                    
+
                     if ($buyerData) {
                         // Check if notification already exists
                         $checkBuyerNotif = $conn->prepare("
@@ -294,10 +293,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $checkBuyerNotif->bind_param("ii", $buyerData['buyer_id'], $checkout_id);
                         $checkBuyerNotif->execute();
                         $checkResult = $checkBuyerNotif->get_result();
-                        
+
                         if ($checkResult->num_rows == 0) {
                             $buyerMessage = "Your order #" . $checkout_id . " is now in transit! It's on its way to you. Please keep your phone nearby for delivery updates.";
-                            
+
                             $insertBuyerNotif = $conn->prepare("
                                 INSERT INTO buyer_notifications 
                                 (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
@@ -311,7 +310,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     error_log("Buyer notification creation error: " . $e->getMessage());
                 }
             }
-
         } else if ($new_status === 'Cancelled' && $checkout_id) {
             $checkout_sql = "UPDATE checkout SET status = 'Cancelled-order' WHERE checkout_id = ?";
             if ($checkout_stmt = $conn->prepare($checkout_sql)) {
@@ -328,6 +326,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         exit;
     }
 }
+
+
+function canAccess($feature)
+{
+    $plan = $_SESSION['plan'] ?? 'Free'; // Default to Free
+
+    $features = [
+        'Free' => ['inventory', 'orders', 'message', 'create_item'],
+        'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
+        'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
+    ];
+
+    return in_array($feature, $features[$plan]);
+}
+// 
+//disabled tools
+$plan = $_SESSION['plan'] ?? 'Free';
+$is_free = ($plan === 'Free');
 
 ?>
 
@@ -361,7 +377,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <li><a href="seller_inbox.php">Inbox</a></li>
                     <li><a href="notification.php">Notification</a></li>
                     <li><a href="delivery.php" class="active">Delivery</a></li>
-                    <li><a href="designs.php">Designs</a></li>
+                    <?php if (canAccess('designs')): ?>
+                        <li><a href="designs.php">Designs</a></li>
+                    <?php else: ?>
+                        <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                    <?php endif; ?>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
             </nav>

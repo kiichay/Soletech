@@ -405,81 +405,110 @@
     // =====================================================
     
     function updateColorOptionsWithCustom() {
-        const container = document.getElementById('colorOptions');
-        if (!container) return;
-        
-        container.innerHTML = '';
-        
-        // Regular colors
-        if (currentProduct.colors && currentProduct.colors.length > 0) {
-            currentProduct.colors.forEach(color => {
-                const div = document.createElement('div');
-                div.className = 'color-option';
-                div.style.backgroundColor = color;
-                div.title = `Color: ${color}`;
-                div.onclick = () => selectColor(div, color, false);
-                container.appendChild(div);
-            });
-        }
-        
-        // Custom color option
-        const customDiv = document.createElement('div');
-        customDiv.className = 'color-option custom-color-option';
-        customDiv.style.cssText = `
-            width: 40px; height: 40px; border: 3px dashed #654321; border-radius: 50%;
-            margin: 5px; cursor: pointer; display: inline-flex; align-items: center;
-            justify-content: center; background: linear-gradient(45deg, #f8f9fa 25%, transparent 25%),
-            linear-gradient(-45deg, #f8f9fa 25%, transparent 25%),
-            linear-gradient(45deg, transparent 75%, #f8f9fa 75%),
-            linear-gradient(-45deg, transparent 75%, #f8f9fa 75%);
-            background-size: 8px 8px; color: #654321; font-size: 8px; font-weight: bold;
-            transition: all 0.3s ease; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        `;
-        
-        customDiv.innerHTML = `
-            <div style="text-align: center; line-height: 1;">
-                <div style="font-size: 12px;">🎨</div>
-                <div style="font-size: 6px; margin-top: 2px;">CUSTOM</div>
-            </div>
-        `;
-        
-        customDiv.title = 'Request custom color';
-        customDiv.onclick = () => selectColor(customDiv, 'custom', true);
-        
-        container.appendChild(customDiv);
-        
-        selectedColor = null;
-        isCustomColor = false;
-    }
-
-    function selectColor(element, color, isCustom = false) {
-        document.querySelectorAll('.color-option').forEach(el => {
-            el.classList.remove('active');
-            el.style.transform = '';
-            el.style.boxShadow = '';
-            el.style.border = '';
+    const container = document.getElementById('colorOptions');
+    if (!container) return;
+    
+    container.innerHTML = '';
+    
+    // Add all colors from product
+    if (currentProduct.colors && Array.isArray(currentProduct.colors) && currentProduct.colors.length > 0) {
+        currentProduct.colors.forEach(function(colorValue) {
+            if (!colorValue) return;
+            
+            let colorName = '';
+            let hexColor = '';
+            
+            // Parse "ColorName|#hexvalue" format
+            if (typeof colorValue === 'string' && colorValue.includes('|')) {
+                const parts = colorValue.split('|');
+                colorName = parts[0].trim();
+                hexColor = parts[1].trim();
+            } else {
+                hexColor = colorValue;
+                colorName = colorValue;
+            }
+            
+            // Create color circle with correct hex color background
+            const div = document.createElement('div');
+            div.className = 'color-option';
+            div.style.width = '40px';
+            div.style.height = '40px';
+            div.style.borderRadius = '50%';
+            div.style.margin = '5px';
+            div.style.cursor = 'pointer';
+            div.style.border = '3px solid #ddd';
+            div.style.backgroundColor = hexColor;
+            div.style.transition = 'all 0.3s ease';
+            div.style.display = 'inline-block';
+            div.style.boxSizing = 'border-box';
+            div.title = colorName;
+            
+            div.onclick = function() {
+                selectColor(div, colorValue, false);
+            };
+            
+            container.appendChild(div);
         });
-        
-        element.classList.add('active');
-        selectedColor = color;
-        isCustomColor = isCustom;
-        
-        if (isCustom) {
-            element.style.transform = 'scale(1.15)';
-            element.style.border = '4px solid #8B4513';
-            element.style.boxShadow = '0 0 0 3px rgba(139, 69, 19, 0.3)';
-            
-            showCustomColorMessage();
-            updateCustomizationBoxForCustomColor();
-        } else {
-            element.style.transform = 'scale(1.1)';
-            element.style.border = '4px solid #654321';
-            element.style.boxShadow = '0 0 0 2px rgba(101, 67, 33, 0.3)';
-            
-            clearCustomColorMessage();
-            resetCustomizationBox();
-        }
     }
+    
+    // Add "Request Custom Color" button
+    const customDiv = document.createElement('div');
+    customDiv.className = 'color-option custom-color-option';
+    customDiv.style.cssText = `
+        width: 40px; height: 40px; border: 3px dashed #654321; border-radius: 50%;
+        margin: 5px; cursor: pointer; display: inline-flex; align-items: center;
+        justify-content: center; background: linear-gradient(45deg, #f8f9fa 25%, transparent 25%),
+        linear-gradient(-45deg, #f8f9fa 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #f8f9fa 75%),
+        linear-gradient(-45deg, transparent 75%, #f8f9fa 75%);
+        background-size: 8px 8px; color: #654321; font-size: 12px; font-weight: bold;
+        transition: all 0.3s ease; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        box-sizing: border-box;
+    `;
+    customDiv.innerHTML = '🎨';
+    customDiv.title = 'Request a custom color';
+    customDiv.onclick = function() {
+        selectColor(customDiv, 'custom', true);
+    };
+    
+    container.appendChild(customDiv);
+    selectedColor = null;
+    isCustomColor = false;
+}
+
+    function selectColor(element, color, isCustom) {
+    if (isCustom === undefined) isCustom = false;
+    
+    // Remove active state from all
+    document.querySelectorAll('.color-option').forEach(function(el) {
+        el.classList.remove('active');
+        el.style.transform = '';
+        el.style.boxShadow = '';
+        el.style.border = el.classList.contains('custom-color-option') 
+            ? '3px dashed #654321' 
+            : '3px solid #ddd';
+    });
+    
+    // Set active state
+    element.classList.add('active');
+    element.style.transform = 'scale(1.1)';
+    element.style.border = '4px solid #654321';
+    element.style.boxShadow = '0 0 0 2px rgba(101, 67, 33, 0.3)';
+    
+    selectedColor = color;
+    isCustomColor = isCustom;
+    
+    if (isCustom === true) {
+        element.style.transform = 'scale(1.15)';
+        element.style.border = '4px solid #8B4513';
+        element.style.boxShadow = '0 0 0 3px rgba(139, 69, 19, 0.3)';
+        showCustomColorMessage();
+        updateCustomizationBoxForCustomColor();
+    } else {
+        clearCustomColorMessage();
+        resetCustomizationBox();
+    }
+}
 
     function updateSizeOptions() {
         const container = document.getElementById('sizeOptions');
@@ -924,125 +953,152 @@
     }
 
     function displayCartItems(items) {
-        const container = document.getElementById('cartItems');
-        if (!container) return;
+    const container = document.getElementById('cartItems');
+    if (!container) return;
 
-        let html = `
-            <div class="select-all-section" style="padding: 12px; border-bottom: 1px solid #eee; background: #f8f9fa;">
-                <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
-                    <input type="checkbox" id="selectAllCart" class="select-all-checkbox" 
-                        onchange="window.toggleSelectAll()" style="width: 16px; height: 16px;">
-                    <span>Select All (${items.length} items)</span>
-                </label>
-            </div>
-        `;
+    let html = `
+        <div class="select-all-section" style="padding: 12px; border-bottom: 1px solid #eee; background: #f8f9fa;">
+            <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
+                <input type="checkbox" id="selectAllCart" class="select-all-checkbox" 
+                    onchange="window.toggleSelectAll()" style="width: 16px; height: 16px;">
+                <span>Select All (${items.length} items)</span>
+            </label>
+        </div>
+    `;
 
-        items.forEach(item => {
-            const isSelected = window.cartData?.selectedItems?.has(item.cart_item_id) || false;
-            const colorText = item.is_custom_color ? 'Custom Color' : item.selected_color;
-            
-            let specialRequest = '';
-            if (item.is_custom_color && item.custom_color_details) {
-                specialRequest = `
-                    <div style="font-size: 11px; color: #f57c00; margin-bottom: 6px; 
-                                font-style: italic; background: #fff3e0; padding: 4px 8px; border-radius: 4px;">
-                        Custom Color: ${escapeHtml(item.custom_color_details)}
-                    </div>`;
-            } else if (!item.is_custom_color && item.general_customization) {
-                specialRequest = `
-                    <div style="font-size: 11px; color: #8B4513; margin-bottom: 6px; 
-                                font-style: italic; background: #f9f7f4; padding: 4px 8px; border-radius: 4px;">
-                        Special Request: ${escapeHtml(item.general_customization)}
-                    </div>`;
-            }
+    items.forEach(function(item) {
+        const isSelected = window.cartData?.selectedItems?.has(item.cart_item_id) || false;
+        
+        // EXTRACT ONLY COLOR NAME - NO HEX VALUE
+        let displayColorName = '';
+        if (item.selected_color && item.selected_color.includes('|')) {
+            const colorParts = item.selected_color.split('|');
+            displayColorName = colorParts[0].trim();
+        } else if (item.selected_color === 'Custom Color') {
+            displayColorName = '🎨 Custom Color';
+        } else {
+            displayColorName = item.selected_color || 'No Color';
+        }
+        
+        let specialRequest = '';
+        if (item.is_custom_color && item.custom_color_details) {
+            specialRequest = `
+                <div style="font-size: 11px; color: #f57c00; margin-bottom: 6px; 
+                           font-style: italic; background: #fff3e0; padding: 4px 8px; border-radius: 4px;">
+                    🎨 Custom Color: ${escapeHtml(item.custom_color_details)}
+                </div>`;
+        } else if (!item.is_custom_color && item.general_customization) {
+            specialRequest = `
+                <div style="font-size: 11px; color: #8B4513; margin-bottom: 6px; 
+                           font-style: italic; background: #f9f7f4; padding: 4px 8px; border-radius: 4px;">
+                    Special Request: ${escapeHtml(item.general_customization)}
+                </div>`;
+        }
 
-            const displayPrice = Math.round(parseFloat(item.original_price || item.product_price));
-            const saleDiscount = Math.round(parseFloat(item.sale_discount) || 0);
-            const wholesaleDiscount = Math.round(parseFloat(item.wholesale_discount) || 0);
+        // FIXED CALCULATION
+        const originalPrice = parseFloat(item.original_price || item.product_price);
+        const saleDiscount = parseFloat(item.sale_discount) || 0;
+        const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
+        const quantity = parseInt(item.quantity);
 
-            let discountBadges = '';
-            if (saleDiscount > 0) {
-                discountBadges += `<span style="background: #ff6b6b; color: white; padding: 2px 8px; 
-                                          border-radius: 12px; font-size: 11px; margin-right: 4px; 
-                                          font-weight: 600;">Sale -${saleDiscount}%</span>`;
-            }
-            if (wholesaleDiscount > 0) {
-                discountBadges += `<span style="background: #4caf50; color: white; padding: 2px 8px; 
-                                          border-radius: 12px; font-size: 11px; 
-                                          font-weight: 600;">Bulk -${wholesaleDiscount}%</span>`;
-            }
+        // Calculate subtotal (original price × quantity)
+        const subtotal = originalPrice * quantity;
 
-            html += `
-                <div class="cart-item" data-item-id="${item.cart_item_id}" 
-                    style="display: flex; padding: 16px; border-bottom: 1px solid #eee; gap: 12px;">
-                    <input type="checkbox" class="cart-item-checkbox" 
-                        ${isSelected ? 'checked' : ''} 
-                        onchange="window.toggleItemSelection(${item.cart_item_id})"
-                        style="width: 16px; height: 16px; margin-top: 4px;">
-                    <img src="${escapeHtml(item.product_image)}" 
-                        alt="${escapeHtml(item.product_name)}" 
-                        onerror="this.src='./images/placeholder.jpg'"
-                        style="width: 80px; height: 80px; object-fit: cover; border-radius: 8px;">
-                    <div class="cart-item-details" style="flex: 1;">
-                        <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px;">
-                            ${escapeHtml(item.product_name)}
-                        </div>
-                        <div style="display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
-                            <span style="background: #e3f2fd; color: #1976d2; padding: 2px 8px; 
-                                        border-radius: 12px; font-size: 11px;">
-                                Size: ${escapeHtml(item.selected_size)}
-                            </span>
-                            <span style="background: #f3e5f5; color: #7b1fa2; padding: 2px 8px; 
-                                        border-radius: 12px; font-size: 11px;">
-                                ${colorText}
-                            </span>
-                        </div>
-                        ${discountBadges ? `<div style="margin-bottom: 8px;">${discountBadges}</div>` : ''}
-                        ${specialRequest}
-                        <div style="display: flex; justify-content: space-between; margin-top: 12px;">
-                            <div style="display: flex; gap: 8px; background: #f5f5f5; 
-                                       border-radius: 6px; padding: 2px;">
-                                <button onclick="window.updateItemQuantity(${item.cart_item_id}, ${item.quantity - 1})"
-                                    ${item.quantity <= 1 ? 'disabled' : ''}
-                                    style="width: 28px; height: 28px; border: none; 
-                                           background: ${item.quantity <= 1 ? '#ccc' : '#654321'}; 
-                                           color: white; border-radius: 4px; 
-                                           cursor: ${item.quantity <= 1 ? 'not-allowed' : 'pointer'};">-</button>
-                                <input type="number" value="${item.quantity}" min="1" max="${item.stock_available}"
+        // Apply sale discount
+        let priceAfterSale = originalPrice;
+        let saleDiscountAmount = 0;
+        if (saleDiscount > 0) {
+            priceAfterSale = originalPrice * (1 - saleDiscount / 100);
+            saleDiscountAmount = (originalPrice - priceAfterSale) * quantity;
+        }
+
+        // Apply bulk discount on ALREADY DISCOUNTED price
+        let finalPricePerUnit = priceAfterSale;
+        let bulkDiscountAmount = 0;
+        if (wholesaleDiscount > 0) {
+            finalPricePerUnit = priceAfterSale * (1 - wholesaleDiscount / 100);
+            bulkDiscountAmount = (priceAfterSale - finalPricePerUnit) * quantity;
+        }
+
+        // Round to 2 decimal places
+        const finalTotal = Math.round(finalPricePerUnit * quantity * 100) / 100;
+        const displayPrice = Math.round(originalPrice);
+
+        let discountBadges = '';
+        if (saleDiscount > 0) {
+            discountBadges += `<span style="background: #ff6b6b; color: white; padding: 2px 8px; 
+                                      border-radius: 12px; font-size: 11px; margin-right: 4px; 
+                                      font-weight: 600;">Sale -${Math.round(saleDiscount)}%</span>`;
+        }
+        if (wholesaleDiscount > 0) {
+            discountBadges += `<span style="background: #4caf50; color: white; padding: 2px 8px; 
+                                      border-radius: 12px; font-size: 11px; 
+                                      font-weight: 600;">Bulk -${Math.round(wholesaleDiscount)}%</span>`;
+        }
+
+        html += `
+            <div class="cart-item" data-item-id="${item.cart_item_id}" 
+                style="display: flex; padding: 16px; border-bottom: 1px solid #eee; gap: 12px;">
+                <input type="checkbox" class="cart-item-checkbox" 
+                    ${isSelected ? 'checked' : ''} 
+                    onchange="window.toggleItemSelection(${item.cart_item_id})"
+                    style="width: 16px; height: 16px; margin-top: 4px;">
+                <img src="${escapeHtml(item.product_image)}" 
+                    alt="${escapeHtml(item.product_name)}" 
+                    onerror="this.src='./images/placeholder.jpg'"
+                    style="width: 80px; height: 80px; object-fit: cover; border-radius: 8px;">
+                <div class="cart-item-details" style="flex: 1;">
+                    <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px;">
+                        ${escapeHtml(item.product_name)}
+                    </div>
+                    <div style="display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
+                        <span style="background: #e3f2fd; color: #1976d2; padding: 2px 8px; 
+                                    border-radius: 12px; font-size: 11px;">
+                            Size: ${escapeHtml(item.selected_size)}
+                        </span>
+                        <span style="background: #f3e5f5; color: #7b1fa2; padding: 2px 8px; 
+                                    border-radius: 12px; font-size: 11px;">
+                            ${escapeHtml(displayColorName)}
+                        </span>
+                    </div>
+                    ${discountBadges ? `<div style="margin-bottom: 8px;">${discountBadges}</div>` : ''}
+                    ${specialRequest}
+                    <div style="display: flex; justify-content: space-between; margin-top: 12px;">
+                        <div style="display: flex; gap: 8px; background: #f5f5f5; border-radius: 6px; padding: 2px;">
+                            <button onclick="window.updateItemQuantity(${item.cart_item_id}, ${item.quantity - 1})"
+                                ${item.quantity <= 1 ? 'disabled' : ''}
+                                style="width: 28px; height: 28px; border: none; 
+                                       background: ${item.quantity <= 1 ? '#ccc' : '#654321'}; 
+                                       color: white; border-radius: 4px; cursor: pointer; font-weight: bold;">−</button>
+                            <input type="number" value="${item.quantity}" min="1" max="${item.stock_available}"
                                 onchange="window.updateItemQuantity(${item.cart_item_id}, this.value)"
-                                style="width: 60px; height: 32px; text-align: center; 
-                                    border: 1px solid #ddd; border-radius: 4px; padding: 4px 8px;
-                                    font-size: 14px; font-weight: 600; background: white;
-                                    -moz-appearance: textfield; appearance: textfield;"
-                                onfocus="this.style.borderColor='#654321'; this.style.boxShadow='0 0 0 2px rgba(101, 67, 33, 0.1)'"
-                                onblur="this.style.borderColor='#ddd'; this.style.boxShadow='none'">
-                                <button onclick="window.updateItemQuantity(${item.cart_item_id}, ${item.quantity + 1})"
-                                    ${item.quantity >= item.stock_available ? 'disabled' : ''}
-                                    style="width: 28px; height: 28px; border: none; 
-                                           background: ${item.quantity >= item.stock_available ? '#ccc' : '#654321'}; 
-                                           color: white; border-radius: 4px; 
-                                           cursor: ${item.quantity >= item.stock_available ? 'not-allowed' : 'pointer'};">+</button>
-                            </div>
-                            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
-                                <div style="font-weight: 700; font-size: 16px; color: #654321;">
-                                    ₱${displayPrice.toLocaleString()}
-                                </div>
-                                <button onclick="window.removeCartItem(${item.cart_item_id})" 
-                                    style="background: #dc3545; color: white; border: none; 
-                                           padding: 6px 10px; border-radius: 4px; cursor: pointer; 
-                                           font-size: 12px;">Remove</button>
-                            </div>
+                                style="width: 60px; height: 32px; text-align: center; border: 1px solid #ddd; 
+                                    border-radius: 4px; font-weight: 600;">
+                            <button onclick="window.updateItemQuantity(${item.cart_item_id}, ${item.quantity + 1})"
+                                ${item.quantity >= item.stock_available ? 'disabled' : ''}
+                                style="width: 28px; height: 28px; border: none; 
+                                       background: ${item.quantity >= item.stock_available ? '#ccc' : '#654321'}; 
+                                       color: white; border-radius: 4px; cursor: pointer; font-weight: bold;">+</button>
                         </div>
-                        <div style="font-size: 10px; color: #666; margin-top: 4px;">
-                            ${item.stock_available} pcs available
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+                            <div style="font-weight: 700; font-size: 16px; color: #654321;">
+                                ₱${displayPrice.toLocaleString()}
+                            </div>
+                            <button onclick="window.removeCartItem(${item.cart_item_id})" 
+                                style="background: #dc3545; color: white; border: none; padding: 6px 10px; 
+                                       border-radius: 4px; cursor: pointer; font-size: 12px;">Remove</button>
                         </div>
                     </div>
+                    <div style="font-size: 10px; color: #666; margin-top: 4px;">
+                        ${item.stock_available} pcs available
+                    </div>
                 </div>
-            `;
-        });
+            </div>
+        `;
+    });
 
-        container.innerHTML = html;
-    }
+    container.innerHTML = html;
+}
 
     function updateItemQuantity(cartItemId, newQuantity) {
         newQuantity = parseInt(newQuantity);
@@ -1061,7 +1117,7 @@
         .then(data => {
             if (data.success) {
                 loadCartItems();
-                // ✅ NO TOAST - Just reload items
+                // NO TOAST - Just reload items
             } else {
                 throw new Error(data.message);
             }
@@ -1260,43 +1316,70 @@
     }
 
     function renderCartSummary(totals) {
-        const totalEl = document.getElementById('cartTotal');
-        const footer = document.getElementById('cartFooter');
-        const checkoutBtn = document.getElementById('btnCheckout');
+    const totalEl = document.getElementById('cartTotal');
+    const footer = document.getElementById('cartFooter');
+    const checkoutBtn = document.getElementById('btnCheckout');
 
-        let subtotal = 0;
-        let itemsCount = 0;
-        const selectedIds = window.cartData?.selectedItems ? 
-            Array.from(window.cartData.selectedItems) : [];
+    // Calculate totals with proper sequential discount
+    let originalSubtotal = 0;
+    let finalTotal = 0;
+    let itemsCount = 0;
+    const selectedIds = window.cartData?.selectedItems ? 
+        Array.from(window.cartData.selectedItems) : [];
 
-        if (window.cartData?.items) {
-            window.cartData.items.forEach(item => {
-                if (selectedIds.includes(item.cart_item_id)) {
-                    subtotal += parseFloat(item.item_subtotal) || 0;
-                    itemsCount++;
+    if (window.cartData?.items) {
+        window.cartData.items.forEach(item => {
+            if (selectedIds.includes(item.cart_item_id)) {
+                const originalPrice = parseFloat(item.original_price) || parseFloat(item.product_price) || 0;
+                const saleDiscount = parseFloat(item.sale_discount) || 0;
+                const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
+                const quantity = parseInt(item.quantity) || 1;
+
+                // Original subtotal
+                originalSubtotal += originalPrice * quantity;
+
+                // Apply sale discount
+                let priceAfterSale = originalPrice;
+                if (saleDiscount > 0) {
+                    priceAfterSale = originalPrice * (1 - saleDiscount / 100);
                 }
-            });
-        }
 
-        if (totalEl) totalEl.textContent = `₱${subtotal.toFixed(2)}`;
-        
-        if (footer) footer.style.display = 'block';
-        if (checkoutBtn) {
-            checkoutBtn.disabled = itemsCount === 0;
-            checkoutBtn.innerHTML = itemsCount > 0 ?
-                `<i class="fas fa-credit-card"></i> Checkout (${itemsCount})` :
-                'Select items to checkout';
-        }
-        
-        if (window.cartData?.totals) {
-            window.cartData.totals.subtotal = subtotal;
-            window.cartData.totals.total = subtotal;
-        }
-        
-        if (typeof setupCheckoutButton === 'function') {
-            setupCheckoutButton();
-        }
+                // Apply bulk discount on ALREADY DISCOUNTED price
+                let finalPricePerUnit = priceAfterSale;
+                if (wholesaleDiscount > 0) {
+                    finalPricePerUnit = priceAfterSale * (1 - wholesaleDiscount / 100);
+                }
+
+                // Round and add to total
+                finalTotal += Math.round(finalPricePerUnit * quantity * 100) / 100;
+                itemsCount++;
+            }
+        });
     }
+
+    // Round to 2 decimal places
+    originalSubtotal = Math.round(originalSubtotal * 100) / 100;
+    finalTotal = Math.round(finalTotal * 100) / 100;
+
+    if (totalEl) totalEl.textContent = `₱${finalTotal.toFixed(2)}`;
+    
+    if (footer) footer.style.display = 'block';
+    if (checkoutBtn) {
+        checkoutBtn.disabled = itemsCount === 0;
+        checkoutBtn.innerHTML = itemsCount > 0 ?
+            `<i class="fas fa-credit-card"></i> Checkout (${itemsCount})` :
+            'Select items to checkout';
+    }
+    
+    if (window.cartData?.totals) {
+        window.cartData.totals.subtotal = finalTotal;
+        window.cartData.totals.total = finalTotal;
+    }
+    
+    if (typeof setupCheckoutButton === 'function') {
+        setupCheckoutButton();
+    }
+}
 
     function showCartState(state, message = '') {
         const elements = {
@@ -1700,7 +1783,7 @@ async function fetchProductDataForCheckout(cartItems) {
     
     for (const item of cartItems) {
         try {
-            // ✅ USE DISCOUNT DATA ALREADY IN CART ITEM - DON'T RECALCULATE
+            // USE DISCOUNT DATA ALREADY IN CART ITEM - DON'T RECALCULATE
             const originalPrice = Math.round(parseFloat(item.original_price || item.product_price));
             const finalPrice = Math.round(parseFloat(item.product_price));
             const saleDiscount = Math.round(parseFloat(item.sale_discount) || 0);
@@ -1866,50 +1949,78 @@ function renderOrderedItems() {
     let itemsToRender = window.checkoutItems || checkoutItems || [];
     
     if (!itemsToRender || itemsToRender.length === 0) {
-        container.innerHTML = `
-            <div style="text-align: center; color: #666; padding: 20px;">
-                <p>No items selected for checkout</p>
-            </div>
-        `;
-        updateCheckoutTotals(0, 0, []);
+        container.innerHTML = `<div style="text-align: center; color: #666; padding: 20px;"><p>No items selected for checkout</p></div>`;
+        updateCheckoutTotals(0, 0, 0, 0, []);
         return;
     }
     
     let html = '';
-    let originalTotal = 0;
-    let finalTotal = 0;
+    let grandSubtotal = 0;
+    let totalSaleDiscountAmount = 0;
+    let totalBulkDiscountAmount = 0;
+    let grandTotal = 0;
     let discountDetails = [];
     
-    itemsToRender.forEach(item => {
-        const originalPrice = Math.round(parseFloat(item.original_price) || 
-                                        parseFloat(item.product_price) || 0);
-        const finalPrice = Math.round(parseFloat(item.product_price) || originalPrice);
+    itemsToRender.forEach(function(item) {
+        const originalPrice = parseFloat(item.original_price) || parseFloat(item.product_price) || 0;
+        const saleDiscount = parseFloat(item.sale_discount) || 0;
+        const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
         const quantity = parseInt(item.quantity) || 1;
 
-        originalTotal += originalPrice * quantity;
-        finalTotal += finalPrice * quantity;
+        // Sequential discount calculation
+        // Subtotal (original price × quantity)
+        const subtotal = originalPrice * quantity;
+        grandSubtotal += subtotal;
 
-        const saleDiscount = Math.round(parseFloat(item.sale_discount) || 0);
-        const wholesaleDiscount = Math.round(parseFloat(item.wholesale_discount) || 0);
+        // Apply sale discount
+        let priceAfterSale = originalPrice;
+        let saleDiscountAmount = 0;
+        if (saleDiscount > 0) {
+            priceAfterSale = originalPrice * (1 - saleDiscount / 100);
+            saleDiscountAmount = (originalPrice - priceAfterSale) * quantity;
+            totalSaleDiscountAmount += saleDiscountAmount;
+        }
+
+        // Apply bulk discount on ALREADY DISCOUNTED price
+        let finalPricePerUnit = priceAfterSale;
+        let bulkDiscountAmount = 0;
+        if (wholesaleDiscount > 0) {
+            finalPricePerUnit = priceAfterSale * (1 - wholesaleDiscount / 100);
+            bulkDiscountAmount = (priceAfterSale - finalPricePerUnit) * quantity;
+            totalBulkDiscountAmount += bulkDiscountAmount;
+        }
+
+        // Round to 2 decimal places
+        const itemTotal = Math.round(finalPricePerUnit * quantity * 100) / 100;
+        grandTotal += itemTotal;
 
         if (saleDiscount > 0 || wholesaleDiscount > 0) {
             discountDetails.push({
                 productName: item.product_name,
-                saleDiscount: saleDiscount,
-                wholesaleDiscount: wholesaleDiscount
+                saleDiscount: Math.round(saleDiscount),
+                wholesaleDiscount: Math.round(wholesaleDiscount),
+                saleAmount: Math.round(saleDiscountAmount * 100) / 100,
+                bulkAmount: Math.round(bulkDiscountAmount * 100) / 100
             });
         }
         
-        const colorText = item.is_custom_color ? 'Custom Color' : 
-                         (item.selected_color || 'Unknown Color');
+        // EXTRACT ONLY COLOR NAME - NO HEX VALUE
+        let displayColorName = '';
+        if (item.selected_color && item.selected_color.includes('|')) {
+            const colorParts = item.selected_color.split('|');
+            displayColorName = colorParts[0].trim();
+        } else if (item.selected_color === 'Custom Color') {
+            displayColorName = '🎨 Custom Color';
+        } else {
+            displayColorName = item.selected_color || 'No Color';
+        }
         
-        const requestText = item.custom_color_details || item.general_customization || 
-                           item.special_request || '';
-        let specialRequest = '';
+        const requestText = item.custom_color_details || item.general_customization || item.special_request || '';
+        let specialRequestHtml = '';
         if (requestText) {
             const bgColor = item.is_custom_color ? '#f5e6d3' : '#f9f7f4';
-            const label = item.is_custom_color ? 'Custom Color' : 'Special Request';
-            specialRequest = `
+            const label = item.is_custom_color ? '🎨 Custom Color' : 'Special Request';
+            specialRequestHtml = `
                 <div style="font-size: 11px; color: #8B4513; margin-top: 4px; font-style: italic; 
                            background: ${bgColor}; padding: 4px 8px; border-radius: 4px;">
                     ${label}: ${escapeHtml(requestText)}
@@ -1923,8 +2034,7 @@ function renderOrderedItems() {
                        margin-bottom: 8px; border-radius: 4px;">
                 <img src="${escapeHtml(item.product_image || './images/placeholder.jpg')}" 
                      alt="${escapeHtml(item.product_name)}"
-                     style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; 
-                            border: 2px solid #d4a574;"
+                     style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 2px solid #d4a574;"
                      onerror="this.src='./images/placeholder.jpg'">
                 <div style="flex: 1;">
                     <div style="font-weight: 600; margin-bottom: 6px; color: #5d4037; font-size: 14px;">
@@ -1937,98 +2047,116 @@ function renderOrderedItems() {
                         </span>
                         <span style="background: #8B4513; color: white; padding: 2px 6px; 
                                     border-radius: 10px;">
-                            ${escapeHtml(colorText)}
+                            ${escapeHtml(displayColorName)}
                         </span>
                     </div>
-                    <div style="font-size: 12px; color: #5d4037;">
+                    <div style="font-size: 12px; color: #5d4037; margin-top: 6px;">
                         <strong>Quantity:</strong> ${quantity}
                     </div>
-                    ${specialRequest}
+                    ${specialRequestHtml}
                 </div>
                 <div style="font-weight: 700; font-size: 16px; color: #8B4513; text-align: right;">
-                    ₱${originalPrice.toLocaleString()}
+                    ₱${Math.round(originalPrice).toLocaleString()}
                 </div>
             </div>
         `;
     });
     
     container.innerHTML = html;
-    updateCheckoutTotals(originalTotal, finalTotal, discountDetails);
+    
+    // Round all totals to 2 decimal places
+    grandSubtotal = Math.round(grandSubtotal * 100) / 100;
+    totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount * 100) / 100;
+    totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount * 100) / 100;
+    grandTotal = Math.round(grandTotal * 100) / 100;
+    
+    updateCheckoutTotals(grandSubtotal, totalSaleDiscountAmount, totalBulkDiscountAmount, grandTotal, discountDetails);
 }
 
-function updateCheckoutTotals(originalTotal, finalTotal, discountDetails = []) {
+function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails = []) {
     const subtotalEl = document.getElementById('checkoutSubtotal');
     const totalEl = document.getElementById('checkoutTotal');
     const discountContainer = document.getElementById('discountBreakdown');
     
-    originalTotal = Math.round(originalTotal);
-    finalTotal = Math.round(finalTotal);
-    const totalSavings = originalTotal - finalTotal;
+    // Round to 2 decimal places
+    subtotal = Math.round(subtotal * 100) / 100;
+    saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
+    bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
+    finalTotal = Math.round(finalTotal * 100) / 100;
+    
+    const totalSavings = Math.round((saleDiscountTotal + bulkDiscountTotal) * 100) / 100;
     const hasDiscount = totalSavings > 0;
     
+    // Display subtotal with brown theme
     if (subtotalEl) {
-        subtotalEl.textContent = `₱${originalTotal.toLocaleString()}`;
-        subtotalEl.style.color = '#8B4513';
-        subtotalEl.style.fontWeight = '600';
+        subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
+        subtotalEl.style.color = '#8B4513'; // Brown color
+        subtotalEl.style.fontWeight = '700';
+        subtotalEl.style.fontSize = '18px';
     }
     
+    // Display discount breakdown with brown theme
     if (hasDiscount && discountContainer) {
         let discountHTML = '';
         
-        const saleDiscounts = discountDetails.filter(d => d.saleDiscount > 0);
-        const bulkDiscounts = discountDetails.filter(d => d.wholesaleDiscount > 0);
-        
-        if (saleDiscounts.length > 0) {
-            saleDiscounts.forEach(item => {
-                discountHTML += `
-                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
-                        <span style="color: #5d4037; font-size: 13px;">
-                            Discount Sale :
-                        </span>
-                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">
-                            - ${item.saleDiscount}%
-                        </span>
-                    </div>
-                `;
-            });
+        // Show sale discount if exists
+        if (saleDiscountTotal > 0) {
+            const salePercent = discountDetails.find(d => d.saleDiscount > 0)?.saleDiscount || 0;
+            discountHTML += `
+                <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e0d0b8;">
+                    <span style="color: #6B4423; font-size: 15px; font-weight: 500;">
+                        Sale Discount (${salePercent}%):
+                    </span>
+                    <span style="color: #A0522D; font-size: 15px; font-weight: 600;">
+                        - ₱${saleDiscountTotal.toFixed(2)}
+                    </span>
+                </div>
+            `;
         }
         
-        if (bulkDiscounts.length > 0) {
-            bulkDiscounts.forEach(item => {
-                discountHTML += `
-                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
-                        <span style="color: #5d4037; font-size: 13px;">
-                            Discount Bulk :
-                        </span>
-                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">
-                            - ${item.wholesaleDiscount}%
-                        </span>
-                    </div>
-                `;
-            });
+        // Show bulk discount if exists
+        if (bulkDiscountTotal > 0) {
+            const bulkPercent = discountDetails.find(d => d.wholesaleDiscount > 0)?.wholesaleDiscount || 0;
+            discountHTML += `
+                <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e0d0b8;">
+                    <span style="color: #6B4423; font-size: 15px; font-weight: 500;">
+                        Bulk Discount (${bulkPercent}%):
+                    </span>
+                    <span style="color: #A0522D; font-size: 15px; font-weight: 600;">
+                        - ₱${bulkDiscountTotal.toFixed(2)}
+                    </span>
+                </div>
+            `;
         }
         
+        // Show total savings with green color for emphasis
         discountHTML += `
-            <div style="display: flex; justify-content: space-between; padding: 4px 0; 
-                       margin-top: 4px; border-top: 1px solid #e0d0b8;">
-                <span style="color: #8B4513; font-size: 14px; font-weight: 600;">Total Savings:</span>
-                <span style="color: #8B4513; font-size: 14px; font-weight: 700;">
-                    -₱${totalSavings.toLocaleString()}
+            <div style="display: flex; justify-content: space-between; padding: 10px 0; 
+                       background: #f5f0e8; margin: 8px -12px; padding-left: 12px; padding-right: 12px;
+                       border-radius: 4px;">
+                <span style="color: #6B4423; font-size: 16px; font-weight: 700;">
+                    Total Savings:
+                </span>
+                <span style="color: #2d7a2d; font-size: 16px; font-weight: 700;">
+                    - ₱${totalSavings.toFixed(2)}
                 </span>
             </div>
         `;
         
         discountContainer.innerHTML = discountHTML;
         discountContainer.style.display = 'block';
+        discountContainer.style.padding = '0';
+        discountContainer.style.margin = '12px 0';
     } else if (discountContainer) {
         discountContainer.style.display = 'none';
     }
     
+    // Display final total with prominent brown styling
     if (totalEl) {
-        totalEl.textContent = `₱${finalTotal.toLocaleString()}`;
-        totalEl.style.color = '#8B4513';
+        totalEl.textContent = `₱${finalTotal.toFixed(2)}`;
+        totalEl.style.color = '#8B4513'; // Rich brown
         totalEl.style.fontWeight = 'bold';
-        totalEl.style.fontSize = '20px';
+        totalEl.style.fontSize = '28px';
     }
 }
 
@@ -2234,10 +2362,32 @@ function placeOrder() {
         }
     }
 
+    // ✅ FIXED: Recalculate subtotal with proper sequential discount
     let subtotal = 0;
     itemsToOrder.forEach(item => {
-        subtotal += parseFloat(item.item_subtotal) || 0;
+        const originalPrice = parseFloat(item.original_price) || 0;
+        const saleDiscount = parseFloat(item.sale_discount) || 0;
+        const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
+        const quantity = parseInt(item.quantity) || 1;
+
+        // Apply sale discount
+        let priceAfterSale = originalPrice;
+        if (saleDiscount > 0) {
+            priceAfterSale = originalPrice * (1 - saleDiscount / 100);
+        }
+
+        // Apply bulk discount on ALREADY DISCOUNTED price
+        let finalPricePerUnit = priceAfterSale;
+        if (wholesaleDiscount > 0) {
+            finalPricePerUnit = priceAfterSale * (1 - wholesaleDiscount / 100);
+        }
+
+        // Round to 2 decimal places and accumulate
+        subtotal += Math.round(finalPricePerUnit * quantity * 100) / 100;
     });
+
+    // Round final subtotal to 2 decimal places
+    subtotal = Math.round(subtotal * 100) / 100;
 
     const orderItems = itemsToOrder.map(item => ({
         product_id: parseInt(item.product_id || item.shoe_id) || 0,

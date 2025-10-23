@@ -6,6 +6,24 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+// Let's assume $_SESSION['plan'] is already set from DB (like "Free", "Premium", or "Enterprise")
+function canAccess($feature)
+{
+    $plan = $_SESSION['plan'] ?? 'Free'; // Default to Free
+
+    $features = [
+        'Free' => ['inventory', 'orders', 'message', 'create_item'],
+        'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
+        'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
+    ];
+
+    return in_array($feature, $features[$plan]);
+}
+// 
+//disabled tools
+$plan = $_SESSION['plan'] ?? 'Free';
+$is_free = ($plan === 'Free');
+
 ?>
 
 <!DOCTYPE html>
@@ -44,7 +62,11 @@ if (!isset($_SESSION['user_id'])) {
                     <li><a href="seller_inbox.php">Inbox</a></li>
                     <li><a href="notification.php">Notification</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
-                    <li><a href="designs.php">Designs</a></li>
+                    <?php if (canAccess('designs')): ?>
+                        <li><a href="designs.php">Designs</a></li>
+                    <?php else: ?>
+                        <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                    <?php endif; ?>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
             </nav>
@@ -52,241 +74,233 @@ if (!isset($_SESSION['user_id'])) {
         <div class="row-container">
             <div class="container">
                 <div class="statistics-container">
-                    <h1>Statistics</h1>
-                    <div class="reports-tab">
-                        <button class="tab-btn" onclick="Statistics('sales-container')">Sales</button>
-                        <button class="tab-btn" onclick="Statistics('income')">Income</button>
-                        <button class="tab-btn" onclick="Statistics('inventory')">Inventory</button>
-                    </div>
-                    <div class="date-month">
-                        <span class="date-label">Select Month:</span>
-                        <input type="month" onchange="filterByMonth(this.value)" id="eventDate" name="eventDate">
-                    </div>
-                    <div class="row-column" style="display: flex; flex-direction: row;">
-                        <table id="salesTable"
-                            class="tab-content sales-container hidden">
-                        </table>
-
-                        <!-- Chart wrapper (hidden initially) -->
-                        <div id="chartWrapper"
-                            class="tab-content sales-container hidden">
-                            <canvas id="myChart"></canvas>
+                    <?php if ($is_free): ?>
+                        <div onclick="openSubscriptionModal()"
+                            style="height: 500px; display: flex; justify-content: center; align-items: center; background-color: #c0b6b7ff; color: #83121dff; border: 2px solid #f5c6cb; font-size: 20px; font-weight: 600; text-align: center; cursor: pointer; border-radius: 10px;">
+                            This feature is not available.<br>Upgrade to access Statistics.
                         </div>
-                    </div>
+                    <?php else: ?>
+                        <h1>Statistics</h1>
 
-                    <div id="incomeTable"
-                        class="tab-content income hidden">
-                        <canvas id="myBar"></canvas>
-                        <div class="income-summary">
-                            <div class="income-card">
-                                <p>COMPLETED ORDERS</p>
-                                <h1 id="completed-orders"></h1>
-                            </div>
-                            <div class="income-card">
-                                <p>LAST MONTH INCOME</p>
-                                <h1 id="last-income"></h1>
-                            </div>
-                            <div class="income-card">
-                                <p>MONTH INCOME</p>
-                                <h1 id="current-income"></h1>
+                        <div class="reports-tab">
+                            <button class="tab-btn" onclick="Statistics('sales-container')">Sales</button>
+                            <button class="tab-btn" onclick="Statistics('income')">Income</button>
+                            <button class="tab-btn" onclick="Statistics('inventory')">Inventory</button>
+                        </div>
+
+                        <div class="date-month">
+                            <span class="date-label">Select Month:</span>
+                            <input type="month" onchange="filterByMonth(this.value)" id="eventDate" name="eventDate">
+                        </div>
+
+                        <div class="row-column" style="display: flex; flex-direction: row;">
+                            <table id="salesTable" class="tab-content sales-container hidden"></table>
+
+                            <div id="chartWrapper" class="tab-content sales-container hidden">
+                                <canvas id="myChart"></canvas>
                             </div>
                         </div>
-                    </div>
 
-                    <?php
-                    // Define safe default values to avoid warnings
-                    $inventory_stats = $inventory_stats ?? [
-                        'total_items' => 0,
-                        'in_stock' => 0,
-                        'low_stock' => 0,
-                        'out_of_stock' => 0,
-                        'total_value' => 0,
-                        'low_stock_value' => 0
-                    ];
-
-                    $stock_in = $stock_in ?? ['item_quantity' => 0];
-                    $out_delivery = $out_delivery ?? ['out_delivery' => 0];
-                    $out_pickup = $out_pickup ?? ['out_pickup' => 0];
-                    $stockout_items = $stockout_items ?? [];
-                    ?>
-
-                    <div id="inventoryTable" class="tab-content inventory inventory-section">
-                        <div id="inventoryContent">
-                            <!-- Stock Levels Section -->
-                            <div class="inventory-block levels-block">
-                                <h3>Stock Levels</h3>
-                                <div class="levels-grid">
-                                    <div class="level-card level-total">
-                                        <div id="total-items" class="level-value">
-                                            <?= number_format($inventory_stats['total_items']) ?>
-                                        </div>
-                                        <div class="level-label">Total Items</div>
-                                    </div>
-                                    <div class="level-card level-instock">
-                                        <div id="in-stock" class="level-value">
-                                            <?= number_format($inventory_stats['in_stock']) ?>
-                                        </div>
-                                        <div class="level-label">In Stock</div>
-                                    </div>
-                                    <div class="level-card level-lowstock">
-                                        <div id="low-stock" class="level-value">
-                                            <?= number_format($inventory_stats['low_stock']) ?>
-                                        </div>
-                                        <div class="level-label">Low Stock</div>
-                                    </div>
-                                    <div class="level-card level-outstock">
-                                        <div id="out-of-stock" class="level-value">
-                                            <?= number_format($inventory_stats['out_of_stock']) ?>
-                                        </div>
-                                        <div class="level-label">Out of Stock</div>
-                                    </div>
+                        <div id="incomeTable" class="tab-content income hidden">
+                            <canvas id="myBar"></canvas>
+                            <div class="income-summary">
+                                <div class="income-card">
+                                    <p>COMPLETED ORDERS</p>
+                                    <h1 id="completed-orders"></h1>
+                                </div>
+                                <div class="income-card">
+                                    <p>LAST MONTH INCOME</p>
+                                    <h1 id="last-income"></h1>
+                                </div>
+                                <div class="income-card">
+                                    <p>MONTH INCOME</p>
+                                    <h1 id="current-income"></h1>
                                 </div>
                             </div>
+                        </div>
 
-                            <!-- Stock Movement Section -->
-                            <div class="inventory-block movement-block">
-                                <h3>Stock Movement</h3>
-                                <div class="movement-in">
-                                    <h4 class="movement-in-title">Incoming Stock</h4>
-                                    <div class="movement-row">
-                                        <span class="movement-label">Production:</span>
-                                        <span id="production-in" class="movement-value">
-                                            +<?= number_format($stock_in['item_quantity']) ?>
-                                        </span>
-                                    </div>
-                                </div>
-                                <div class="movement-out">
-                                    <h4 class="movement-out-title">Outgoing Stock</h4>
-                                    <div class="movement-row">
-                                        <span class="movement-label">Delivered:</span>
-                                        <span id="consumption-out" class="movement-value">
-                                            -<?= number_format($out_delivery['out_delivery']) ?>
-                                        </span>
-                                    </div>
-                                    <div class="movement-row">
-                                        <span class="movement-label">Picked up:</span>
-                                        <span id="transfers-out" class="movement-value">
-                                            -<?= number_format($out_pickup['out_pickup']) ?>
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
+                        <?php
+                        $inventory_stats = $inventory_stats ?? [
+                            'total_items' => 0,
+                            'in_stock' => 0,
+                            'low_stock' => 0,
+                            'out_of_stock' => 0,
+                            'total_value' => 0,
+                            'low_stock_value' => 0
+                        ];
 
-                            <!-- Inventory Value Section -->
-                            <div class="inventory-block value-block">
-                                <h3>Inventory Value</h3>
-                                <div class="value-total">
-                                    <div id="total-value" class="value-main">
-                                        ₱<?= number_format($inventory_stats['total_value'], 2) ?>
-                                    </div>
-                                    <div class="value-label">Total Value</div>
-                                </div>
-                                <div class="value-row">
-                                    <span class="value-label">Low Stock Value:</span>
-                                    <span id="low-stock-value" class="value-low">
-                                        ₱<?= number_format($inventory_stats['low_stock_value'], 2) ?>
-                                    </span>
-                                </div>
-                                <div class="value-row">
-                                    <span class="value-label">Dead Stock:</span>
-                                    <span id="dead-stock-value" class="value-dead">
-                                        ₱<?= number_format($inventory_stats['total_value'] * 0.05, 2) ?>
-                                    </span>
-                                </div>
-                            </div>
+                        $stock_in = $stock_in ?? ['item_quantity' => 0];
+                        $out_delivery = $out_delivery ?? ['out_delivery' => 0];
+                        $out_pickup = $out_pickup ?? ['out_pickup' => 0];
+                        $stockout_items = $stockout_items ?? [];
+                        ?>
 
-                            <!-- Stockouts Section -->
-                            <div class="inventory-block stockout-block">
-                                <h3>Stockouts</h3>
-                                <div id="stockouts-list" class="stockouts-list">
-                                    <?php if (empty($stockout_items)): ?>
-                                        <div class="stockouts-empty">
-                                            No items out of stock
-                                        </div>
-                                    <?php else: ?>
-                                        <?php foreach ($stockout_items as $index => $item): ?>
-                                            <div class="stockout-row <?= $index < count($stockout_items) - 1 ? 'stockout-border' : ''; ?>">
-                                                <div>
-                                                    <div class="stockout-name">
-                                                        <?= htmlspecialchars($item['shoe_name']) ?>
-                                                    </div>
-                                                    <div class="stockout-sku">
-                                                        SKU: <?= htmlspecialchars($item['sku'] ?? 'N/A') ?>
-                                                    </div>
-                                                </div>
-                                                <div class="stockout-date">
-                                                    <?= !empty($item['created_at']) ? date('M j', strtotime($item['created_at'])) : '' ?>
-                                                </div>
+                        <div id="inventoryTable" class="tab-content inventory inventory-section">
+                            <div id="inventoryContent">
+                                <div class="inventory-block levels-block">
+                                    <h3>Stock Levels</h3>
+                                    <div class="levels-grid">
+                                        <div class="level-card level-total">
+                                            <div id="total-items" class="level-value">
+                                                <?= number_format($inventory_stats['total_items']) ?>
                                             </div>
-                                        <?php endforeach; ?>
-                                    <?php endif; ?>
+                                            <div class="level-label">Total Items</div>
+                                        </div>
+                                        <div class="level-card level-instock">
+                                            <div id="in-stock" class="level-value">
+                                                <?= number_format($inventory_stats['in_stock']) ?>
+                                            </div>
+                                            <div class="level-label">In Stock</div>
+                                        </div>
+                                        <div class="level-card level-lowstock">
+                                            <div id="low-stock" class="level-value">
+                                                <?= number_format($inventory_stats['low_stock']) ?>
+                                            </div>
+                                            <div class="level-label">Low Stock</div>
+                                        </div>
+                                        <div class="level-card level-outstock">
+                                            <div id="out-of-stock" class="level-value">
+                                                <?= number_format($inventory_stats['out_of_stock']) ?>
+                                            </div>
+                                            <div class="level-label">Out of Stock</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="inventory-block movement-block">
+                                    <h3>Stock Movement</h3>
+                                    <div class="movement-in">
+                                        <h4 class="movement-in-title">Incoming Stock</h4>
+                                        <div class="movement-row">
+                                            <span class="movement-label">Production:</span>
+                                            <span id="production-in" class="movement-value">
+                                                +<?= number_format($stock_in['item_quantity']) ?>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="movement-out">
+                                        <h4 class="movement-out-title">Outgoing Stock</h4>
+                                        <div class="movement-row">
+                                            <span class="movement-label">Delivered:</span>
+                                            <span id="consumption-out" class="movement-value">
+                                                -<?= number_format($out_delivery['out_delivery']) ?>
+                                            </span>
+                                        </div>
+                                        <div class="movement-row">
+                                            <span class="movement-label">Picked up:</span>
+                                            <span id="transfers-out" class="movement-value">
+                                                -<?= number_format($out_pickup['out_pickup']) ?>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="inventory-block value-block">
+                                    <h3>Inventory Value</h3>
+                                    <div class="value-total">
+                                        <div id="total-value" class="value-main">
+                                            ₱<?= number_format($inventory_stats['total_value'], 2) ?>
+                                        </div>
+                                        <div class="value-label">Total Value</div>
+                                    </div>
+                                    <div class="value-row">
+                                        <span class="value-label">Low Stock Value:</span>
+                                        <span id="low-stock-value" class="value-low">
+                                            ₱<?= number_format($inventory_stats['low_stock_value'], 2) ?>
+                                        </span>
+                                    </div>
+                                    <div class="value-row">
+                                        <span class="value-label">Dead Stock:</span>
+                                        <span id="dead-stock-value" class="value-dead">
+                                            ₱<?= number_format($inventory_stats['total_value'] * 0.05, 2) ?>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="inventory-block stockout-block">
+                                    <h3>Stockouts</h3>
+                                    <div id="stockouts-list" class="stockouts-list">
+                                        <?php if (empty($stockout_items)): ?>
+                                            <div class="stockouts-empty">No items out of stock</div>
+                                        <?php else: ?>
+                                            <?php foreach ($stockout_items as $index => $item): ?>
+                                                <div class="stockout-row <?= $index < count($stockout_items) - 1 ? 'stockout-border' : ''; ?>">
+                                                    <div>
+                                                        <div class="stockout-name"><?= htmlspecialchars($item['shoe_name']) ?></div>
+                                                        <div class="stockout-sku">SKU: <?= htmlspecialchars($item['sku'] ?? 'N/A') ?></div>
+                                                    </div>
+                                                    <div class="stockout-date">
+                                                        <?= !empty($item['created_at']) ? date('M j', strtotime($item['created_at'])) : '' ?>
+                                                    </div>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-
-
+                    <?php endif; ?>
                 </div>
 
 
-                <div class="lastest-order-container">
-                    <h1 class="latest-order-title">Latest order</h1>
-                    <table id="latest-Order">
-                    </table>
-                </div>
-            </div>
-            <div class="container-column">
-                <div class="subscription-container">
-                    <h1>Subscription</h1>
-                    <!-- Replaced inline subscription content with modal trigger -->
-                    <div id="subscription-summary">
-                        <div id="current-plan-summary" class="current-plan-summary">
-                            <div class="plan-summary-label">Current Plan</div>
-                            <div id="plan-name-summary" class="plan-summary-name">Loading...</div>
-                            <div id="plan-price-summary" class="plan-summary-price"></div>
-                            <div id="next-billing-summary" class="plan-summary-billing"></div>
-                        </div>
-                        <button id="manage-subscription-btn" class="btn-primary" onclick="openSubscriptionModal()">
-                            Manage Subscription
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Added subscription modal -->
-                <div id="subscription-modal" class="modal" style="display: none;">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h2>Manage Subscription</h2>
-                            <span class="close" onclick="closeSubscriptionModal()">&times;</span>
-                        </div>
-                        <div class="modal-body">
-                            <div id="current-plan" class="modal-current-plan">
-                                <div class="modal-plan-info">
-                                    <div class="modal-plan-label">Current Plan</div>
-                                    <div id="plan-name" class="modal-plan-name">Loading...</div>
-                                    <div id="plan-price" class="modal-plan-price"></div>
-                                    <div id="next-billing" class="modal-plan-billing"></div>
-                                </div>
-                                <div id="plan-actions" class="modal-plan-actions">
-                                    <button id="upgrade-btn" class="btn-primary" onclick="showPlans()">View Plans</button>
-                                    <button id="cancel-btn" class="btn-danger" onclick="cancelSubscription()">Cancel</button>
-                                </div>
-                            </div>
-
-                            <div id="plans-list" style="display: none;">
-                                <h3 class="modal-plans-title">Available Plans</h3>
-                                <div id="plans-container"></div>
-                                <button class="btn-secondary" onclick="hidePlans()">Back to Current Plan</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="to-be-pickup-container">
-                    <h1 class="pickup-title">To Be Pickup</h1>
-                    <table id="to-be-pickup"></table>
-                </div>
+            <div class="lastest-order-container">
+                <h1 class="latest-order-title">Latest order</h1>
+                <table id="latest-Order">
+                </table>
             </div>
         </div>
+        <div class="container-column">
+            <div class="subscription-container">
+                <h1>Subscription</h1>
+                <!-- Replaced inline subscription content with modal trigger -->
+                <div id="subscription-summary">
+                    <div id="current-plan-summary" class="current-plan-summary">
+                        <div class="plan-summary-label">Current Plan</div>
+                        <div id="plan-name-summary" class="plan-summary-name">Loading...</div>
+                        <div id="plan-price-summary" class="plan-summary-price"></div>
+                        <div id="next-billing-summary" class="plan-summary-billing"></div>
+                    </div>
+                    <button id="manage-subscription-btn" class="btn-primary" onclick="openSubscriptionModal()">
+                        Manage Subscription
+                    </button>
+                </div>
+            </div>
+
+            <!-- Added subscription modal -->
+            <div id="subscription-modal" class="modal" style="display: none;">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2>Manage Subscription</h2>
+                        <span class="close" onclick="closeSubscriptionModal()">&times;</span>
+                    </div>
+                    <div class="modal-body">
+                        <div id="current-plan" class="modal-current-plan">
+                            <div class="modal-plan-info">
+                                <div class="modal-plan-label">Current Plan</div>
+                                <div id="plan-name" class="modal-plan-name">Loading...</div>
+                                <div id="plan-price" class="modal-plan-price"></div>
+                                <div id="next-billing" class="modal-plan-billing"></div>
+                            </div>
+                            <div id="plan-actions" class="modal-plan-actions">
+                                <button id="upgrade-btn" class="btn-primary" onclick="showPlans()">View Plans</button>
+                                <button id="cancel-btn" class="btn-danger" onclick="cancelSubscription()">Cancel</button>
+                            </div>
+                        </div>
+
+                        <div id="plans-list" style="display: none;">
+                            <h3 class="modal-plans-title">Available Plans</h3>
+                            <div id="plans-container"></div>
+                            <button class="btn-secondary" onclick="hidePlans()">Back to Current Plan</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="to-be-pickup-container">
+                <h1 class="pickup-title">To Be Pickup</h1>
+                <table id="to-be-pickup"></table>
+            </div>
+        </div>
+    </div>
     </div>
 </body>
 

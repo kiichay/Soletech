@@ -1,4 +1,4 @@
-// buyer-checkout.js
+// buyer-checkout.js 
 
 // Track current order and ratings
 let currentOrderId = null;
@@ -19,19 +19,13 @@ let reorderReviewCarouselInterval = null;
 const REORDER_ADDRESS_KEY = 'reorder_saved_address';
 
 
-// ========================================
 // Load orders when page opens
-// ========================================
-
 document.addEventListener('DOMContentLoaded', function() {
     fetchOrders('pending');
     filterOrders('pending');
 });
 
-// ========================================
 // Get orders from server
-// ========================================
-
 function fetchOrders(status) {
     const container = document.getElementById(status + '-orders');
     
@@ -67,10 +61,7 @@ function fetchOrders(status) {
     });
 }
 
-// ========================================
 // Display orders on page
-// ========================================
-
 function renderOrders(status, orders) {
     const container = document.getElementById(status + '-orders');
     
@@ -159,10 +150,7 @@ function renderOrders(status, orders) {
     }
 }
 
-// ========================================
 // Switch between order tabs
-// ========================================
-
 function filterOrders(status) {
     console.log('Filtering orders for status:', status);
     
@@ -190,10 +178,7 @@ function filterOrders(status) {
     }
 }
 
-// ========================================
 // Format date for pickup/delivery
-// ========================================
-
 function formatPayMethodDate(dateString) {
     if (!dateString) return '';
     
@@ -213,10 +198,7 @@ function formatPayMethodDate(dateString) {
     }
 }
 
-// ========================================
 // Open order details popup
-// ========================================
-
 function openCheckoutModal(orderId) {
     currentOrderId = orderId;
     const orderData = ordersData[orderId];
@@ -340,19 +322,13 @@ function openCheckoutModal(orderId) {
     document.body.style.overflow = 'hidden';
 }
 
-// ========================================
 // Close order details popup
-// ========================================
-
 function closeCheckoutModal() {
     document.getElementById('orderModal').classList.remove('show');
     document.body.style.overflow = 'auto';
 }
 
-// ========================================
 // Open cancel order popup
-// ========================================
-
 function openCancelModal() {
     closeCheckoutModal();
     document.getElementById('cancelModal').classList.add('show');
@@ -367,19 +343,13 @@ function openCancelModal() {
     });
 }
 
-// ========================================
 // Close cancel popup
-// ========================================
-
 function closeCancelModal() {
     document.getElementById('cancelModal').classList.remove('show');
     document.body.style.overflow = 'auto';
 }
 
-// ========================================
 // Track selected cancel reason
-// ========================================
-
 document.addEventListener('DOMContentLoaded', function() {
     const cancelReasons = document.querySelectorAll('input[name="cancel_reason"]');
     const confirmBtn = document.getElementById('confirmCancelBtn');
@@ -399,10 +369,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-// ========================================
-// Send cancel request to server
-// ========================================
 
+// Send cancel request to server
 function confirmCancelOrder() {
     if (!selectedCancelReason) {
         alert('Please select a reason for cancellation');
@@ -434,18 +402,12 @@ function confirmCancelOrder() {
     });
 }
 
-// ========================================
 // Start cancel process
-// ========================================
-
 function cancelOrder() {
     openCancelModal();
 }
 
-// ========================================
 // Mark order as received
-// ========================================
-
 function markAsReceived() {
     if (!currentOrderId) {
         alert('No order selected');
@@ -477,10 +439,7 @@ function markAsReceived() {
     });
 }
 
-// ========================================
 // Open rating popup
-// ========================================
-
 function openRatingModal() {
     closeCheckoutModal();
     document.getElementById('ratingModal').classList.add('show');
@@ -492,19 +451,14 @@ function openRatingModal() {
     document.getElementById('rating-comment').value = '';
 }
 
-// ========================================
 // Close rating popup
-// ========================================
-
 function closeRatingModal() {
     document.getElementById('ratingModal').classList.remove('show');
     document.body.style.overflow = 'auto';
 }
 
-// ========================================
-// Handle star clicks
-// ========================================
 
+// Handle star clicks
 document.querySelectorAll('.star').forEach(star => {
     star.addEventListener('click', function() {
         currentRating = parseInt(this.dataset.rating);
@@ -519,10 +473,7 @@ document.querySelectorAll('.star').forEach(star => {
     });
 });
 
-// ========================================
 // Star hover effects
-// ========================================
-
 document.addEventListener('DOMContentLoaded', function() {
     const stars = document.querySelectorAll('.star');
     
@@ -546,10 +497,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-// ========================================
 // Update star colors
-// ========================================
-
 function updateStarDisplay(rating) {
     document.querySelectorAll('.star').forEach((star, index) => {
         if (index < rating) {
@@ -559,10 +507,6 @@ function updateStarDisplay(rating) {
         }
     });
 }
-
-// ========================================
-// Submit rating to server
-// ========================================
 
 // Submit rating to server
 function submitRating() {
@@ -622,10 +566,7 @@ function submitRating() {
     });
 }
 
-// ========================================
 // Show notification message
-// ========================================
-
 function showToast(message, type = 'success') {
     const existingToast = document.querySelector('.toast-notification');
     if (existingToast) {
@@ -707,10 +648,8 @@ function showToast(message, type = 'success') {
 
 window.showToast = showToast;
 
-// ========================================
-// Close popup when clicking outside
-// ========================================
 
+// Close popup when clicking outside
 document.querySelectorAll('.modal').forEach(modal => {
     modal.addEventListener('click', function(e) {
         if (e.target === this) {
@@ -720,9 +659,9 @@ document.querySelectorAll('.modal').forEach(modal => {
     });
 });
 
-// ========================================
+
 // REORDER SYSTEM STARTS HERE
-// ========================================
+
 
 // Click reorder button
 window.reorderProduct = async function() {
@@ -934,51 +873,12 @@ function updateReorderRating() {
 }
 
 // Update stock display
-// function updateReorderStock() {
-//     if (!currentReorderProduct) return;
-    
-//     const stockEl = document.getElementById('reorderStockQuantity');
-//     if (stockEl) stockEl.textContent = currentReorderProduct.stock;
-    
-//     const qtyInput = document.getElementById('reorderQuantity');
-//     if (qtyInput) {
-//         qtyInput.value = 1;
-//         qtyInput.max = currentReorderProduct.stock;
-//         qtyInput.disabled = currentReorderProduct.stock === 0;
-//     }
-    
-//     const cartBtn = document.querySelector('.reorder-btn-cart');
-//     const buyBtn = document.querySelector('.reorder-btn-buy');
-    
-//     if (currentReorderProduct.stock === 0) {
-//         if (cartBtn) {
-//             cartBtn.disabled = true;
-//             cartBtn.textContent = 'OUT OF STOCK';
-//         }
-//         if (buyBtn) {
-//             buyBtn.disabled = true;
-//             buyBtn.textContent = 'OUT OF STOCK';
-//         }
-//     } else {
-//         if (cartBtn) {
-//             cartBtn.disabled = false;
-//             cartBtn.innerHTML = '🛒 ADD TO CART';
-//         }
-//         if (buyBtn) {
-//             buyBtn.disabled = false;
-//             buyBtn.textContent = 'BUY NOW';
-//         }
-//     }
-// }
-
 function updateReorderStock() {
     if (!currentReorderProduct) return;
     
-    // Update stock quantity display
     const stockEl = document.getElementById('reorderStockQuantity');
     if (stockEl) stockEl.textContent = currentReorderProduct.stock;
     
-    // Update quantity input
     const qtyInput = document.getElementById('reorderQuantity');
     if (qtyInput) {
         qtyInput.value = 1;
@@ -986,39 +886,30 @@ function updateReorderStock() {
         qtyInput.disabled = currentReorderProduct.stock === 0;
     }
     
-    // Get buttons
     const cartBtn = document.querySelector('.reorder-btn-cart');
     const buyBtn = document.querySelector('.reorder-btn-buy');
     
-    // Handle sold out state
     if (currentReorderProduct.stock === 0) {
-        // Disable cart button with gray styling
         if (cartBtn) {
             cartBtn.disabled = true;
             cartBtn.textContent = 'OUT OF STOCK';
             cartBtn.style.backgroundColor = '#cccccc';
             cartBtn.style.color = '#666666';
             cartBtn.style.cursor = 'not-allowed';
-            // cartBtn.style.opacity = '0.7';
             cartBtn.style.border = 'none';
             cartBtn.style.pointerEvents = 'none';
         }
         
-        // Disable buy button with gray styling
         if (buyBtn) {
             buyBtn.disabled = true;
             buyBtn.textContent = 'OUT OF STOCK';
             buyBtn.style.backgroundColor = '#cccccc';
             buyBtn.style.color = '#666666';
             buyBtn.style.cursor = 'not-allowed';
-            // buyBtn.style.opacity = '0.7';
             buyBtn.style.border = 'none';
             buyBtn.style.pointerEvents = 'none';
         }
-    } 
-    // Handle available stock state
-    else {
-        // Reset cart button to normal
+    } else {
         if (cartBtn) {
             cartBtn.disabled = false;
             cartBtn.innerHTML = '🛒 ADD TO CART';
@@ -1030,7 +921,6 @@ function updateReorderStock() {
             cartBtn.style.pointerEvents = 'auto';
         }
         
-        // Reset buy button to normal
         if (buyBtn) {
             buyBtn.disabled = false;
             buyBtn.textContent = 'BUY NOW';
@@ -1748,6 +1638,7 @@ function resetReorderModalState() {
     });
 }
 
+
 // Open reorder checkout modal
 function openReorderCheckoutModal() {
     const modal = document.getElementById('reorderCheckoutModal');
@@ -1764,8 +1655,16 @@ function openReorderCheckoutModal() {
     document.body.style.overflow = 'hidden';
     
     setTimeout(() => renderReorderOrderedItems(), 50);
-    setTimeout(() => loadReorderSavedAddress(), 100);
-    setTimeout(() => setupReorderAddressForm(), 150);
+    setTimeout(() => setupReorderAddressForm(), 100);
+    
+    //  AUTO-LOAD SAVED ADDRESS
+    setTimeout(() => {
+        const savedAddress = loadReorderSavedAddress();
+        if (savedAddress) {
+            console.log('Saved address auto-loaded');
+            // showToast('Previous address loaded!', 'info');
+        }
+    }, 200);
 }
 
 // Close reorder checkout modal
@@ -1797,36 +1696,74 @@ function renderReorderOrderedItems() {
     console.log('📦 Rendering reorder items:', reorderCheckoutItems);
     
     let html = '';
-    let originalTotal = 0;
-    let finalTotal = 0;
+    let grandSubtotal = 0;
+    let totalSaleDiscountAmount = 0;
+    let totalBulkDiscountAmount = 0;
+    let grandTotal = 0;
     let discountDetails = [];
     
-    reorderCheckoutItems.forEach(item => {
-        const originalPrice = Math.round(parseFloat(item.original_price) || 0);
-        const finalPrice = Math.round(parseFloat(item.product_price) || 0);
+    reorderCheckoutItems.forEach(function(item) {
+        const originalPrice = parseFloat(item.original_price) || parseFloat(item.product_price) || 0;
+        const saleDiscount = parseFloat(item.sale_discount) || 0;
+        const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
         const quantity = parseInt(item.quantity) || 1;
-        
-        originalTotal += originalPrice * quantity;
-        finalTotal += finalPrice * quantity;
-        
-        const saleDiscount = Math.round(parseFloat(item.sale_discount) || 0);
-        const wholesaleDiscount = Math.round(parseFloat(item.wholesale_discount) || 0);
-        
+
+        // Sequential discount calculation
+        // Subtotal (original price × quantity)
+        const subtotal = originalPrice * quantity;
+        grandSubtotal += subtotal;
+
+        // Apply sale discount
+        let priceAfterSale = originalPrice;
+        let saleDiscountAmount = 0;
+        if (saleDiscount > 0) {
+            priceAfterSale = originalPrice * (1 - saleDiscount / 100);
+            saleDiscountAmount = (originalPrice - priceAfterSale) * quantity;
+            totalSaleDiscountAmount += saleDiscountAmount;
+        }
+
+        // Apply bulk discount on ALREADY DISCOUNTED price
+        let finalPricePerUnit = priceAfterSale;
+        let bulkDiscountAmount = 0;
+        if (wholesaleDiscount > 0) {
+            finalPricePerUnit = priceAfterSale * (1 - wholesaleDiscount / 100);
+            bulkDiscountAmount = (priceAfterSale - finalPricePerUnit) * quantity;
+            totalBulkDiscountAmount += bulkDiscountAmount;
+        }
+
+        // Round to 2 decimal places
+        const itemTotal = Math.round(finalPricePerUnit * quantity * 100) / 100;
+        grandTotal += itemTotal;
+
         if (saleDiscount > 0 || wholesaleDiscount > 0) {
             discountDetails.push({
                 productName: item.product_name,
-                saleDiscount: saleDiscount,
-                wholesaleDiscount: wholesaleDiscount
+                saleDiscount: Math.round(saleDiscount),
+                wholesaleDiscount: Math.round(wholesaleDiscount),
+                saleAmount: Math.round(saleDiscountAmount * 100) / 100,
+                bulkAmount: Math.round(bulkDiscountAmount * 100) / 100
             });
         }
         
-        const colorText = item.is_custom_color ? 'Custom Color' : item.selected_color;
+        const displayPrice = Math.round(originalPrice);
+        
+        // EXTRACT ONLY COLOR NAME - NO HEX VALUE
+        let displayColorName = '';
+        if (item.selected_color && item.selected_color.includes('|')) {
+            const colorParts = item.selected_color.split('|');
+            displayColorName = colorParts[0].trim();
+        } else if (item.selected_color === 'Custom Color') {
+            displayColorName = '🎨 Custom Color';
+        } else {
+            displayColorName = item.selected_color || 'No Color';
+        }
+        
         const requestText = item.custom_color_details || item.general_customization || '';
         
         let specialRequest = '';
         if (requestText) {
             const bgColor = item.is_custom_color ? '#f5e6d3' : '#f9f7f4';
-            const label = item.is_custom_color ? 'Custom Color' : 'Special Request';
+            const label = item.is_custom_color ? '🎨 Custom Color' : 'Special Request';
             specialRequest = `
                 <div style="font-size: 11px; color: #8B4513; margin-top: 4px; font-style: italic; 
                            background: ${bgColor}; padding: 4px 8px; border-radius: 4px;">
@@ -1842,175 +1779,124 @@ function renderReorderOrderedItems() {
                 <div class="reorder-ordered-product-info">
                     <div class="reorder-ordered-product-name">${escapeHtml(item.product_name)}</div>
                     <div class="reorder-ordered-product-variant">
-                        <span style="background: #e3f2fd; color: #1976d2; padding: 2px 8px; border-radius: 12px;">
+                        <span style="background: #d4a574; color: white; padding: 2px 8px; 
+                                    border-radius: 12px; margin-right: 4px; font-size: 11px;">
                             Size: ${escapeHtml(item.selected_size)}
                         </span>
-                        <span style="background: #f3e5f5; color: #7b1fa2; padding: 2px 8px; border-radius: 12px;">
-                            ${colorText}
+                        <span style="background: #8B4513; color: white; padding: 2px 8px; 
+                                    border-radius: 12px; font-size: 11px;">
+                            ${escapeHtml(displayColorName)}
                         </span>
                     </div>
                     ${specialRequest}
                     <div class="reorder-ordered-product-qty">Qty: ${quantity}x</div>
                 </div>
-                <div class="reorder-ordered-product-price">₱${originalPrice.toLocaleString()}</div>
+                <div class="reorder-ordered-product-price">₱${displayPrice.toLocaleString()}</div>
             </div>
         `;
     });
     
     container.innerHTML = html;
-    updateReorderCheckoutTotals(originalTotal, finalTotal, discountDetails);
+    
+    // Round all totals to 2 decimal places
+    grandSubtotal = Math.round(grandSubtotal * 100) / 100;
+    totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount * 100) / 100;
+    totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount * 100) / 100;
+    grandTotal = Math.round(grandTotal * 100) / 100;
+    
+    updateReorderCheckoutTotals(grandSubtotal, totalSaleDiscountAmount, totalBulkDiscountAmount, grandTotal, discountDetails);
 }
 
 // Update checkout totals
-function updateReorderCheckoutTotals(originalTotal, finalTotal, discountDetails = []) {
+function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails = []) {
     const subtotalEl = document.getElementById('reorderCheckoutSubtotal');
     const totalEl = document.getElementById('reorderCheckoutTotal');
     const discountContainer = document.getElementById('reorderDiscountBreakdown');
     
-    originalTotal = Math.round(originalTotal);
-    finalTotal = Math.round(finalTotal);
-    const totalSavings = originalTotal - finalTotal;
+    // Round to 2 decimal places
+    subtotal = Math.round(subtotal * 100) / 100;
+    saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
+    bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
+    finalTotal = Math.round(finalTotal * 100) / 100;
+    
+    const totalSavings = Math.round((saleDiscountTotal + bulkDiscountTotal) * 100) / 100;
     const hasDiscount = totalSavings > 0;
     
-    if (subtotalEl) subtotalEl.textContent = `₱${originalTotal.toLocaleString()}`;
+    // Display subtotal with brown theme
+    if (subtotalEl) {
+        subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
+        subtotalEl.style.color = '#8B4513'; // Brown color
+        subtotalEl.style.fontWeight = '700';
+        subtotalEl.style.fontSize = '18px';
+    }
     
+    // Display discount breakdown with brown theme
     if (hasDiscount && discountContainer) {
         let discountHTML = '';
         
-        const saleDiscounts = discountDetails.filter(d => d.saleDiscount > 0);
-        const bulkDiscounts = discountDetails.filter(d => d.wholesaleDiscount > 0);
-        
-        if (saleDiscounts.length > 0) {
-            saleDiscounts.forEach(item => {
-                discountHTML += `
-                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
-                        <span style="color: #5d4037; font-size: 13px;">Discount Sale:</span>
-                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">- ${item.saleDiscount}%</span>
-                    </div>
-                `;
-            });
+        // Show sale discount if exists
+        if (saleDiscountTotal > 0) {
+            const salePercent = discountDetails.find(d => d.saleDiscount > 0)?.saleDiscount || 0;
+            discountHTML += `
+                <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e0d0b8;">
+                    <span style="color: #6B4423; font-size: 15px; font-weight: 500;">
+                        Sale Discount (${salePercent}%):
+                    </span>
+                    <span style="color: #A0522D; font-size: 15px; font-weight: 600;">
+                        - ₱${saleDiscountTotal.toFixed(2)}
+                    </span>
+                </div>
+            `;
         }
         
-        if (bulkDiscounts.length > 0) {
-            bulkDiscounts.forEach(item => {
-                discountHTML += `
-                    <div style="display: flex; justify-content: space-between; padding: 4px 0;">
-                        <span style="color: #5d4037; font-size: 13px;">Discount Bulk:</span>
-                        <span style="color: #8B4513; font-size: 13px; font-weight: 600;">- ${item.wholesaleDiscount}%</span>
-                    </div>
-                `;
-            });
+        // Show bulk discount if exists
+        if (bulkDiscountTotal > 0) {
+            const bulkPercent = discountDetails.find(d => d.wholesaleDiscount > 0)?.wholesaleDiscount || 0;
+            discountHTML += `
+                <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e0d0b8;">
+                    <span style="color: #6B4423; font-size: 15px; font-weight: 500;">
+                        Bulk Discount (${bulkPercent}%):
+                    </span>
+                    <span style="color: #A0522D; font-size: 15px; font-weight: 600;">
+                        - ₱${bulkDiscountTotal.toFixed(2)}
+                    </span>
+                </div>
+            `;
         }
         
+        // Show total savings with green color for emphasis
         discountHTML += `
-            <div style="display: flex; justify-content: space-between; padding: 4px 0; margin-top: 4px; border-top: 1px solid #e0d0b8;">
-                <span style="color: #8B4513; font-size: 14px; font-weight: 600;">Total Savings:</span>
-                <span style="color: #8B4513; font-size: 14px; font-weight: 700;">-₱${totalSavings.toLocaleString()}</span>
+            <div style="display: flex; justify-content: space-between; padding: 10px 0; 
+                       background: #f5f0e8; margin: 8px -12px; padding-left: 12px; padding-right: 12px;
+                       border-radius: 4px;">
+                <span style="color: #6B4423; font-size: 16px; font-weight: 700;">
+                    Total Savings:
+                </span>
+                <span style="color: #2d7a2d; font-size: 16px; font-weight: 700;">
+                    - ₱${totalSavings.toFixed(2)}
+                </span>
             </div>
         `;
         
         discountContainer.innerHTML = discountHTML;
         discountContainer.style.display = 'block';
+        discountContainer.style.padding = '0';
+        discountContainer.style.margin = '12px 0';
     } else if (discountContainer) {
         discountContainer.style.display = 'none';
     }
     
-    if (totalEl) totalEl.textContent = `₱${finalTotal.toLocaleString()}`;
-}
-
-// Setup address form
-function setupReorderAddressForm() {
-    setupReorderLocationDropdowns();
-    
-    const form = document.getElementById('reorderAddressForm');
-    if (form) {
-        form.onsubmit = function(e) {
-            e.preventDefault();
-            saveReorderAddress();
-            return false;
-        };
-    }
-    
-    const phoneInput = document.getElementById('reorderPhoneNumber');
-    if (phoneInput) {
-        phoneInput.addEventListener('input', function(e) {
-            let value = e.target.value.replace(/\D/g, '');
-            if (value.length > 11) value = value.slice(0, 11);
-            e.target.value = value;
-        });
-        phoneInput.setAttribute('maxlength', '11');
+    // Display final total with prominent brown styling
+    if (totalEl) {
+        totalEl.textContent = `₱${finalTotal.toFixed(2)}`;
+        totalEl.style.color = '#8B4513'; // Rich brown
+        totalEl.style.fontWeight = 'bold';
+        totalEl.style.fontSize = '28px';
     }
 }
 
-// Setup location dropdowns
-function setupReorderLocationDropdowns() {
-    fetch("https://psgc.gitlab.io/api/regions/")
-        .then(response => response.json())
-        .then(data => {
-            populateReorderSelect(document.getElementById('reorderRegion'), data, 'Select Region');
-        });
-    
-    const regionSelect = document.getElementById('reorderRegion');
-    if (regionSelect) {
-        regionSelect.addEventListener('change', (e) => {
-            const code = e.target.value;
-            if (code) {
-                fetch(`https://psgc.gitlab.io/api/regions/${code}/provinces/`)
-                    .then(response => response.json())
-                    .then(data => {
-                        populateReorderSelect(document.getElementById('reorderProvince'), data, 'Select Province');
-                        populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
-                        populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
-                    });
-            }
-        });
-    }
-    
-    const provinceSelect = document.getElementById('reorderProvince');
-    if (provinceSelect) {
-        provinceSelect.addEventListener('change', (e) => {
-            const code = e.target.value;
-            if (code) {
-                fetch(`https://psgc.gitlab.io/api/provinces/${code}/cities-municipalities/`)
-                    .then(response => response.json())
-                    .then(data => {
-                        populateReorderSelect(document.getElementById('reorderCity'), data, 'Select City');
-                        populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
-                    });
-            }
-        });
-    }
-    
-    const citySelect = document.getElementById('reorderCity');
-    if (citySelect) {
-        citySelect.addEventListener('change', (e) => {
-            const code = e.target.value;
-            if (code) {
-                fetch(`https://psgc.gitlab.io/api/cities-municipalities/${code}/barangays/`)
-                    .then(response => response.json())
-                    .then(data => {
-                        populateReorderSelect(document.getElementById('reorderBarangay'), data, 'Select Barangay');
-                    });
-            }
-        });
-    }
-}
 
-// Populate select dropdown
-function populateReorderSelect(selectElement, data, placeholder) {
-    if (!selectElement) return;
-    selectElement.innerHTML = `<option value="">${placeholder}</option>`;
-    if (data) {
-        data.forEach(item => {
-            const option = document.createElement('option');
-            option.value = item.code;
-            option.textContent = item.name;
-            selectElement.appendChild(option);
-        });
-    }
-}
-
-// Save address to local storage
+// SAVE ADDRESS FUNCTIONALITY
 function saveReorderAddress() {
     const addressData = {
         fullName: document.getElementById('reorderFullName')?.value?.trim() || '',
@@ -2035,41 +1921,427 @@ function saveReorderAddress() {
         savedAt: new Date().toISOString()
     };
     
-    localStorage.setItem(REORDER_ADDRESS_KEY, JSON.stringify(addressData));
+    // Save to localStorage
+    try {
+        localStorage.setItem(REORDER_ADDRESS_KEY, JSON.stringify(addressData));
+        console.log(' Address saved to localStorage');
+    } catch (error) {
+        console.error('❌ Failed to save to localStorage:', error);
+    }
+    
+    // Backup to cookie (expires in 30 days)
+    try {
+        const expires = new Date();
+        expires.setTime(expires.getTime() + (30 * 24 * 60 * 60 * 1000));
+        document.cookie = `${REORDER_ADDRESS_KEY}=${encodeURIComponent(JSON.stringify(addressData))};expires=${expires.toUTCString()};path=/`;
+        console.log(' Address saved to cookie');
+    } catch (error) {
+        console.error('❌ Failed to save to cookie:', error);
+    }
+    
+    showToast('Address saved successfully!', 'success');
+    
     return addressData;
 }
 
-// Load saved address
+
+// LOAD SAVED ADDRESS
 function loadReorderSavedAddress() {
-    const savedData = localStorage.getItem(REORDER_ADDRESS_KEY);
-    if (!savedData) return null;
+    let addressData = null;
     
+    // Try loading from localStorage first
     try {
-        const addressData = JSON.parse(savedData);
-        
-        if (addressData.fullName) {
-            const fullNameField = document.getElementById('reorderFullName');
-            if (fullNameField) fullNameField.value = addressData.fullName;
+        const savedData = localStorage.getItem(REORDER_ADDRESS_KEY);
+        if (savedData) {
+            addressData = JSON.parse(savedData);
+            console.log(' Loaded address from localStorage');
         }
-        
-        if (addressData.phoneNumber) {
-            const phoneField = document.getElementById('reorderPhoneNumber');
-            if (phoneField) phoneField.value = addressData.phoneNumber;
-        }
-        
-        if (addressData.streetAddress) {
-            const streetField = document.getElementById('reorderStreetAddress');
-            if (streetField) streetField.value = addressData.streetAddress;
-        }
-        
-        return addressData;
     } catch (error) {
-        console.error('Error loading saved address:', error);
+        console.error('❌ Failed to load from localStorage:', error);
+    }
+    
+    // Fallback to cookie if localStorage failed
+    if (!addressData) {
+        try {
+            const cookieAddress = getAddressCookie(REORDER_ADDRESS_KEY);
+            if (cookieAddress) {
+                addressData = cookieAddress;
+                console.log('Loaded address from cookie');
+            }
+        } catch (error) {
+            console.error('❌ Failed to load from cookie:', error);
+        }
+    }
+    
+    // If no saved address found, return null
+    if (!addressData) {
+        console.log('ℹNo saved address found');
         return null;
+    }
+    
+    // Fill in the form fields
+    if (addressData.fullName) {
+        const fullNameField = document.getElementById('reorderFullName');
+        if (fullNameField) fullNameField.value = addressData.fullName;
+    }
+    
+    if (addressData.phoneNumber) {
+        const phoneField = document.getElementById('reorderPhoneNumber');
+        if (phoneField) phoneField.value = addressData.phoneNumber;
+    }
+    
+    if (addressData.streetAddress) {
+        const streetField = document.getElementById('reorderStreetAddress');
+        if (streetField) streetField.value = addressData.streetAddress;
+    }
+    
+    // Load location cascade (Region -> Province -> City -> Barangay)
+    loadReorderLocationCascade(addressData);
+    
+    console.log('Address loaded and form filled');
+    return addressData;
+}
+
+
+// LOAD LOCATION CASCADE
+async function loadReorderLocationCascade(addressData) {
+    try {
+        // Wait for regions to load first
+        await fetchReorderRegions();
+        
+        // Set region and load provinces
+        if (addressData.region && addressData.region.code) {
+            const regionSelect = document.getElementById('reorderRegion');
+            if (regionSelect) {
+                regionSelect.value = addressData.region.code;
+                
+                // Wait for provinces to load
+                await fetchReorderProvinces(addressData.region.code);
+                
+                // Set province and load cities
+                if (addressData.province && addressData.province.code) {
+                    const provinceSelect = document.getElementById('reorderProvince');
+                    if (provinceSelect) {
+                        provinceSelect.value = addressData.province.code;
+                        
+                        // Wait for cities to load
+                        await fetchReorderCities(addressData.province.code);
+                        
+                        // Set city and load barangays
+                        if (addressData.city && addressData.city.code) {
+                            const citySelect = document.getElementById('reorderCity');
+                            if (citySelect) {
+                                citySelect.value = addressData.city.code;
+                                
+                                // Wait for barangays to load
+                                await fetchReorderBarangays(addressData.city.code);
+                                
+                                // Set barangay
+                                if (addressData.barangay && addressData.barangay.code) {
+                                    const barangaySelect = document.getElementById('reorderBarangay');
+                                    if (barangaySelect) {
+                                        barangaySelect.value = addressData.barangay.code;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        console.log('✅ Location cascade loaded successfully');
+    } catch (error) {
+        console.error('❌ Error loading location cascade:', error);
     }
 }
 
-// Toggle address section
+
+// FETCH LOCATION DATA
+function fetchReorderRegions() {
+    return new Promise((resolve, reject) => {
+        fetch("https://psgc.gitlab.io/api/regions/")
+            .then(response => response.json())
+            .then(data => {
+                populateReorderSelect(document.getElementById('reorderRegion'), data, 'Select Region');
+                resolve(data);
+            })
+            .catch(error => {
+                console.error('Error fetching regions:', error);
+                reject(error);
+            });
+    });
+}
+
+function fetchReorderProvinces(regionCode) {
+    return new Promise((resolve, reject) => {
+        fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`)
+            .then(response => response.json())
+            .then(data => {
+                populateReorderSelect(document.getElementById('reorderProvince'), data, 'Select Province');
+                populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
+                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+                resolve(data);
+            })
+            .catch(error => {
+                console.error('Error fetching provinces:', error);
+                reject(error);
+            });
+    });
+}
+
+function fetchReorderCities(provinceCode) {
+    return new Promise((resolve, reject) => {
+        fetch(`https://psgc.gitlab.io/api/provinces/${provinceCode}/cities-municipalities/`)
+            .then(response => response.json())
+            .then(data => {
+                populateReorderSelect(document.getElementById('reorderCity'), data, 'Select City');
+                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+                resolve(data);
+            })
+            .catch(error => {
+                console.error('Error fetching cities:', error);
+                reject(error);
+            });
+    });
+}
+
+function fetchReorderBarangays(cityCode) {
+    return new Promise((resolve, reject) => {
+        fetch(`https://psgc.gitlab.io/api/cities-municipalities/${cityCode}/barangays/`)
+            .then(response => response.json())
+            .then(data => {
+                populateReorderSelect(document.getElementById('reorderBarangay'), data, 'Select Barangay');
+                resolve(data);
+            })
+            .catch(error => {
+                console.error('Error fetching barangays:', error);
+                reject(error);
+            });
+    });
+}
+
+
+// POPULATE SELECT DROPDOWN
+function populateReorderSelect(selectElement, data, placeholder) {
+    if (!selectElement) return;
+    selectElement.innerHTML = `<option value="">${placeholder}</option>`;
+    if (data) {
+        data.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item.code;
+            option.textContent = item.name;
+            selectElement.appendChild(option);
+        });
+    }
+}
+
+
+// GET ADDRESS FROM COOKIE
+function getAddressCookie(name) {
+    const nameEQ = name + "=";
+    const ca = document.cookie.split(';');
+    for (let i = 0; i < ca.length; i++) {
+        let c = ca[i];
+        while (c.charAt(0) === ' ') c = c.substring(1);
+        if (c.indexOf(nameEQ) === 0) {
+            try {
+                return JSON.parse(decodeURIComponent(c.substring(nameEQ.length)));
+            } catch (e) {
+                console.error('Error parsing cookie:', e);
+                return null;
+            }
+        }
+    }
+    return null;
+}
+
+
+// SETUP ADDRESS FORM
+function setupReorderAddressForm() {
+    // Setup location dropdowns with event listeners
+    setupReorderLocationDropdowns();
+    
+    // Setup form submission
+    const form = document.getElementById('reorderAddressForm');
+    if (form) {
+        form.onsubmit = function(e) {
+            e.preventDefault();
+            saveReorderAddress();
+            return false;
+        };
+    }
+    
+    // Setup phone number validation
+    const phoneInput = document.getElementById('reorderPhoneNumber');
+    if (phoneInput) {
+        phoneInput.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            if (value.length > 11) value = value.slice(0, 11);
+            e.target.value = value;
+            
+            // Visual feedback
+            if (value.length > 0 && value.length < 11) {
+                e.target.style.borderColor = '#ffc107';
+            } else if (value.length === 11 && isValidPhilippineNumber(value)) {
+                e.target.style.borderColor = '#28a745';
+            } else if (value.length === 11) {
+                e.target.style.borderColor = '#dc3545';
+            } else {
+                e.target.style.borderColor = '#e9ecef';
+            }
+        });
+        
+        phoneInput.setAttribute('maxlength', '11');
+        phoneInput.setAttribute('pattern', '[0-9]{11}');
+        phoneInput.setAttribute('placeholder', '09XXXXXXXXX');
+    }
+    
+    // Add "Save Address" button
+    addSaveAddressButton();
+}
+
+
+// ADD SAVE ADDRESS BUTTON
+function addSaveAddressButton() {
+    const addressForm = document.getElementById('reorderAddressForm');
+    if (!addressForm) return;
+    
+    // Check if button already exists
+    if (document.getElementById('btnSaveReorderAddress')) return;
+    
+    const saveBtn = document.createElement('button');
+    saveBtn.id = 'btnSaveReorderAddress';
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn-save-address';
+    // saveBtn.textContent = '💾 Save Address for Next Time';
+    // saveBtn.style.cssText = `
+    //     width: 100%;
+    //     padding: 12px;
+    //     background: #28a745;
+    //     color: white;
+    //     border: none;
+    //     border-radius: 6px;
+    //     cursor: pointer;
+    //     font-size: 14px;
+    //     font-weight: 600;
+    //     margin-top: 15px;
+    //     transition: background 0.3s ease;
+    // `;
+    
+    saveBtn.addEventListener('mouseover', function() {
+        this.style.background = '#218838';
+    });
+    
+    saveBtn.addEventListener('mouseout', function() {
+        this.style.background = '#28a745';
+    });
+    
+    saveBtn.onclick = function() {
+        if (validateReorderAddress()) {
+            saveReorderAddress();
+        } else {
+            showToast('Please fill in all address fields first', 'warning');
+        }
+    };
+    
+    addressForm.appendChild(saveBtn);
+}
+
+
+// VALIDATE ADDRESS
+function validateReorderAddress() {
+    const fullName = document.getElementById('reorderFullName')?.value?.trim();
+    const phoneNumber = document.getElementById('reorderPhoneNumber')?.value?.trim();
+    const region = document.getElementById('reorderRegion')?.value;
+    const province = document.getElementById('reorderProvince')?.value;
+    const city = document.getElementById('reorderCity')?.value;
+    const barangay = document.getElementById('reorderBarangay')?.value;
+    const streetAddress = document.getElementById('reorderStreetAddress')?.value?.trim();
+    
+    if (!fullName || !phoneNumber || !region || !province || !city || !barangay || !streetAddress) {
+        return false;
+    }
+    
+    if (phoneNumber.length !== 11 || !isValidPhilippineNumber(phoneNumber)) {
+        return false;
+    }
+    
+    return true;
+}
+
+
+// VALIDATE PHILIPPINE PHONE NUMBER
+function isValidPhilippineNumber(phoneNumber) {
+    const cleaned = phoneNumber.replace(/\D/g, '');
+    if (cleaned.length !== 11 || !cleaned.startsWith('09')) return false;
+    
+    const validPrefixes = [
+        '0813', '0817', '0905', '0906', '0915', '0916', '0917', '0926', '0927', '0935', '0936', 
+        '0945', '0953', '0954', '0955', '0956', '0965', '0966', '0967', '0975', '0976', '0977', 
+        '0978', '0979', '0995', '0996', '0997', '0908', '0909', '0910', '0912', '0918', '0919', 
+        '0920', '0921', '0928', '0929', '0930', '0938', '0939', '0946', '0947', '0948', '0949', 
+        '0950', '0951', '0961', '0962', '0963', '0964', '0968', '0969', '0970', '0971', '0980', 
+        '0981', '0989', '0992', '0993', '0994', '0998', '0999', '0922', '0923', '0924', '0925', 
+        '0931', '0932', '0933', '0934', '0940', '0941', '0942', '0943', '0895', '0896', '0897', 
+        '0898', '0991'
+    ];
+    
+    const prefix = cleaned.substring(0, 4);
+    return validPrefixes.includes(prefix);
+}
+
+
+// SETUP LOCATION DROPDOWNS
+function setupReorderLocationDropdowns() {
+    // Load regions on page load
+    fetchReorderRegions();
+    
+    // Region change event
+    const regionSelect = document.getElementById('reorderRegion');
+    if (regionSelect) {
+        regionSelect.addEventListener('change', (e) => {
+            const code = e.target.value;
+            if (code) {
+                fetchReorderProvinces(code);
+            } else {
+                populateReorderSelect(document.getElementById('reorderProvince'), null, 'Select Province');
+                populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
+                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+            }
+        });
+    }
+    
+    // Province change event
+    const provinceSelect = document.getElementById('reorderProvince');
+    if (provinceSelect) {
+        provinceSelect.addEventListener('change', (e) => {
+            const code = e.target.value;
+            if (code) {
+                fetchReorderCities(code);
+            } else {
+                populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
+                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+            }
+        });
+    }
+    
+    // City change event
+    const citySelect = document.getElementById('reorderCity');
+    if (citySelect) {
+        citySelect.addEventListener('change', (e) => {
+            const code = e.target.value;
+            if (code) {
+                fetchReorderBarangays(code);
+            } else {
+                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+            }
+        });
+    }
+}
+
+
+// TOGGLE ADDRESS SECTION
 window.toggleReorderAddressSection = function() {
     const paymentSelect = document.getElementById('reorderPaymentMethod');
     const addressSection = document.getElementById('reorderAddressForm');
@@ -2090,7 +2362,8 @@ window.toggleReorderAddressSection = function() {
     }
 };
 
-// Show pickup location info
+
+// SHOW PICKUP INFO
 function showReorderPickupInfo() {
     hideReorderPickupInfo();
     
@@ -2188,14 +2461,15 @@ function showReorderPickupInfo() {
     paymentMethodContainer.insertAdjacentElement('afterend', pickupInfo);
 }
 
-// Hide pickup info
+
+// HIDE PICKUP INFO
 function hideReorderPickupInfo() {
     const pickupInfo = document.getElementById('reorderPickupLocationInfo');
     if (pickupInfo) pickupInfo.remove();
 }
 
-// Place reorder order
-// Place reorder order
+
+// PLACE REORDER ORDER
 window.placeReorderOrder = function() {
     console.log('📦 Place Order clicked');
     
@@ -2213,7 +2487,7 @@ window.placeReorderOrder = function() {
         return;
     }
     
-    // Get buyer ID - FIXED VERSION
+    // Get buyer ID
     const buyerId = document.getElementById('reorderBuyerId')?.value || 
                     document.querySelector('[data-buyer-id]')?.dataset.buyerId ||
                     window.currentBuyerId || 
@@ -2269,19 +2543,42 @@ window.placeReorderOrder = function() {
             return;
         }
         
-        if (phoneNumber.length !== 11) {
+        if (phoneNumber.length !== 11 || !isValidPhilippineNumber(phoneNumber)) {
             showToast('Invalid Philippine phone number', 'error');
             document.getElementById('reorderPhoneNumber')?.focus();
             return;
         }
+        
+        //SAVE ADDRESS BEFORE ORDER
+        saveReorderAddress();
     }
     
-    if (isDelivery) saveReorderAddress();
-    
+    // Recalculate subtotal with proper sequential discount
     let subtotal = 0;
     reorderCheckoutItems.forEach(item => {
-        subtotal += parseFloat(item.item_subtotal) || 0;
+        const originalPrice = parseFloat(item.original_price) || 0;
+        const saleDiscount = parseFloat(item.sale_discount) || 0;
+        const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
+        const quantity = parseInt(item.quantity) || 1;
+
+        //Apply sale discount
+        let priceAfterSale = originalPrice;
+        if (saleDiscount > 0) {
+            priceAfterSale = originalPrice * (1 - saleDiscount / 100);
+        }
+
+        //Apply bulk discount on ALREADY DISCOUNTED price
+        let finalPricePerUnit = priceAfterSale;
+        if (wholesaleDiscount > 0) {
+            finalPricePerUnit = priceAfterSale * (1 - wholesaleDiscount / 100);
+        }
+
+        //Round to 2 decimal places and accumulate
+        subtotal += Math.round(finalPricePerUnit * quantity * 100) / 100;
     });
+
+    // Round final subtotal to 2 decimal places
+    subtotal = Math.round(subtotal * 100) / 100;
     
     const orderItems = reorderCheckoutItems.map(item => ({
         product_id: parseInt(item.product_id) || 0,
@@ -2364,7 +2661,8 @@ window.placeReorderOrder = function() {
     });
 };
 
-// Load product reviews
+
+// LOAD PRODUCT REVIEWS
 function loadReorderProductReviews(productId) {
     const productDetails = document.querySelector('.reorder-product-details');
     if (!productDetails) return;
@@ -2403,7 +2701,8 @@ function loadReorderProductReviews(productId) {
         });
 }
 
-// Show product reviews
+
+// SHOW PRODUCT REVIEWS
 function showReorderReviews(reviews, averageRating) {
     const container = document.getElementById('reorderReviewsContainer');
     if (!container) return;
@@ -2493,7 +2792,8 @@ function showReorderReviews(reviews, averageRating) {
     }
 }
 
-// Initialize review carousel
+
+// INITIALIZE REVIEW CAROUSEL
 function initializeReorderReviewCarousel(totalSlides) {
     let currentSlide = 0;
     const slides = document.querySelectorAll('.reorder-review-slide');
@@ -2528,20 +2828,23 @@ function initializeReorderReviewCarousel(totalSlides) {
     reorderReviewCarouselInterval = setInterval(nextSlide, 5000);
 }
 
-// Create star rating display
+
+// CREATE STAR RATING
 function createReorderStars(rating) {
     const fullStars = Math.floor(rating);
     const emptyStars = 5 - fullStars;
     return '★'.repeat(fullStars) + '☆'.repeat(emptyStars);
 }
 
-// Format review date
+
+// FORMAT REVIEW DATE
 function formatReorderDate(dateString) {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-// Get reviewer initials
+
+// GET REVIEWER INITIALS
 function getReorderInitials(name) {
     if (!name || name === 'Anonymous') return 'A';
     const parts = name.split(' ');
@@ -2549,7 +2852,8 @@ function getReorderInitials(name) {
     return name[0];
 }
 
-// Parse JSON safely
+
+// UTILITY FUNCTIONS
 function parseJSON(jsonString, fallback = []) {
     try {
         if (!jsonString || jsonString === 'null' || jsonString === 'undefined') {
@@ -2562,7 +2866,6 @@ function parseJSON(jsonString, fallback = []) {
     }
 }
 
-// Convert RGB to HEX
 function rgbToHex(rgb) {
     if (!rgb || !rgb.includes('rgb')) return rgb;
     
@@ -2576,7 +2879,6 @@ function rgbToHex(rgb) {
     return `#${r}${g}${b}`;
 }
 
-// Escape HTML to prevent XSS
 function escapeHtml(text) {
     if (!text) return '';
     const map = {
@@ -2589,7 +2891,8 @@ function escapeHtml(text) {
     return text.replace(/[&<>"']/g, m => map[m]);
 }
 
-// Setup modal close listeners
+
+// MODAL CLOSE LISTENERS
 document.addEventListener('DOMContentLoaded', function() {
     const modal = document.getElementById('reorderProductModal');
     if (modal) {
@@ -2620,4 +2923,4 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
-console.log('✅ Buyer Checkout & Reorder System - Complete & Ready');
+console.log('Buyer Checkout & Reorder System with Save Address - Complete & Ready');
