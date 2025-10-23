@@ -4,7 +4,10 @@ import { useState } from "react"
 import { Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 
-const ForgotPasswordModal = ({ visible, onClose }) => {
+const ForgotPasswordModal = ({ visible, onClose }: {
+  visible: boolean;
+  onClose: () => void;
+}) => {
   const [email, setEmail] = useState("")
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState("")
@@ -21,7 +24,7 @@ const ForgotPasswordModal = ({ visible, onClose }) => {
 
     try {
       // Replace with your actual API endpoint
-      const response = await fetch("https://your-api.com/forgot-password", {
+      const response = await fetch("http://192.168.1.10:8000/API/forgot_password.php", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
