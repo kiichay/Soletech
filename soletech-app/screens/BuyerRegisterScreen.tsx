@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#fff",
   },
-  imageText: { fontSize: 12, color: "#4a2c2a", marginTop: 5, fontWeight: "500" },
+  imageText: { fontSize: 10, color: "#4a2c2a", marginTop: 5, fontWeight: "500" },
   profileImage: {
     width: 120,
     height: 120,
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: "#fff",
     borderRadius: 12,
-    padding: 14,
+    padding: 12,
     marginBottom: 20,
     fontSize: 16,
     color: "#4a2c2a",

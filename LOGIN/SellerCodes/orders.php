@@ -132,22 +132,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     }
 
                     // Update stock for each item and record stock out
-                    foreach ($orderItems as $item) {
-                        // Reduce stock in items table
-                        $updateStmt = $conn->prepare("
-                            UPDATE items 
-                            SET shoe_stock = shoe_stock - ? 
-                            WHERE shoe_id = ? AND seller_id = ?
-                        ");
-                        $updateStmt->execute([$item['quantity'], $item['product_id'], $seller_Id]);
+                    // foreach ($orderItems as $item) {
+                    //     // Reduce stock in items table
+                    //     $updateStmt = $conn->prepare("
+                    //         UPDATE items 
+                    //         SET shoe_stock = shoe_stock - ? 
+                    //         WHERE shoe_id = ? AND seller_id = ?
+                    //     ");
+                    //     $updateStmt->execute([$item['quantity'], $item['product_id'], $seller_Id]);
 
-                        // Record stock out in stock_in_out table
-                        $stockOutStmt = $conn->prepare("
-                            INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at) 
-                            VALUES (?, ?, 'OUT', ?, NOW())
-                        ");
-                        $stockOutStmt->execute([$item['product_id'], $seller_Id, $item['quantity']]);
-                    }
+                    //     // Record stock out in stock_in_out table
+                    //     $stockOutStmt = $conn->prepare("
+                    //         INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at) 
+                    //         VALUES (?, ?, 'OUT', ?, NOW())
+                    //     ");
+                    //     $stockOutStmt->execute([$item['product_id'], $seller_Id, $item['quantity']]);
+                    // }
 
                     // Update order status to accepted
                     $statusStmt = $conn->prepare("UPDATE checkout SET status = 'To Receive' WHERE checkout_id = ?");

@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#fff",
   },
-  imageText: { fontSize: 12, color: "#4a2c2a", marginTop: 5, fontWeight: "500" },
+  imageText: { fontSize: 10, color: "#4a2c2a", marginTop: 5, fontWeight: "500" },
   profileImage: { width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderColor: "#4a2c2a" },
   fileButton: {
     flexDirection: "row",

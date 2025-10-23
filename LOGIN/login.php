@@ -15,6 +15,7 @@ unset($_SESSION['success']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,6 +25,7 @@ unset($_SESSION['success']);
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 </head>
+
 <body>
     <div class="main-container">
         <div class="branding-container">
@@ -37,18 +39,20 @@ unset($_SESSION['success']);
             <h2>Login</h2>
 
             <?php if ($success): ?>
-              <div style="background:#d4edda; color:#155724; padding:10px; border-radius:6px; margin-bottom:15px; text-align:center;">
-                <?= htmlspecialchars($success) ?>
-              </div>
+                <div style="background:#d4edda; color:#155724; padding:10px; border-radius:6px; margin-bottom:15px; text-align:center;">
+                    <?= htmlspecialchars($success) ?>
+                </div>
             <?php endif; ?>
             <?php if (isset($_GET['error']) && $_GET['error'] == 1): ?>
-                <p class="error-message">Invalid username or password. Please try again.</p>
+                <p class="error-message" style="color: #db0909ff;">Invalid username or password. Please try again.</p>
+            <?php endif; ?>
+            <?php if (isset($_GET['error']) && $_GET['error'] == 2): ?>
+                <p class="error-message" style="color: #db0909ff;">Your account is not verified. Please contact the administrator.</p>
+            <?php endif; ?>
+            <?php if (isset($_GET['status']) && $_GET['status'] == 'success'): ?>
+                <p class=" success-message">Registration successful! Please log in.</p>
             <?php endif; ?>
 
-            <?php if (isset($_GET['status']) && $_GET['status'] == 'success'): ?>
-                <p class="success-message">Registration successful! Please log in.</p>
-            <?php endif; ?>
-            
             <form action="login_process.php" method="post">
                 <label for="username">Username :</label>
                 <input type="text" id="username" name="username" placeholder="Username" required>
@@ -64,14 +68,14 @@ unset($_SESSION['success']);
                 <button type="submit">Login</button>
             </form>
 
-           <div class="forgot-pass">
+            <div class="forgot-pass">
                 <a href="#" id="forgot-link">Forgot Password?</a>
-           </div>
+            </div>
 
 
             <div class="signup-section">
                 <p>Don't have an account? <a href="#" id="signup-link">Signup</a></p>
-                
+
                 <div class="role-dropdown" id="role-dropdown">
                     <label for="role">Role:</label>
                     <select id="role-select" name="role">
@@ -81,7 +85,7 @@ unset($_SESSION['success']);
                     </select>
                 </div>
             </div>
-        </div>          
+        </div>
     </div>
 
     <!-- Forgot Password Modal -->
@@ -90,9 +94,9 @@ unset($_SESSION['success']);
             <span class="close-btn" id="closeModal">&times;</span>
             <h2>Forgot Password</h2>
             <form id="forgotForm" method="POST">
-            <label for="email">Enter Gmail:</label>
-            <input type="email" name="email" id="email" required>
-            <button type="submit">Send Password</button>
+                <label for="email">Enter Gmail:</label>
+                <input type="email" name="email" id="email" required>
+                <button type="submit">Send Password</button>
             </form>
             <p id="forgotMsg"></p>
         </div>
@@ -122,15 +126,29 @@ unset($_SESSION['success']);
             }
         });
 
-        link.onclick = (e) => { e.preventDefault(); modal.style.display = "block"; };
-        closeBtn.onclick = () => { modal.style.display = "none"; msg.innerHTML = ""; };
-        window.onclick = (e) => { if (e.target == modal) { modal.style.display = "none"; msg.innerHTML = ""; } };
+        link.onclick = (e) => {
+            e.preventDefault();
+            modal.style.display = "block";
+        };
+        closeBtn.onclick = () => {
+            modal.style.display = "none";
+            msg.innerHTML = "";
+        };
+        window.onclick = (e) => {
+            if (e.target == modal) {
+                modal.style.display = "none";
+                msg.innerHTML = "";
+            }
+        };
 
         form.onsubmit = async (e) => {
             e.preventDefault();
             msg.innerHTML = "Sending...";
             let formData = new FormData(form);
-            let res = await fetch("forgotpass.php", { method: "POST", body: formData });
+            let res = await fetch("forgotpass.php", {
+                method: "POST",
+                body: formData
+            });
             let data = await res.json();
             msg.innerHTML = data.message;
             msg.style.color = data.status === "success" ? "green" : "red";
@@ -141,7 +159,7 @@ unset($_SESSION['success']);
         // 👁️ Toggle password visibility
         document.getElementById("togglePassword").addEventListener("click", function() {
             const passwordField = document.getElementById("password"); // Targeting the password field
-            const eyeIcon = document.getElementById("eyeIcon");       // Targeting the icon
+            const eyeIcon = document.getElementById("eyeIcon"); // Targeting the icon
 
             if (passwordField.type === "password") {
                 passwordField.type = "text";
@@ -153,8 +171,7 @@ unset($_SESSION['success']);
                 eyeIcon.classList.replace("fa-eye-slash", "fa-eye");
             }
         });
-
-        
     </script>
 </body>
+
 </html>
