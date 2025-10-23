@@ -302,7 +302,9 @@ function openCheckoutModal(orderId) {
 
     if (status === 'pending') {
         modalActions.innerHTML = '<button class="btn btn-cancel" onclick="cancelOrder()">Cancel Order</button>';
-    } else if (status === 'completed' || status === 'to receive') {
+    } else if (status === 'to receive') {
+        modalActions.innerHTML = '<div class="status-message" style="text-align: center; padding: 12px; background: #dac995ff; color: #856404; border-radius: 8px; font-weight: 600;">⏳ Processing your order...</div>';
+    } else if (status === 'completed') {
         modalActions.innerHTML = '<button class="btn btn-received" onclick="markAsReceived()">Received</button>';
     } else if (status === 'completed-order') {
         modalActions.innerHTML = `
@@ -535,8 +537,25 @@ function submitRating() {
         console.log('Response data:', data);
         if (data.success) {
             showToast('Thank you for your feedback!', 'success');
+            
+            // Update the order's has_feedback status - new added
+            if (ordersData[currentOrderId]) {
+                ordersData[currentOrderId].has_feedback = 1;
+            }
+            
             closeRatingModal();
-            fetchOrders('completed');
+            fetchOrders('completed-order');
+            
+            // If modal is still open, update the buttons
+            // const modalActions = document.getElementById('modal-actions');
+            // if (modalActions) {
+            //     modalActions.innerHTML = `
+            //         <button class="btn btn-rated" disabled style="background: #28a745; cursor: not-allowed; opacity: 0.7;">
+            //             ✓ Rated
+            //         </button>
+            //         <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
+            //     `;
+            // }
         } else {
             showToast('Failed to submit rating: ' + data.message, 'error');
         }
