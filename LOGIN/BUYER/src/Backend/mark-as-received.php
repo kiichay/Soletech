@@ -92,7 +92,7 @@ try {
     // Update the order status to "Completed-Order" so buyer can rate and reorder
     $update_stmt = $conn->prepare("
         UPDATE checkout 
-        SET status = 'Completed-Order', updated_at = NOW() 
+        SET status = 'Completed-order', updated_at = NOW() 
         WHERE checkout_id = ? AND buyer_id = ?
     ");
     $update_stmt->bind_param("is", $checkout_id, $buyer_id);
@@ -104,7 +104,7 @@ try {
                 'message' => 'Order marked as received successfully',
                 'checkout_id' => $checkout_id,
                 'old_status' => $current_status,
-                'new_status' => 'Completed-Order'
+                'new_status' => 'Completed-order'
             ]);
         } else {
             echo json_encode([

@@ -69,7 +69,7 @@ if ($checkout_id <= 0 || $rating < 1 || $rating > 5) {
 
 try {
     // Step 1: Verify the checkout belongs to this buyer and is in "Completed-Order" status
-    $verify_query = "SELECT checkout_id, buyer_id, status FROM checkout 
+    $verify_query = "SELECT checkout_id, buyer_id, status, has_feedback FROM checkout 
                      WHERE checkout_id = ? AND buyer_id = ?";
     $verify_stmt = $conn->prepare($verify_query);
     
@@ -94,16 +94,27 @@ try {
     
     $order = $verify_result->fetch_assoc();
     $order_status = $order['status'];
+    $has_feedback = $order['has_feedback'];
+    
+    // Check if already rated
+    if ($has_feedback == 1) {
+        echo json_encode([
+            'success' => false, 
+            'message' => 'You have already rated this order'
+        ]);
+        $verify_stmt->close();
+        exit;
+    }
     
     // Check if order status is "Completed-Order" (the status after clicking "Received")
-    if ($order_status !== 'Completed-Order') {
+    if ($order_status !== 'Completed-order') {
         echo json_encode([
             'success' => false, 
             'message' => 'Order not completed yet. Current status: ' . $order_status,
             'debug' => [
                 'checkout_id' => $checkout_id,
                 'current_status' => $order_status,
-                'expected_status' => 'Completed-Order'
+                'expected_status' => 'Completed-order'
             ]
         ]);
         $verify_stmt->close();
@@ -186,6 +197,15 @@ try {
     }
     
     $products_stmt->close();
+    
+    // Step 4: Mark the checkout as rated (has_feedback = 1)
+    if ($feedback_count > 0) {
+        $update_checkout_query = "UPDATE checkout SET has_feedback = 1 WHERE checkout_id = ?";
+        $update_checkout_stmt = $conn->prepare($update_checkout_query);
+        $update_checkout_stmt->bind_param("i", $checkout_id);
+        $update_checkout_stmt->execute();
+        $update_checkout_stmt->close();
+    }
     
     // Success response
     if ($feedback_count > 0) {
