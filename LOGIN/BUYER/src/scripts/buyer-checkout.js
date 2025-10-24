@@ -212,7 +212,7 @@ function openCheckoutModal(orderId) {
     const modalDetails = document.getElementById('modal-product-details');
     const modalActions = document.getElementById('modal-actions');
     
-    modalTitle.textContent = `Order #${orderData.checkout_id}`;
+    // modalTitle.textContent = `Order #${orderData.checkout_id}`;
     
     let modalContent = '';
     
@@ -232,7 +232,7 @@ function openCheckoutModal(orderId) {
                     ${item.product_brand ? `<div class="product-item-details">${item.product_brand}</div>` : ''}
                     <div class="product-item-details">
                         ${item.selected_size ? `Size: ${item.selected_size}` : ''} 
-                        ${item.selected_color ? `Color: ${item.selected_color}` : ''}
+                        ${item.selected_color ? `Color: ${item.selected_color.split('|')[0]}` : ''}
                     </div>
                     ${item.general_customization ? `<div class="product-item-details">Customization: ${item.general_customization}</div>` : ''}
                     <div class="product-item-quantity">Qty: ${item.quantity}x</div>
@@ -270,6 +270,16 @@ function openCheckoutModal(orderId) {
                     <span class="detail-value">${orderData.pickup_location || 'N/A'}</span>
                 </div>
             ` : ''}
+            ${orderData.customization_fee && parseFloat(orderData.customization_fee) > 0 ? `
+                <div class="product-detail-item">
+                     <span class="detail-label">Subtotal:</span>
+                     <span class="detail-value">₱${parseFloat(orderData.subtotal).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                </div>
+                <div class="product-detail-item">
+                    <span class="detail-label">Customization Fee:</span>
+                    <span class="detail-value">₱${parseFloat(orderData.customization_fee).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                 </div>
+            ` : ''}
             <div class="product-detail-item">
                 <span class="detail-label">Total Payment:</span>
                 <span class="detail-value">₱${parseFloat(orderData.total).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
@@ -305,7 +315,9 @@ function openCheckoutModal(orderId) {
     } else if (status === 'to receive') {
         modalActions.innerHTML = '<div class="status-message" style="text-align: center; padding: 12px; background: #dac995ff; color: #856404; border-radius: 8px; font-weight: 600;">⏳ Processing your order...</div>';
     } else if (status === 'completed') {
-        modalActions.innerHTML = '<button class="btn btn-received" onclick="markAsReceived()">Received</button>';
+        modalActions.innerHTML = `
+            <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Receipt</button>
+            <button class="btn btn-received" onclick="markAsReceived()">Received</button>`;
     } else if (status === 'completed-order') {
         modalActions.innerHTML = `
             <button class="btn btn-rate" onclick="openRatingModal()">Rate</button>
@@ -1584,7 +1596,7 @@ function showReorderProductModal() {
         return;
     }
     
-    console.log('✅ Showing reorder modal');
+    console.log('Showing reorder modal');
     
     modal.style.display = 'flex';
     modal.style.opacity = '0';
@@ -1647,7 +1659,7 @@ function openReorderCheckoutModal() {
         return;
     }
     
-    console.log('✅ Opening reorder checkout modal');
+    console.log(' Opening reorder checkout modal');
     
     modal.style.display = 'flex';
     modal.style.visibility = 'visible';
@@ -1732,7 +1744,9 @@ function renderReorderOrderedItems() {
         }
 
         // Round to 2 decimal places
-        const itemTotal = Math.round(finalPricePerUnit * quantity * 100) / 100;
+        //const itemTotal = Math.round(finalPricePerUnit * quantity * 100) / 100;
+        // Round to whole numbers
+        const itemTotal = Math.round(finalPricePerUnit * quantity);
         grandTotal += itemTotal;
 
         if (saleDiscount > 0 || wholesaleDiscount > 0) {
@@ -1740,8 +1754,10 @@ function renderReorderOrderedItems() {
                 productName: item.product_name,
                 saleDiscount: Math.round(saleDiscount),
                 wholesaleDiscount: Math.round(wholesaleDiscount),
-                saleAmount: Math.round(saleDiscountAmount * 100) / 100,
-                bulkAmount: Math.round(bulkDiscountAmount * 100) / 100
+                // saleAmount: Math.round(saleDiscountAmount * 100) / 100,
+                // bulkAmount: Math.round(bulkDiscountAmount * 100) / 100
+                saleAmount: Math.round(saleDiscountAmount),
+                bulkAmount: Math.round(bulkDiscountAmount)
             });
         }
         
@@ -1799,10 +1815,15 @@ function renderReorderOrderedItems() {
     container.innerHTML = html;
     
     // Round all totals to 2 decimal places
-    grandSubtotal = Math.round(grandSubtotal * 100) / 100;
-    totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount * 100) / 100;
-    totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount * 100) / 100;
-    grandTotal = Math.round(grandTotal * 100) / 100;
+    // grandSubtotal = Math.round(grandSubtotal * 100) / 100;
+    // totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount * 100) / 100;
+    // totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount * 100) / 100;
+    // grandTotal = Math.round(grandTotal * 100) / 100;
+
+    grandSubtotal = Math.round(grandSubtotal);
+    totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount);
+    totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount);
+    grandTotal = Math.round(grandTotal);
     
     updateReorderCheckoutTotals(grandSubtotal, totalSaleDiscountAmount, totalBulkDiscountAmount, grandTotal, discountDetails);
 }
@@ -1814,17 +1835,27 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
     const discountContainer = document.getElementById('reorderDiscountBreakdown');
     
     // Round to 2 decimal places
-    subtotal = Math.round(subtotal * 100) / 100;
-    saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
-    bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
-    finalTotal = Math.round(finalTotal * 100) / 100;
+    // subtotal = Math.round(subtotal * 100) / 100;
+    // saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
+    // bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
+    // finalTotal = Math.round(finalTotal * 100) / 100;
     
-    const totalSavings = Math.round((saleDiscountTotal + bulkDiscountTotal) * 100) / 100;
+    // const totalSavings = Math.round((saleDiscountTotal + bulkDiscountTotal) * 100) / 100;
+
+    // Round to whole numbers (no decimals)
+    subtotal = Math.round(subtotal);
+    saleDiscountTotal = Math.round(saleDiscountTotal);
+    bulkDiscountTotal = Math.round(bulkDiscountTotal);
+    finalTotal = Math.round(finalTotal);
+
+    const totalSavings = Math.round(saleDiscountTotal + bulkDiscountTotal);
+
     const hasDiscount = totalSavings > 0;
     
     // Display subtotal with brown theme
     if (subtotalEl) {
-        subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
+        // subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
+        subtotalEl.textContent = `₱${subtotal.toLocaleString()}`;
         subtotalEl.style.color = '#8B4513'; // Brown color
         subtotalEl.style.fontWeight = '700';
         subtotalEl.style.fontSize = '18px';
@@ -1843,7 +1874,7 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
                         Sale Discount (${salePercent}%):
                     </span>
                     <span style="color: #A0522D; font-size: 15px; font-weight: 600;">
-                        - ₱${saleDiscountTotal.toFixed(2)}
+                        - ₱${saleDiscountTotal.toLocaleString()}
                     </span>
                 </div>
             `;
@@ -1858,7 +1889,7 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
                         Bulk Discount (${bulkPercent}%):
                     </span>
                     <span style="color: #A0522D; font-size: 15px; font-weight: 600;">
-                        - ₱${bulkDiscountTotal.toFixed(2)}
+                        - ₱${bulkDiscountTotal.toLocaleString()}
                     </span>
                 </div>
             `;
@@ -1873,7 +1904,7 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
                     Total Savings:
                 </span>
                 <span style="color: #2d7a2d; font-size: 16px; font-weight: 700;">
-                    - ₱${totalSavings.toFixed(2)}
+                    - ₱${totalSavings.toLocaleString()}
                 </span>
             </div>
         `;
@@ -1888,7 +1919,8 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
     
     // Display final total with prominent brown styling
     if (totalEl) {
-        totalEl.textContent = `₱${finalTotal.toFixed(2)}`;
+        // totalEl.textContent = `₱${finalTotal.toFixed(2)}`;
+        totalEl.textContent = `₱${finalTotal.toLocaleString()}`;
         totalEl.style.color = '#8B4513'; // Rich brown
         totalEl.style.fontWeight = 'bold';
         totalEl.style.fontSize = '28px';
@@ -2574,11 +2606,14 @@ window.placeReorderOrder = function() {
         }
 
         //Round to 2 decimal places and accumulate
-        subtotal += Math.round(finalPricePerUnit * quantity * 100) / 100;
+        //subtotal += Math.round(finalPricePerUnit * quantity * 100) / 100;
+        //Round to whole numbers and accumulate
+        subtotal += Math.round(finalPricePerUnit * quantity);
     });
 
     // Round final subtotal to 2 decimal places
-    subtotal = Math.round(subtotal * 100) / 100;
+    // subtotal = Math.round(subtotal * 100) / 100;
+       subtotal = Math.round(subtotal);
     
     const orderItems = reorderCheckoutItems.map(item => ({
         product_id: parseInt(item.product_id) || 0,

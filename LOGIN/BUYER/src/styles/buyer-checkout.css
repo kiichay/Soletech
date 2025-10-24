@@ -587,9 +587,9 @@ background-color: #9b724c;
     }
 
     .modal-actions {
-      padding: 20px 30px 30px;
+      padding: 10px 30px 30px;
       display: flex;
-      gap: 15px;
+      gap: 5px;
       justify-content: flex-end;
     }
 

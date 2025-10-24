@@ -5,6 +5,7 @@ let currentOrderData = null;
 let calendarCurrentDate = new Date();
 let isDatePickerOpen = false;
 let currentDeclineOrderId = null;
+let currentEditItemId = null;
 
 // Wait for DOM to be fully loaded
 document.addEventListener('DOMContentLoaded', function() {
@@ -12,6 +13,67 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeTooltips();
     generateCalendar();
 });
+
+// Open customization fee input
+function openCustomFeeInput(itemId, currentFee) {
+    currentEditItemId = itemId;
+    document.getElementById('custom-fee-input').value = currentFee;
+    document.getElementById('customFeeModal').style.display = 'block';
+}
+
+// Close customization fee modal
+function closeCustomFeeModal() {
+    document.getElementById('customFeeModal').style.display = 'none';
+    currentEditItemId = null;
+}
+
+// Update customization fee
+async function updateCustomizationFee() {
+    const newFee = parseFloat(document.getElementById('custom-fee-input').value) || 0;
+    
+    if (newFee < 0) {
+        showNotification('Fee cannot be negative', 'error');
+        return;
+    }
+    
+    if (!currentEditItemId) {
+        showNotification('No item selected', 'error');
+        return;
+    }
+    
+    try {
+        const formData = new FormData();
+        formData.append('checkout_item_id', currentEditItemId);
+        formData.append('action', 'update_customization_fee');
+        formData.append('customization_fee', newFee);
+
+        const response = await fetch('orders.php', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+
+        const result = await response.json();
+        
+        if (result.success) {
+            showNotification(result.message, 'success');
+            closeCustomFeeModal();
+            
+            // Reload order details
+            if (currentOrderData) {
+                viewOrderDetails(currentOrderData.checkout_id);
+            }
+        } else {
+            showNotification(result.message || 'Error updating fee', 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification('Error updating customization fee', 'error');
+    }
+}
 
 // View order details in modal
 async function viewOrderDetails(checkoutId) {
@@ -239,6 +301,10 @@ function renderOrderModal(order) {
             }
             // console.log('Item image path:', imagePath, 'for product:', item.product_name); // Debug log
             
+            // Check if item has customization
+            const hasCustomization = (item.custom_color_details && item.custom_color_details !== '') || (item.general_customization && item.general_customization !== '');
+            const customizationFee = parseFloat(item.customization_fee || 0);
+
             modalContent += `
                 <div class="order-item">
                     <div class="item-image">
@@ -249,9 +315,21 @@ function renderOrderModal(order) {
                     <div class="item-details">
                         <h5 class="item-name">${item.product_name || 'Unknown Product'}</h5>
                         ${item.selected_size ? `<p class="item-spec">Size: ${item.selected_size}</p>` : ''}
-                        ${item.selected_color ? `<p class="item-spec">Color: ${item.selected_color}</p>` : ''}
+                        ${item.selected_color ? `<p class="item-spec">Color: ${item.selected_color.split('|')[0]}</p>` : ''}
+                        ${item.custom_color_details ? `<p class="item-spec">Customization: ${item.custom_color_details}</p>` : ''}
                         ${item.general_customization ? `<p class="item-spec">Customization: ${item.general_customization}</p>` : ''}
                         <p class="item-quantity">Quantity: ${item.quantity || 1}</p>
+                        ${hasCustomization && order.status.toLowerCase() === 'pending' ? `
+                            <div class="customization-fee-section" style="background: #f1dda6ff; padding: 3px; border-radius: 6px;">
+                                <span class="info-label">Customization Fee:</span>
+                                <span class="customization-fee-display">
+                                    ₱${customizationFee.toLocaleString(undefined, {minimumFractionDigits: 2})}
+                                    <button class="edit-custom-fee-btn" onclick="openCustomFeeInput(${item.id}, ${customizationFee})">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </span>
+                            </div>
+                        ` : customizationFee > 0 ? `<p class="item-custom-fee">+ ₱${customizationFee.toLocaleString(undefined, {minimumFractionDigits: 2})} customization fee</p>` : ''}
                     </div>
                     <div class="item-price">
                         <span class="price">₱${parseFloat(item.product_price || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
@@ -268,12 +346,41 @@ function renderOrderModal(order) {
         </div>
         
         <div class="order-summary">
+    `;    
+    // Add customization fee if present
+    if (order.customization_fee && order.customization_fee > 0) {
+        modalContent += `
+            <div class="summary-row">
+                <span class="summary-label">Subtotal:</span>
+                <span class="summary-value">₱${parseFloat(order.subtotal || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+            </div>
+            <div class="summary-row customization-fee-row">
+                <span class="summary-label">
+                    Customization Fee:
+                </span>
+                <span class="summary-value">₱${parseFloat(order.customization_fee).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+            </div>
+        `;
+    }   
+    modalContent += `
             <div class="summary-row total-row">
                 <span class="summary-label">Total:</span>
-                <span class="summary-value">₱${parseFloat(order.total || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                <span class="summary-value">₱${parseFloat(order.total_with_customization || order.total || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
             </div>
         </div>
     `;
+
+    // modalContent += `
+    //         </div>
+    //     </div>
+        
+    //     <div class="order-summary">
+    //         <div class="summary-row total-row">
+    //             <span class="summary-label">Total:</span>
+    //             <span class="summary-value">₱${parseFloat(order.total || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+    //         </div>
+    //     </div>
+    // `;
     
     modalBody.innerHTML = modalContent;
     
@@ -1235,11 +1342,12 @@ style.textContent = `
     
     .order-item {
         display: grid;
-        grid-template-columns: 200px 200px 300px;
+        grid-template-columns: 180px 200px 320px;
         align-items: center;
-        padding: 7px;
+        padding: 0px;
         border-bottom: 1px solid #eee;
-        gap: 0px;
+        gap: 0;
+        margin-top: 0px;
     }
     
     .order-item:last-child {
@@ -1262,16 +1370,17 @@ style.textContent = `
     
     .item-details {
         flex-grow: 1;
+        display: flex;
         flex-direction: column;
-        gap: 0px;
-        width: 300px;
-        align-items: left;
+        gap: 0;
+        width: 310px;
+        align-items: flex-start;
         text-align: left;
         box-sizing: border-box;
     }
     
     .item-name {
-        margin: 0 0 5px 0;
+        margin: 10px 0 5px 0;
         font-family: 'Poppins', sans-serif;
         font-weight: 600;
         color: #333;
@@ -1280,10 +1389,10 @@ style.textContent = `
     }
     
     .item-spec, .item-quantity{
+        margin: 0 0 0 0;
         font-size: 13px;
         color: #666;
-        align-items: left;
-        margin: 0 0 5px 0;
+        align-items: flex-start;
     }
     
     .item-price {
@@ -1314,6 +1423,77 @@ style.textContent = `
     .summary-row:last-child {
         margin-bottom: 0;
     }
+    
+    /* Customization fee styling in item details */
+    .item-customization {
+       color: #b88c58 !important;
+      font-weight: 500;
+    }
+
+    .item-custom-fee {
+     margin: 5px 0 0 0;
+     font-size: 12px;
+     color: #b88c58;
+     font-weight: 500;
+     font-style: italic;
+    }
+
+/* Customization fee section with edit button */
+.customization-fee-section {
+    display: flex;
+    align-items: center;
+    margin-top: 8px;
+    gap: 5px;
+}
+
+.customization-fee-section .info-label {
+    font-weight: 600;
+    color: #555;
+    font-size: 13px;
+    min-width: auto;
+}
+
+.customization-fee-display {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+    color: #b88c58;
+}
+
+.edit-custom-fee-btn {
+    background: none;
+    border: 1px solid #ddd;
+    color: #424140ff;
+    padding: 3px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    transition: all 0.2s;
+}
+
+.edit-custom-fee-btn:hover {
+    background: #b88c58;
+    color: white;
+    border-color: #b88c58;
+}
+
+/* Customization fee row in summary */
+.customization-fee-row {
+    color: #b88c58;
+    border-top: 1px solid #f0f0f0;
+    padding-top: 8px;
+    margin-top: 8px;
+}
+
+.customization-fee-row .summary-label {
+    font-weight: 500;
+}
+
+.customization-fee-row .summary-value {
+    color: #b88c58;
+    font-weight: 600;
+}
     
     .total-row {
         border-top: 1px solid #ddd;

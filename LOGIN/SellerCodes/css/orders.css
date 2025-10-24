@@ -13,6 +13,40 @@
     margin-bottom: 20px;
 }
 
+/* Customization Fee Modal Specific Styles */
+.custom-fee-modal-content {
+    max-width: 300px;
+    background-color: #ddd;
+    margin-left: 40%;
+    margin-top: 15%;
+    border-radius: 10px 10px 10px 10px;
+}
+
+.fee-input-group {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.fee-prefix {
+    position: absolute;
+    left: 12px;
+    font-weight: 600;
+    color: #666;
+    font-size: 16px;
+    pointer-events: none;
+}
+
+.fee-input-group input {
+    padding-left: 35px !important;
+}
+
+.fee-input-group input:focus {
+    outline: none;
+    border-color: #b88c58;
+    box-shadow: 0 0 0 3px rgba(184, 140, 88, 0.1);
+}
+
 /* Small Calendar Widget */
 .calendar-widget {
     background: white;

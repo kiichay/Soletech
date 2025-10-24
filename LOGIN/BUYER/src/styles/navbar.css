@@ -102,6 +102,7 @@
   cursor: pointer;
   display: block;
   transition: transform 0.2s ease;
+  position: relative;
 }
 
 .cart-icon:hover {
@@ -121,6 +122,7 @@
   min-width: 18px;
   text-align: center;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  z-index: 10;
 }
 
 .profile-icon {

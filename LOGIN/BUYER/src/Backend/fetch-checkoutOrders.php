@@ -109,15 +109,19 @@ try {
         $items_result = $items_stmt->get_result();
         
         $items = [];
+        $total_customization_fee = 0;
         while ($item = $items_result->fetch_assoc()) {
             $image = null;
             if (!empty($item['shoe_image'])) {
                 $image = getFirstProductImage($item['shoe_image']);
             }
             
-            // Use product_name from checkout_items if available, otherwise use shoe_name
             $product_name = !empty($item['product_name']) ? $item['product_name'] : $item['shoe_name'];
             
+            // Add customization fee to total
+            $customization_fee = floatval($item['customization_fee'] ?? 0);
+            $total_customization_fee += $customization_fee;
+
             // Format item data
             $items[] = [
                 'product_id' => $item['product_id'],
@@ -129,6 +133,7 @@ try {
                 'is_custom_color' => (bool)$item['is_custom_color'],
                 'custom_color_details' => $item['custom_color_details'],
                 'general_customization' => $item['general_customization'],
+                'customization_fee' => $item['customization_fee'],
                 'item_subtotal' => $item['item_subtotal'],
                 'image' => $image ?? 'assets/images/placeholder-image.jpg'
             ];
@@ -181,11 +186,11 @@ try {
             'payment_method' => $checkout['payment_method'],
             'subtotal' => $checkout['subtotal'],
             'total' => $checkout['total'],
+            'customization_fee' => $total_customization_fee,
             'status' => $checkout['status'],
             'created_at' => $checkout['created_at'],
             'updated_at' => $checkout['updated_at'],
             'payMethod_date' => $checkout['payMethod_date'],
-            // 'payMethod_date' => $payMethod_date,
             'decline_reason' => $checkout['decline_reason'] ?? null,
             'cancel_reason' => $checkout['cancel_reason'] ?? null,
             'items' => $items
