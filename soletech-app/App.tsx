@@ -19,6 +19,7 @@ import InboxScreen from "./seller_screens/InboxScreen"
 import NotificationScreen from "./seller_screens/NotificationScreen"
 import DeliveryScreen from "./seller_screens/DeliveryScreen"
 import DesignsScreen from "./seller_screens/DesignsScreen"
+import MyItemsScreen from "./seller_screens/MyItemsScreen"
 
 const Stack = createNativeStackNavigator()
 const Tab = createBottomTabNavigator()
@@ -45,6 +46,7 @@ function DashboardTabs({
           let iconName = "home"
           if (route.name === "Home") iconName = "home"
           else if (route.name === "Statistics") iconName = "bar-chart"
+          else if (route.name === "My Items") iconName = "pricetags-outline"
           else if (route.name === "Inventory") iconName = "cube"
           else if (route.name === "Orders") iconName = "list"
           else if (route.name === "Inbox") iconName = "mail"
@@ -66,6 +68,7 @@ function DashboardTabs({
       <Tab.Screen name="Home" component={DashboardHomeScreen} initialParams={{ userData, userRole }} />
       <Tab.Screen name="Statistics" component={StatisticsScreen} />
       <Tab.Screen name="Inventory" component={InventoryScreen} />
+      <Tab.Screen name="My Items" component={MyItemsScreen}/>
       <Tab.Screen name="Orders" component={OrdersScreen} />
       <Tab.Screen name="Inbox" component={InboxScreen} />
       <Tab.Screen name="Notifications" component={NotificationScreen} />
