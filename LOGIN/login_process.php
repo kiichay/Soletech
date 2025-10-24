@@ -45,6 +45,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $stmt->close();
 
     // 5. IF NOT ADMIN, CHECK SELLER TABLE
+    // 5. IF NOT ADMIN, CHECK SELLER TABLE
     if (!$user_found) {
         $stmt = $conn->prepare("SELECT seller_id, seller_username, seller_password FROM seller WHERE seller_username = ?");
         $stmt->bind_param("s", $username);
@@ -53,37 +54,58 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         if ($result->num_rows === 1) {
             $user = $result->fetch_assoc();
-            if ($password === $user['seller_password']) {
-                $_SESSION['user_id'] = $user['seller_id'];
-                $_SESSION['username'] = $user['seller_username'];
-                $_SESSION['role'] = 'seller';
 
-                // === FETCH SELLER PLAN ===
-                $plan_query = "
-                SELECT sp.name AS plan_name 
-                FROM users u
-                LEFT JOIN subscription_plans sp ON u.plan_id = sp.id
-                WHERE u.seller_id = ?
-                LIMIT 1
-            ";
-                $plan_stmt = $conn->prepare($plan_query);
-                $plan_stmt->bind_param("i", $user['seller_id']);
-                $plan_stmt->execute();
-                $plan_result = $plan_stmt->get_result();
-                $plan = $plan_result->fetch_assoc();
+            // Check if seller is verified
+            $stmt = $conn->prepare("SELECT is_verified FROM seller_verification WHERE seller_id = ?");
+            $stmt->bind_param('i', $user['seller_id']);
+            $stmt->execute();
+            $verifiedResult = $stmt->get_result();
+            $verifiedRow = $verifiedResult->fetch_assoc();
+            $is_verified = $verifiedRow['is_verified'] ?? 0;
 
-                // Default to "Free" if no active plan found
-                $_SESSION['plan'] = $plan['plan_name'] ?? 'Free';
+            $stmt->close();
 
-                $plan_stmt->close();
+            if ($password === $user['seller_password']){
+                
+                    //check if seller is verified
+                if ($is_verified){
+                    $_SESSION['user_id'] = $user['seller_id'];
+                    $_SESSION['username'] = $user['seller_username'];
+                    $_SESSION['role'] = 'seller';
 
-                // Redirect after setting all session data
-                header("Location: /LOGIN/SellerCodes/home.php");
-                $user_found = true;
+                    // Fetch seller plan
+                    $plan_query = "
+                    SELECT sp.name AS plan_name 
+                    FROM users u
+                    LEFT JOIN subscription_plans sp ON u.plan_id = sp.id
+                    WHERE u.seller_id = ?
+                    LIMIT 1
+                ";
+                    $plan_stmt = $conn->prepare($plan_query);
+                    $plan_stmt->bind_param("i", $user['seller_id']);
+                    $plan_stmt->execute();
+                    $plan_result = $plan_stmt->get_result();
+                    $plan = $plan_result->fetch_assoc();
+
+                    $_SESSION['plan'] = $plan['plan_name'] ?? 'Free';
+                    $plan_stmt->close();
+
+                    header("Location: /LOGIN/SellerCodes/home.php");
+                    $user_found = true;
+                } else {
+                    // Seller not verified
+                    header("Location: /LOGIN/login.php?error=2");
+                    exit();
+                }
+            } else {
+                // Wrong password
+                login_error();
             }
+        } else {
+            $stmt->close();
         }
-        $stmt->close();
     }
+
 
 
     // 6. IF NOT SELLER, CHECK BUYER TABLE

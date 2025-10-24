@@ -234,11 +234,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             if ($checkout_stmt = $conn->prepare($checkout_sql)) {
                 $checkout_stmt->bind_param("i", $checkout_id);
                 $checkout_stmt->execute();
-                // $checkout_stmt->close();
 
-                // CREATE BUYER NOTIFICATION for completed order
+                // ========== STOCK OUT OPERATION ==========
                 try {
-                    // Get buyer_id from checkout
+                    // Get ordered items from checkout_items table
+                    $itemsQuery = $conn->prepare("
+                       SELECT ci.product_id, ci.quantity, i.shoe_stock, i.shoe_name
+                        FROM checkout_items ci
+                        JOIN items i ON ci.product_id = i.shoe_id
+                        WHERE ci.checkout_id = ? AND i.seller_id = ?
+                    ");
+                    $itemsQuery->bind_param("ii", $checkout_id, $seller_id);
+                    $itemsQuery->execute();
+                    $itemsResult = $itemsQuery->get_result();
+
+                    while ($row = $itemsResult->fetch_assoc()) {
+                        $shoe_id = $row['product_id'];
+                        $quantity = $row['quantity'];
+
+                        // 1️⃣ INSERT OUT movement in stock_in_out
+                        $insertStock = $conn->prepare("
+                            INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at)
+                            VALUES (?, ?, 'OUT', ?, NOW())
+                        ");
+                        $insertStock->bind_param("iii", $shoe_id, $seller_id, $quantity);
+                        $insertStock->execute();
+
+                        // 2️⃣ UPDATE shoe stock in items table
+                        $updateStock = $conn->prepare("
+                            UPDATE items SET shoe_stock = shoe_stock - ? WHERE shoe_id = ?
+                        ");
+                        $updateStock->bind_param("ii", $quantity, $shoe_id);
+                        $updateStock->execute();
+                    }
+                } catch (Exception $e) {
+                    error_log("Stock update error: " . $e->getMessage());
+                }
+
+                // ========== CREATE BUYER NOTIFICATION ==========
+                try {
                     $buyerStmt = $conn->prepare("SELECT buyer_id FROM checkout WHERE checkout_id = ?");
                     $buyerStmt->bind_param("i", $checkout_id);
                     $buyerStmt->execute();
@@ -246,23 +280,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $buyerData = $buyerResult->fetch_assoc();
 
                     if ($buyerData) {
-                        // Check if notification already exists
                         $checkBuyerNotif = $conn->prepare("
-                            SELECT notif_id FROM buyer_notifications 
-                            WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_received'
-                        ");
+                    SELECT notif_id FROM buyer_notifications 
+                    WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_received'
+                ");
                         $checkBuyerNotif->bind_param("ii", $buyerData['buyer_id'], $checkout_id);
                         $checkBuyerNotif->execute();
                         $checkResult = $checkBuyerNotif->get_result();
 
                         if ($checkResult->num_rows == 0) {
-                            $buyerMessage = "Thank you for your order #" . $checkout_id . "! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
-
+                            $buyerMessage = "Thank you for your order #{$checkout_id}! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
                             $insertBuyerNotif = $conn->prepare("
-                                INSERT INTO buyer_notifications 
-                                (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
-                                VALUES (?, ?, ?, 'order_received', 'unread', NOW())
-                            ");
+                        INSERT INTO buyer_notifications 
+                        (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                        VALUES (?, ?, ?, 'order_received', 'unread', NOW())
+                    ");
                             $insertBuyerNotif->bind_param("iis", $buyerData['buyer_id'], $checkout_id, $buyerMessage);
                             $insertBuyerNotif->execute();
                         }
@@ -270,12 +302,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 } catch (Exception $e) {
                     error_log("Buyer notification creation error: " . $e->getMessage());
                 }
+                
             } else {
                 error_log('Prepare failed (checkout complete): ' . $conn->error);
             }
 
-            // CREATE BUYER NOTIFICATION when status changes to "In Transit"
-            if ($new_status == 'In Transit' && $checkout_id) {
+        // CREATE BUYER NOTIFICATION when status changes to "In Transit"
+        if ($new_status == 'In Transit' && $checkout_id) {
                 try {
                     // Get buyer_id and payment method from checkout
                     $buyerStmt = $conn->prepare("SELECT buyer_id, payment_method FROM checkout WHERE checkout_id = ?");
