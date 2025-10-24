@@ -38,7 +38,7 @@ if (!$cart_id) {
 // Get all items in the cart
 $cart_items = getCartItems($conn, $cart_id, $buyer_id);
 
-// ✅ FIXED: Calculate totals with proper discount application
+// FIXED: Calculate totals with proper discount application
 $original_total = 0;
 $final_total = 0;
 $total_quantity = 0;
@@ -56,7 +56,7 @@ foreach ($cart_items as $item) {
 // Round to whole numbers (no cents)
 $original_total = round($original_total);
 $final_total = round($final_total);
-$total_savings = $original_total - $final_total;
+$total_savings = round($original_total - $final_total);
 
 // Close database connection
 $conn->close();
@@ -170,7 +170,7 @@ function getCartItems($conn, $cart_id, $buyer_id) {
         // Determine color display text
         $color_display = $item['is_custom_color'] ? 'Custom Color' : $item['selected_color'];
         
-        // ✅ FIXED: Calculate subtotal with ROUNDED final price
+        // FIXED: Calculate subtotal with ROUNDED final price
         $final_price = round($price_info['final_price']);
         $quantity = intval($item['quantity']);
         $item_subtotal = $final_price * $quantity;
@@ -295,6 +295,7 @@ function getProductImage($shoe_image) {
 
 /**
  * with proper discount breakdown
+ * ari i change ug mag round off ba or dili
  */
 function sendJsonResponse($success, $message, $items = [], $original_total = 0, $final_total = 0, $total_savings = 0, $cart_id = null, $buyer_id = null) {
     // Clear any buffered output

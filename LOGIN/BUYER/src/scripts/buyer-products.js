@@ -627,7 +627,8 @@
     function validateSizeSelection() {
         if (currentProduct && currentProduct.sizes && 
             currentProduct.sizes.length > 0 && !selectedSize) {
-            showModalMessage('size', 'Please select a size first', 'warning');
+            // showModalMessage('size', 'Please select a size first', 'warning');
+            showModalToast('Please select a size first', 'warning');
             return false;
         }
         clearModalMessage('size');
@@ -637,7 +638,8 @@
     function validateColorSelection() {
         if (currentProduct && currentProduct.colors && 
             currentProduct.colors.length > 0 && !selectedColor) {
-            showModalMessage('color', 'Please select a color first', 'warning');
+            // showModalMessage('color', 'Please select a color first', 'warning');
+            showModalToast('Please select a color first', 'warning');
             return false;
         }
         
@@ -713,6 +715,7 @@
         .then(data => {
             if (data.success) {
                 // ✅ NO TOAST - Just update count and close modal
+                showModalToast('Added to cart successfully', 'success');
                 updateCartCount(data.cart_count);
                 setTimeout(() => closeProductModal(), 1000);
             } else {
@@ -1358,10 +1361,13 @@
     }
 
     // Round to 2 decimal places
-    originalSubtotal = Math.round(originalSubtotal * 100) / 100;
-    finalTotal = Math.round(finalTotal * 100) / 100;
+    // originalSubtotal = Math.round(originalSubtotal * 100) / 100;
+    // finalTotal = Math.round(finalTotal * 100) / 100;
+    originalSubtotal = Math.round(originalSubtotal);
+    finalTotal = Math.round(finalTotal);
 
-    if (totalEl) totalEl.textContent = `₱${finalTotal.toFixed(2)}`;
+    // if (totalEl) totalEl.textContent = `₱${finalTotal.toFixed(2)}`;
+    if (totalEl) totalEl.textContent = `₱${finalTotal.toLocaleString()}`;
     
     if (footer) footer.style.display = 'block';
     if (checkoutBtn) {
@@ -2079,17 +2085,23 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
     const discountContainer = document.getElementById('discountBreakdown');
     
     // Round to 2 decimal places
-    subtotal = Math.round(subtotal * 100) / 100;
-    saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
-    bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
-    finalTotal = Math.round(finalTotal * 100) / 100;
+    // subtotal = Math.round(subtotal * 100) / 100;
+    // saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
+    // bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
+    // finalTotal = Math.round(finalTotal * 100) / 100;
+
+    subtotal = Math.round(subtotal);
+    saleDiscountTotal = Math.round(saleDiscountTotal);
+    bulkDiscountTotal = Math.round(bulkDiscountTotal);
+    finalTotal = Math.round(finalTotal);
     
     const totalSavings = Math.round((saleDiscountTotal + bulkDiscountTotal) * 100) / 100;
     const hasDiscount = totalSavings > 0;
     
     // Display subtotal with brown theme
     if (subtotalEl) {
-        subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
+        //subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
+        subtotalEl.textContent = `₱${subtotal.toLocaleString()}`;
         subtotalEl.style.color = '#8B4513'; // Brown color
         subtotalEl.style.fontWeight = '700';
         subtotalEl.style.fontSize = '18px';
@@ -2108,7 +2120,7 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
                         Sale Discount (${salePercent}%):
                     </span>
                     <span style="color: #A0522D; font-size: 15px; font-weight: 600;">
-                        - ₱${saleDiscountTotal.toFixed(2)}
+                        - ₱${saleDiscountTotal}
                     </span>
                 </div>
             `;
@@ -2123,7 +2135,7 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
                         Bulk Discount (${bulkPercent}%):
                     </span>
                     <span style="color: #A0522D; font-size: 15px; font-weight: 600;">
-                        - ₱${bulkDiscountTotal.toFixed(2)}
+                        - ₱${bulkDiscountTotal}
                     </span>
                 </div>
             `;
@@ -2138,7 +2150,7 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
                     Total Savings:
                 </span>
                 <span style="color: #2d7a2d; font-size: 16px; font-weight: 700;">
-                    - ₱${totalSavings.toFixed(2)}
+                    - ₱${totalSavings}
                 </span>
             </div>
         `;
@@ -2153,7 +2165,8 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
     
     // Display final total with prominent brown styling
     if (totalEl) {
-        totalEl.textContent = `₱${finalTotal.toFixed(2)}`;
+        // totalEl.textContent = `₱${finalTotal}`;
+        totalEl.textContent = `₱${finalTotal.toLocaleString()}`; 
         totalEl.style.color = '#8B4513'; // Rich brown
         totalEl.style.fontWeight = 'bold';
         totalEl.style.fontSize = '28px';
@@ -2362,7 +2375,7 @@ function placeOrder() {
         }
     }
 
-    // ✅ FIXED: Recalculate subtotal with proper sequential discount
+    // FIXED: Recalculate subtotal with proper sequential discount
     let subtotal = 0;
     itemsToOrder.forEach(item => {
         const originalPrice = parseFloat(item.original_price) || 0;
