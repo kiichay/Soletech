@@ -195,7 +195,7 @@ $data = json_decode($response, true);
 
                 // Insert into admin_notification
                 $stmt = $pdo->prepare("INSERT INTO admin_notifications (title, message, type, link)
-                                        VALUES ('New Subscription Payment', ?, 'subscription', '/admin_subscription.php')
+                                        VALUES ('New Subscription Payment', ?, 'subscription', 'admin_subscription.php')
                                     ");
                 $stmt->execute([$message]);
 

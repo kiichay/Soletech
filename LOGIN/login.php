@@ -47,7 +47,7 @@ unset($_SESSION['success']);
                 <p class="error-message" style="color: #db0909ff;">Invalid username or password. Please try again.</p>
             <?php endif; ?>
             <?php if (isset($_GET['error']) && $_GET['error'] == 2): ?>
-                <p class="error-message" style="color: #db0909ff;">Your account is not verified. Please contact the administrator.</p>
+                <p class="error-message" style="color: #db0909ff;">Your account is not verified. Please check your email.</p>
             <?php endif; ?>
             <?php if (isset($_GET['status']) && $_GET['status'] == 'success'): ?>
                 <p class=" success-message">Registration successful! Please log in.</p>

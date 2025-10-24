@@ -2,7 +2,7 @@
 session_start();
 
 if (!isset($_SESSION['user_id'])) {
-    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    header("Location: /LOGIN/login.php");
     exit;
 }
 
@@ -13,11 +13,10 @@ header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST');
 header('Access-Control-Allow-Headers: Content-Type');
 
-// PHPMailer setup
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
-require __DIR__ . '/../../vendor/autoload.php'; // path to Composer autoload.php
+require __DIR__ . '/../../vendor/autoload.php'; // adjust if needed
 
 function sendVerificationEmail($email, $seller_name, $is_approved, $decline_reason = '')
 {
@@ -28,8 +27,8 @@ function sendVerificationEmail($email, $seller_name, $is_approved, $decline_reas
         $mail->isSMTP();
         $mail->Host       = 'smtp.gmail.com';
         $mail->SMTPAuth   = true;
-        $mail->Username   = 'hansenplanga@gmail.com';     // 🔹 your Gmail address
-        $mail->Password   = 'bitdmxgqskdxtozj';  // 🔹 Gmail App Password
+        $mail->Username   = 'hansenplanga@gmail.com';     // Gmail
+        $mail->Password   = 'bitdmxgqskdxtozj';          // App password
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
         $mail->Port       = 587;
 
@@ -37,25 +36,24 @@ function sendVerificationEmail($email, $seller_name, $is_approved, $decline_reas
         $mail->setFrom('hansenplanga@gmail.com', 'SoleTech Admin');
         $mail->addAddress($email, $seller_name);
 
-        // Email format
         $mail->isHTML(true);
         $mail->Subject = $is_approved ? "Account Verified - Welcome!" : "Account Verification Update";
 
         if ($is_approved) {
             $mail->Body = "
                 <h2>Congratulations, {$seller_name}!</h2>
-                <p>Your seller account has been successfully verified and approved.</p>
+                <p>Your account has been successfully verified and approved.</p>
                 <p>You can now start selling on our platform. Welcome aboard!</p>
-                <p>Best regards,<br>The SoleTech Team</p>
+                <p>Best regards,<br>The SoleTech Carcar Team</p>
             ";
         } else {
             $mail->Body = "
                 <h2>Account Verification Update</h2>
                 <p>Dear {$seller_name},</p>
-                <p>Unfortunately, your seller account verification has been rejected.</p>
+                <p>We regret to inform you that your account verification has been rejected.</p>
                 <p><strong>Reason:</strong> {$decline_reason}</p>
-                <p>You may resubmit your application after addressing the mentioned issues.</p>
-                <p>Best regards,<br>The SoleTech Team</p>
+                <p>Please address the issues mentioned above and resubmit your application by sending the required documents to <strong>hansenplanga@gmail.com</strong>.</p>
+                <p>Best regards,<br>The SoleTech Carcar Team</p>
             ";
         }
 
@@ -67,119 +65,103 @@ function sendVerificationEmail($email, $seller_name, $is_approved, $decline_reas
     }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $servername = "localhost";
-    $username   = "root";
-    $password   = "1234";
-    $dbname     = "capstone";
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    echo json_encode(['success' => false, 'message' => 'Only POST requests allowed']);
+    exit;
+}
 
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    if ($conn->connect_error) {
-        echo json_encode(['success' => false, 'message' => 'Database connection failed: ' . $conn->connect_error]);
+// Database connection
+$conn = new mysqli("localhost", "root", "1234", "capstone");
+if ($conn->connect_error) {
+    echo json_encode(['success' => false, 'message' => 'Database connection failed: ' . $conn->connect_error]);
+    exit;
+}
+
+$seller_id = intval($_POST['seller_id'] ?? 0);
+$action    = trim($_POST['action'] ?? '');
+
+if ($seller_id <= 0 || !in_array($action, ['approve', 'decline'])) {
+    echo json_encode(['success' => false, 'message' => 'Invalid parameters']);
+    exit;
+}
+
+// Fetch seller info
+$sellerQuery = "SELECT s.seller_email, s.seller_firstname, s.seller_lastname
+                FROM seller s
+                INNER JOIN seller_verification sv ON s.seller_id = sv.SELLER_ID
+                WHERE sv.SELLER_ID = ?";
+$stmt = $conn->prepare($sellerQuery);
+$stmt->bind_param("i", $seller_id);
+$stmt->execute();
+$sellerData = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
+if (!$sellerData) {
+    echo json_encode(['success' => false, 'message' => 'Seller not found']);
+    exit;
+}
+
+$seller_email = $sellerData['seller_email'];
+$seller_name  = $sellerData['seller_firstname'] . " " . $sellerData['seller_lastname'];
+
+if ($action === 'approve') {
+    $sql = "UPDATE seller_verification
+               SET IS_VERIFIED = 1,
+                   VERIFIED_BY = ?,
+                   VERIFIED_AT = NOW(),
+                   DECLINE_ID = NULL
+             WHERE SELLER_ID = ?";
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("ii", $admin_id, $seller_id);
+
+    if ($stmt->execute()) {
+        $emailSent = sendVerificationEmail($seller_email, $seller_name, true);
+        echo json_encode([
+            'success' => true,
+            'message' => $emailSent ? 'Seller approved and email sent.' : 'Seller approved, but email failed.'
+        ]);
+    } else {
+        echo json_encode(['success' => false, 'message' => 'Database error: ' . $stmt->error]);
+    }
+    $stmt->close();
+} elseif ($action === 'decline') {
+    $decline_reason = trim($_POST['reason'] ?? '');
+    if (empty($decline_reason)) {
+        echo json_encode(['success' => false, 'message' => 'Decline reason is required']);
         exit;
     }
 
-    if (!isset($_POST['seller_id']) || !isset($_POST['action'])) {
-        echo json_encode(['success' => false, 'message' => 'Missing required parameters']);
-        exit;
-    }
-
-    $seller_id = intval($_POST['seller_id']);
-    $action    = trim($_POST['action']);
-
-    if ($seller_id <= 0) {
-        echo json_encode(['success' => false, 'message' => 'Invalid seller ID']);
-        exit;
-    }
-
-    // Fetch seller info
-    $sellerQuery = "SELECT s.seller_email, s.seller_firstname, s.seller_lastname 
-                    FROM seller s 
-                    INNER JOIN seller_verification sv ON s.seller_id = sv.SELLER_ID 
-                    WHERE sv.SELLER_ID = ?";
-    $sellerStmt = $conn->prepare($sellerQuery);
-    $sellerStmt->bind_param("i", $seller_id);
-    $sellerStmt->execute();
-    $sellerResult = $sellerStmt->get_result();
-
-    if ($sellerResult->num_rows === 0) {
-        echo json_encode(['success' => false, 'message' => 'Seller not found']);
-        exit;
-    }
-
-    $sellerData   = $sellerResult->fetch_assoc();
-    $seller_email = $sellerData['seller_email'];
-    $seller_name  = $sellerData['seller_firstname'] . " " . $sellerData['seller_lastname'];
-    $sellerStmt->close();
-
-    if ($action === 'approve') {
-        $sql = "UPDATE seller_verification 
-                   SET IS_VERIFIED = 1,
-                       VERIFIED_BY = ?,
-                       VERIFIED_AT = NOW(),
-                       DECLINE_ID = NULL
-                 WHERE SELLER_ID = ?";
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param("ii", $admin_id, $seller_id);
-
-        if ($stmt->execute()) {
-            $emailSent = sendVerificationEmail($seller_email, $seller_name, true);
-            if ($emailSent) {
-                echo json_encode(['success' => true, 'message' => 'Approve successful! Verification email sent.']);
-            } else {
-                echo json_encode(['success' => true, 'message' => 'Approve successful! (Email sending failed)']);
-            }
-        } else {
-            echo json_encode(['success' => false, 'message' => 'Error: ' . $stmt->error]);
-        }
+    $conn->begin_transaction();
+    try {
+        // Insert decline reason
+        $stmt = $conn->prepare("INSERT INTO decline_reasons (DECLINE_MESSAGE, DECLINE_CREATED) VALUES (?, NOW())");
+        $stmt->bind_param("s", $decline_reason);
+        $stmt->execute();
+        $decline_id = $stmt->insert_id;
         $stmt->close();
-    } elseif ($action === 'decline') {
-        $reason = $_POST['reason'] ?? '';
 
-        $conn->begin_transaction();
-
-        try {
-            $sqlReason = "INSERT INTO decline_reasons (DECLINE_MESSAGE, DECLINE_CREATED) VALUES (?, NOW())";
-            $stmtReason = $conn->prepare($sqlReason);
-            if (!$stmtReason) {
-                throw new Exception('Prepare failed (decline_reasons): ' . $conn->error);
-            }
-            $stmtReason->bind_param("s", $reason);
-            $stmtReason->execute();
-            $decline_id = $stmtReason->insert_id;
-            $stmtReason->close();
-
-            $sqlVerification = "UPDATE seller_verification 
+        // Update verification
+        $stmt = $conn->prepare("UPDATE seller_verification
                                    SET IS_VERIFIED = 0,
                                        VERIFIED_BY = ?,
                                        VERIFIED_AT = NOW(),
                                        DECLINE_ID = ?
-                                 WHERE SELLER_ID = ?";
-            $stmtVerification = $conn->prepare($sqlVerification);
-            if (!$stmtVerification) {
-                throw new Exception('Prepare failed (seller_verification): ' . $conn->error);
-            }
-            $stmtVerification->bind_param("iii", $admin_id, $decline_id, $seller_id);
-            $stmtVerification->execute();
-            $stmtVerification->close();
+                                 WHERE SELLER_ID = ?");
+        $stmt->bind_param("iii", $admin_id, $decline_id, $seller_id);
+        $stmt->execute();
+        $stmt->close();
 
-            $emailSent = sendVerificationEmail($seller_email, $seller_name, false, $reason);
+        $emailSent = sendVerificationEmail($seller_email, $seller_name, false, $decline_reason);
 
-            $conn->commit();
-            if ($emailSent) {
-                echo json_encode(['success' => true, 'message' => 'Decline successful! Notification email sent.']);
-            } else {
-                echo json_encode(['success' => true, 'message' => 'Decline successful! (Email sending failed)']);
-            }
-        } catch (Exception $e) {
-            $conn->rollback();
-            echo json_encode(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
-        }
-    } else {
-        echo json_encode(['success' => false, 'message' => 'Invalid action']);
+        $conn->commit();
+        echo json_encode([
+            'success' => true,
+            'message' => $emailSent ? 'Seller declined and email sent.' : 'Seller declined, but email failed.'
+        ]);
+    } catch (Exception $e) {
+        $conn->rollback();
+        echo json_encode(['success' => false, 'message' => 'Transaction failed: ' . $e->getMessage()]);
     }
-
-    $conn->close();
-} else {
-    echo json_encode(['success' => false, 'message' => 'Only POST method allowed']);
 }
+
+$conn->close();
