@@ -212,7 +212,7 @@ function openCheckoutModal(orderId) {
     const modalDetails = document.getElementById('modal-product-details');
     const modalActions = document.getElementById('modal-actions');
     
-    modalTitle.textContent = `Order #${orderData.checkout_id}`;
+    // modalTitle.textContent = `Order #${orderData.checkout_id}`;
     
     let modalContent = '';
     
@@ -232,7 +232,7 @@ function openCheckoutModal(orderId) {
                     ${item.product_brand ? `<div class="product-item-details">${item.product_brand}</div>` : ''}
                     <div class="product-item-details">
                         ${item.selected_size ? `Size: ${item.selected_size}` : ''} 
-                        ${item.selected_color ? `Color: ${item.selected_color}` : ''}
+                        ${item.selected_color ? `Color: ${item.selected_color.split('|')[0]}` : ''}
                     </div>
                     ${item.general_customization ? `<div class="product-item-details">Customization: ${item.general_customization}</div>` : ''}
                     <div class="product-item-quantity">Qty: ${item.quantity}x</div>
@@ -270,6 +270,16 @@ function openCheckoutModal(orderId) {
                     <span class="detail-value">${orderData.pickup_location || 'N/A'}</span>
                 </div>
             ` : ''}
+            ${orderData.customization_fee && parseFloat(orderData.customization_fee) > 0 ? `
+                <div class="product-detail-item">
+                     <span class="detail-label">Subtotal:</span>
+                     <span class="detail-value">₱${parseFloat(orderData.subtotal).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                </div>
+                <div class="product-detail-item">
+                    <span class="detail-label">Customization Fee:</span>
+                    <span class="detail-value">₱${parseFloat(orderData.customization_fee).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                 </div>
+            ` : ''}
             <div class="product-detail-item">
                 <span class="detail-label">Total Payment:</span>
                 <span class="detail-value">₱${parseFloat(orderData.total).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
@@ -305,7 +315,9 @@ function openCheckoutModal(orderId) {
     } else if (status === 'to receive') {
         modalActions.innerHTML = '<div class="status-message" style="text-align: center; padding: 12px; background: #dac995ff; color: #856404; border-radius: 8px; font-weight: 600;">⏳ Processing your order...</div>';
     } else if (status === 'completed') {
-        modalActions.innerHTML = '<button class="btn btn-received" onclick="markAsReceived()">Received</button>';
+        modalActions.innerHTML = `
+            <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Receipt</button>
+            <button class="btn btn-received" onclick="markAsReceived()">Received</button>`;
     } else if (status === 'completed-order') {
         modalActions.innerHTML = `
             <button class="btn btn-rate" onclick="openRatingModal()">Rate</button>
