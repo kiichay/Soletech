@@ -210,7 +210,7 @@ function renderOrderModal(order) {
                         <span class="info-value">${order.phone_number || order.buyer_contact || 'N/A'}</span>
                     </div>
                     <div class="info-item">
-                        <a href="/LOGIN/SellerCodes/start_chat.php?buyer_id=${order.buyer_id}" class="chat-link">
+                        <a href="/LOGIN/SellerCodes/start_chat.php?buyer_id=${order.buyer_id}" class="chat-link" style="">
                             💬 Message Buyer
                         </a>
                     </div>
@@ -1284,6 +1284,19 @@ style.textContent = `
     .info-item {
         display: flex;
         align-items: center;
+    }
+
+    .info-item .chat-link{
+    text-decoration: none; 
+    padding: 8px; 
+    background-color: #ecc7b6ff; 
+    border: 1px solid #383838ff; 
+    border-radius: 10px; color: #494343ff;
+    }
+
+    .info-item .chat-link:hover{
+        background-color: #b88c58;
+        color: white;
     }
     
     .info-label {

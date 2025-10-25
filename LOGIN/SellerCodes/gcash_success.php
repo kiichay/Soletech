@@ -5,6 +5,13 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+// === SEND EMAIL NOTIFICATION (PHPMailer) ===
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception;
+
+require '../../vendor/autoload.php'; // adjust path to your PHPMailer autoload
+
+
 $seller_id = $_SESSION['user_id'];
 
 $user_id = $_SESSION['user_id'];
@@ -218,7 +225,52 @@ $data = json_decode($response, true);
                     $stmt = $pdo->prepare("INSERT INTO users (seller_id, plan_id, next_billing, status) VALUES (?, ?, ?, 'active')");
                     $stmt->execute([$user_id, $plan_id, $next_billing]);
                 }
+                // Fetch seller email
+                $email_stmt = $pdo->prepare("SELECT seller_email FROM seller WHERE seller_id = ?");
+                $email_stmt->execute([$seller_id]);
+                $email_row = $email_stmt->fetch(PDO::FETCH_ASSOC);
+                $seller_email = $email_row ? $email_row['seller_email'] : null;
 
+                if ($seller_email) {
+                    $mail = new PHPMailer(true);
+                    try {
+                        // Server settings
+                        $mail->isSMTP();
+                        $mail->Host       = 'smtp.gmail.com';
+                        $mail->SMTPAuth   = true;
+                        $mail->Username   = 'hansenplanga@gmail.com'; // your Gmail
+                        $mail->Password   = 'bitdmxgqskdxtozj'; // Gmail App Password
+                        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+                        $mail->Port       = 587;
+
+                        // Sender & recipient
+                        $mail->setFrom('hansenplanga@gmail.com', 'SoleTech Carcar');
+                        $mail->addAddress($seller_email, $seller_name);
+
+                        // Email content
+                        $mail->isHTML(true);
+                        $mail->Subject = 'Thank You for Subscribing to SoleTech Carcar!';
+                        $mail->Body    = "
+                    <div style='font-family: Poppins, sans-serif; background: #f8f5f2; padding: 20px; border-radius: 12px;'>
+                        <h2 style='color: #5a3d2b;'>Subscription Confirmation</h2>
+                        <p>Dear <strong>{$seller_name}</strong>,</p>
+                        <p>We’re thrilled to inform you that your payment was successfully processed.</p>
+                        <p>You are now subscribed to the <strong>{$subscription_plan}</strong> Plan. 🎉</p>
+                        <p>Your next billing date is on <strong>{$next_billing}</strong>.</p>
+                        <br>
+                        <p style='color: #7a5a47;'>Thank you for trusting <strong>SoleTech Carcar</strong>!<br>
+                        We look forward to helping you grow your business.</p>
+                        <br>
+                        <p>Best regards,<br>
+                        <strong>The SoleTech Carcar Team</strong></p>
+                    </div>
+                ";
+
+                        $mail->send();
+                    } catch (Exception $e) {
+                        error_log("PHPMailer Error: " . $mail->ErrorInfo);
+                    }
+                }
                 echo "<div class='card'>
             <h1 class='status-completed'>✅ GCash Payment Successful!</h1>
             <p>You are now subscribed to this plan.<br>Thank you for your payment.</p>
