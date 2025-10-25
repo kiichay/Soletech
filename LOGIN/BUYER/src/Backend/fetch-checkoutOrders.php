@@ -6,7 +6,8 @@ error_reporting(E_ALL);
 header('Content-Type: application/json');
 session_start();
 
-function getCurrentUser() {
+function getCurrentUser()
+{
     if (isset($_SESSION['buyer_id'])) return $_SESSION['buyer_id'];
     if (isset($_SESSION['login'])) return $_SESSION['login'];
     if (isset($_SESSION['user_id'])) return $_SESSION['user_id'];
@@ -15,7 +16,8 @@ function getCurrentUser() {
 }
 
 // image handling logic 
-function getFirstProductImage($imageJson) {
+function getFirstProductImage($imageJson)
+{
     if (empty($imageJson)) return './images/placeholder.jpg';
     $images = json_decode($imageJson, true);
     if (is_array($images) && !empty($images)) {
@@ -52,7 +54,7 @@ $status = strtolower($_GET['status'] ?? 'pending');
 // Validate status
 $valid_statuses = ['pending', 'toreceive', 'completed', 'cancelled'];
 if (!in_array($status, $valid_statuses)) {
-    $status = 'pending'; 
+    $status = 'pending';
 }
 
 try {
@@ -79,9 +81,9 @@ try {
             'pending' => 'Pending',
             'cancelled' => 'Cancelled'
         ];
-        
+
         $db_status = $db_status_map[$status];
-        
+
         $stmt = $conn->prepare("
             SELECT * FROM checkout 
             WHERE buyer_id = ? AND status = ?
@@ -89,12 +91,12 @@ try {
         ");
         $stmt->bind_param("ss", $buyer_id, $db_status);
     }
-    
+
     $stmt->execute();
     $result = $stmt->get_result();
-    
+
     $orders = [];
-    
+
     while ($checkout = $result->fetch_assoc()) {
         $checkout_id = $checkout['checkout_id'];
 
@@ -107,7 +109,7 @@ try {
         $items_stmt->bind_param("i", $checkout_id);
         $items_stmt->execute();
         $items_result = $items_stmt->get_result();
-        
+
         $items = [];
         $total_customization_fee = 0;
         while ($item = $items_result->fetch_assoc()) {
@@ -115,9 +117,9 @@ try {
             if (!empty($item['shoe_image'])) {
                 $image = getFirstProductImage($item['shoe_image']);
             }
-            
+
             $product_name = !empty($item['product_name']) ? $item['product_name'] : $item['shoe_name'];
-            
+
             // Add customization fee to total
             $customization_fee = floatval($item['customization_fee'] ?? 0);
             $total_customization_fee += $customization_fee;
@@ -141,18 +143,18 @@ try {
         $items_stmt->close();
 
         $payMethod_date = $checkout['payMethod_date'];
-        
+
         // If payMethod_date is null and the order is in a state where it should have one, calculate it
         if (empty($payMethod_date) && in_array(strtolower($checkout['status']), ['pending', 'to receive', 'completed'])) {
             $allowedMethods = ['gcash-delivery', 'gcash-pickup', 'cash-delivery', 'cash-pickup'];
             $paymentMethod = isset($checkout['payment_method']) ? strtolower($checkout['payment_method']) : '';
-            
+
             if (in_array($paymentMethod, $allowedMethods, true)) {
                 try {
                     $orderDate = new DateTime($checkout['created_at']);
                     $orderDate->add(new DateInterval('P7D')); // add 7 days
                     $payMethod_date = $orderDate->format('Y-m-d');
-                    
+
                     $update_stmt = $conn->prepare("UPDATE checkout SET payMethod_date = ? WHERE checkout_id = ?");
                     $update_stmt->bind_param("si", $payMethod_date, $checkout_id);
                     $update_stmt->execute();
@@ -162,13 +164,13 @@ try {
                 }
             }
         }
-        
+
         // Format order data with normalized status for frontend
         $frontend_status = $checkout['status'];
         if ($checkout['status'] === 'Completed-order') {
             $frontend_status = 'Completed';
         }
-        
+
         $orders[$checkout_id] = [
             'checkout_id' => $checkout_id,
             'buyer_id' => $checkout['buyer_id'],
@@ -196,9 +198,9 @@ try {
             'items' => $items
         ];
     }
-    
+
     $stmt->close();
-    
+
     echo json_encode([
         'success' => true,
         'orders' => $orders,
@@ -208,7 +210,6 @@ try {
             'order_count' => count($orders)
         ]
     ]);
-    
 } catch (Exception $e) {
     echo json_encode([
         'success' => false,
@@ -217,4 +218,3 @@ try {
 } finally {
     $conn->close();
 }
-?>

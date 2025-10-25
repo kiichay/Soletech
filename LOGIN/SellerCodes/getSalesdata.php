@@ -32,7 +32,7 @@ if ($monthFilter) {
             i.shoe_id,
             i.shoe_name AS ORDER_NAME,
             i.shoe_category AS ORDER_CATEGORY,
-            i.shoe_price AS PRICE_ITEM,
+            s.sale_price AS PRICE_ITEM,
             MAX(s.created_at) AS DATE_ITEMS, 
             SUM(s.restock_quantity) AS SOLD_ITEMS
         FROM items i
@@ -43,7 +43,7 @@ if ($monthFilter) {
             AND YEAR(s.created_at) = ?
             AND MONTH(s.created_at) = ?
         WHERE i.seller_id = ?
-        GROUP BY i.shoe_id, i.shoe_name, i.shoe_category, i.shoe_price
+        GROUP BY i.shoe_id, i.shoe_name, i.shoe_category, s.sale_price
         ORDER BY SOLD_ITEMS DESC;";
 
     $stmt = $conn->prepare($sql);

@@ -2,11 +2,11 @@
 session_start();
 
 if (!isset($_SESSION['user_id'])) {
-    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    header("Location: /LOGIN/login.php");
     exit;
 }
 
-$buyer_id = (int) $_SESSION["user_id"];
+$buyer_id = (int) $_SESSION['user_id'];
 
 $servername = "localhost";
 $username   = "root";
@@ -19,64 +19,142 @@ if ($conn->connect_error) {
 }
 
 /*
- * Query deliveries for the logged-in buyer.
- * Using a prepared statement to avoid injection and properly bind the buyer id.
- * We also select shipping_fee and delivery_status so we can infer whether this
- * order is a delivery or a pickup (if shipping_fee is 0/null or status contains 'Pick').
+ * Build $all_deliveries array:
+ * - Query deliveries joined with checkout for this buyer
+ * - For each delivery, fetch checkout_items LEFT JOIN items
+ * - Decode items.shoe_image (JSON array) and set 'image' => first image full path
  */
-$sql = "SELECT 
-                d.delivery_id, 
-                ci.product_name AS item_name, 
-                ci.selected_size AS item_size, 
-                ci.selected_color AS item_color, 
-                ci.quantity AS item_quantity,
-                c.checkout_id, 
-                c.paymethod_date AS delivery_date, 
-                c.payment_method AS payment, 
-                c.full_name AS buyer, 
-                c.total AS total_price,
-                CONCAT(c.street_address,', ',c.barangay,', ',c.city,', ',c.province,', ',c.region) AS address,
-                d.delivery_status,
-                d.shipping_fee,
-                d.driver_name
-            FROM deliveries d
-            JOIN checkout c ON c.checkout_id = d.checkout_id
-            JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
-            WHERE c.buyer_id = ?
-            ORDER BY d.delivery_id DESC";
+
+// Query deliveries
+$sql = "SELECT
+            d.delivery_id,
+            c.checkout_id,
+            c.payMethod_date AS delivery_date,    -- note: column spelling from your DB earlier
+            c.payment_method AS payment,
+            c.full_name AS buyer,
+            c.total AS total_price,
+            CONCAT(c.street_address,', ',c.barangay,', ',c.city,', ',c.province,', ',c.region) AS address,
+            d.delivery_status,
+            d.shipping_fee,
+            d.driver_name,
+            c.created_at
+        FROM deliveries d
+        JOIN checkout c ON c.checkout_id = d.checkout_id
+        WHERE c.buyer_id = ?
+        ORDER BY d.delivery_id DESC";
+
 $stmt = $conn->prepare($sql);
 $stmt->bind_param("i", $buyer_id);
 $stmt->execute();
 $deliveries = $stmt->get_result();
-?>
 
-<!DOCTYPE html>
+$all_deliveries = [];
+
+while ($row = $deliveries->fetch_assoc()) {
+    $checkout_id = (int)$row['checkout_id'];
+
+    $itemsStmt = $conn->prepare("
+        SELECT ci.product_id, ci.product_name, ci.selected_size, ci.selected_color, ci.quantity, ci.product_price,
+               i.shoe_image
+        FROM checkout_items ci
+        LEFT JOIN items i ON i.shoe_id = ci.product_id
+        WHERE ci.checkout_id = ?
+    ");
+    $itemsStmt->bind_param("i", $checkout_id);
+    $itemsStmt->execute();
+    $itemsResult = $itemsStmt->get_result();
+
+    $items = [];
+    while ($it = $itemsResult->fetch_assoc()) {
+        // default placeholder
+        $image = 'img/logo.png';
+
+        if (!empty($it['shoe_image'])) {
+            $decoded = json_decode($it['shoe_image'], true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded) && !empty($decoded)) {
+                // DB values look like "uploads/items/filename.jpg"
+                // final path you said: ../../SellerCodes/uploads/items/
+                // If decoded item already contains "uploads/items/...", we prefix SellerCodes root
+                $first = $decoded[0];
+                // normalize slashes and remove leading slash
+                $first = ltrim(str_replace('\\', '/', $first), '/');
+
+                // If the stored path already contains 'uploads/items', just prefix SellerCodes
+                if (strpos($first, 'uploads/items') !== false || strpos($first, 'uploads/') !== false) {
+                    $image = '../../SellerCodes/' . $first;
+                } else {
+                    // fallback: assume filename only
+                    $image = '../../SellerCodes/uploads/items/' . $first;
+                }
+            }
+        }
+
+        $items[] = [
+            'product_id' => (int)$it['product_id'],
+            'product_name' => $it['product_name'],
+            'selected_size' => $it['selected_size'],
+            'selected_color' => $it['selected_color'],
+            'quantity' => (int)$it['quantity'],
+            'product_price' => isset($it['product_price']) ? $it['product_price'] : 0,
+            'image' => $image
+        ];
+    }
+    $itemsStmt->close();
+
+    $total_qty = 0;
+    foreach ($items as $it) $total_qty += $it['quantity'];
+
+    // normalize delivery_status to a string (null-safe)
+    $delivery_status = $row['delivery_status'] ?? 'Pending';
+
+    $all_deliveries[] = [
+        'delivery_id' => (int)$row['delivery_id'],
+        'checkout_id' => (int)$row['checkout_id'],
+        'delivery_date' => $row['delivery_date'],
+        'payment' => $row['payment'],
+        'buyer' => $row['buyer'],
+        'total_price' => $row['total_price'],
+        'address' => $row['address'],
+        'delivery_status' => $delivery_status,
+        'shipping_fee' => $row['shipping_fee'],
+        'driver_name' => $row['driver_name'],
+        'created_at' => $row['created_at'],
+        'items' => $items,
+        'item_quantity' => $total_qty
+    ];
+}
+
+$stmt->close();
+$conn->close();
+?>
+<!doctype html>
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>My Deliveries & Pickups</title>
-    <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
+    <link href="https://fonts.googleapis.com/css?family=Poppins:400,600,700" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <!-- Added sidebar CSS and updated color scheme to match brown/beige theme -->
-    <link href="./styles/buyer-delivery.css" rel="stylesheet">
+    <link rel="stylesheet" href="./styles/buyer-delivery.css">
 </head>
 
 <body>
     <?php include './sidebar.php'; ?>
-    <!-- Wrapped main content in container with left margin for sidebar -->
+
     <div class="main-content">
         <div class="container">
             <div class="header">
                 <h1><i class="fas fa-truck"></i> My Deliveries & Pickups</h1>
+                <p>Track your deliveries and pick up orders here.</p>
             </div>
 
             <div class="filter-bar">
                 <label for="statusFilter"><i class="fas fa-filter"></i> Filter by status:</label>
                 <select id="statusFilter" onchange="filterDeliveries()">
                     <option value="all">All</option>
-                    <option value="pending">Pending</option>>
+                    <option value="pending">Pending</option>
+                    <option value="ready for pickup">Ready for pickup</option>
                     <option value="in transit">In Transit</option>
                     <option value="delivered">Delivered</option>
                     <option value="picked up">Picked Up</option>
@@ -84,22 +162,15 @@ $deliveries = $stmt->get_result();
                 </select>
             </div>
 
-
-            <?php if ($deliveries && $deliveries->num_rows > 0): ?>
-                <div class="delivery-grid" id="deliveryGrid"></div>
+            <?php if (!empty($all_deliveries)): ?>
+                <div class="delivery-grid" id="deliveryGrid" aria-live="polite"></div>
                 <script>
-                    // Export all deliveries to JS array
-                    const allDeliveries = <?php
-                                            $all_deliveries = [];
-                                            while ($delivery = $deliveries->fetch_assoc()) {
-                                                $all_deliveries[] = $delivery;
-                                            }
-                                            echo json_encode($all_deliveries, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS);
-                                            ?>;
+                    // provide data for the UI
+                    const allDeliveries = <?= json_encode($all_deliveries, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
                 </script>
             <?php else: ?>
                 <div class="empty-state">
-                    <i class="fas fa-box-open"></i>
+                    <i class="fas fa-box-open" style="font-size:40px; color:#c3a27f;"></i>
                     <h3>No deliveries found</h3>
                     <p>You haven't placed any orders yet.</p>
                 </div>
@@ -107,358 +178,472 @@ $deliveries = $stmt->get_result();
         </div>
     </div>
 
-    <!-- Added detailed modal for buyer tracking -->
-    <div id="deliveryModal" class="modal">
-        <div class="modal-content">
-            <span class="close" onclick="closeDeliveryModal()">&times;</span>
+    <!-- Modal (hidden by default) -->
+    <div id="deliveryModal" class="modal" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="modal-content" role="document">
             <div class="modal-header">
-                <h2 class="modal-title" id="modalTitle">Delivery Details</h2>
+                <div>
+                    <div class="modal-title" id="modalTitle">Delivery Details</div>
+                    <div style="font-size:.9rem; color:#7a5a47;" id="modalSub"></div>
+                </div>
+                <div class="close" aria-label="Close modal" onclick="closeDeliveryModal()">&times;</div>
             </div>
 
             <div class="detail-section">
-                <div class="section-title">
-                    <i class="fas fa-box"></i>
-                    Order Information
-                </div>
-                <div class="detail-grid" id="orderDetails">
-                    <!-- Populated by JavaScript -->
-                </div>
+                <div class="section-title"><i class="fas fa-box"></i> Order Information</div>
+                <div class="detail-grid" id="orderDetails"></div>
             </div>
 
             <div class="detail-section">
-                <div class="section-title">
-                    <i class="fas fa-credit-card"></i>
-                    Payment & Pricing
-                </div>
-                <div class="detail-grid" id="paymentDetails">
-                    <!-- Populated by JavaScript -->
-                </div>
+                <div class="section-title"><i class="fas fa-credit-card"></i> Payment & Pricing</div>
+                <div class="detail-grid" id="paymentDetails"></div>
             </div>
 
             <div class="detail-section">
-                <div class="section-title">
-                    <i class="fas fa-route"></i>
-                    Delivery / Pickup Timeline
-                </div>
-                <div class="timeline" id="deliveryTimeline">
-                    <!-- Populated by JavaScript -->
-                </div>
+                <div class="section-title"><i class="fas fa-route"></i> Delivery / Pickup Timeline</div>
+                <div class="timeline" id="deliveryTimeline"></div>
             </div>
         </div>
     </div>
 
     <script>
+        /* Helper functions */
         function normalizeStatus(status) {
-            status = status ? status.toString().toLowerCase() : 'pending';
-            // Map possible variants to canonical status strings
-            if (status.includes('pending')) return 'pending';
+            status = status ? String(status).toLowerCase() : 'pending';
             if (status.includes('ready for pickup')) return 'ready for pickup';
             if (status.includes('picked up')) return 'picked up';
             if (status.includes('in transit')) return 'in transit';
             if (status.includes('delivered')) return 'delivered';
             if (status.includes('cancelled')) return 'cancelled';
+            if (status.includes('pending')) return 'pending';
             return status;
         }
 
+        function prettyStatus(norm) {
+            switch (norm) {
+                case 'ready for pickup':
+                    return 'Ready for pickup';
+                case 'picked up':
+                    return 'Picked Up';
+                case 'in transit':
+                    return 'In Transit';
+                case 'delivered':
+                    return 'Delivered';
+                case 'cancelled':
+                    return 'Cancelled';
+                case 'pending':
+                    return 'Pending';
+                default:
+                    return norm.split(' ').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ');
+            }
+        }
+
+        function escapeHtml(s) {
+            if (s === null || typeof s === 'undefined') return '';
+            return String(s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        /* Render functions (DOM-based, not innerHTML templates where possible) */
         function renderDeliveries(deliveries) {
             const grid = document.getElementById('deliveryGrid');
             grid.innerHTML = '';
-            if (!deliveries.length) {
-                grid.innerHTML = `
-            <div class="empty-state">
-                <i class="fas fa-box-open"></i>
-                <h3>No deliveries found</h3>
-                <p>There are no orders matching this filter.</p>
-            </div>
-        `;
+            if (!Array.isArray(deliveries) || deliveries.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'empty-state';
+                empty.innerHTML = '<i class="fas fa-box-open" style="font-size:36px; color:#c3a27f;"></i><h3>No deliveries found</h3><p>There are no orders matching this filter.</p>';
+                grid.appendChild(empty);
                 return;
             }
-            deliveries.forEach(delivery => {
-                // You can reuse your card-building PHP logic here, rewritten in JS.
-                const status = delivery.delivery_status || 'Pending';
-                const normStatus = normalizeStatus(status);
+
+            deliveries.forEach((delivery, idx) => {
+                const normStatus = normalizeStatus(delivery.delivery_status || 'pending');
+                const displayStatus = prettyStatus(normStatus);
                 const isPickup = (!delivery.shipping_fee || parseFloat(delivery.shipping_fee) === 0) || normStatus.includes('pick');
-                const progress = (() => {
-                    switch (normStatus) {
-                        case 'pending':
-                            return 20;
-                        case 'pickup pending':
-                            return 25;
-                        case 'ready for pickup':
-                            return 60;
-                        case 'picked up':
-                            return 100;
-                        case 'in transit':
-                            return 75;
-                        case 'delivered':
-                            return 100;
-                        case 'cancelled':
-                            return 0;
-                        default:
-                            return isPickup ? 25 : 25;
-                    }
-                })();
-                const statusClass = 'status-' + normStatus.replace(/ /g, '-');
-                grid.innerHTML += `
-            <div class="delivery-card" onclick='openDeliveryModal(${JSON.stringify(delivery)})'>
-                <div class="delivery-header">
-                    <div class="delivery-id">#${delivery.delivery_id}</div>
-                    <div class="status-badge ${statusClass}">
-                        ${status}
-                    </div>
-                </div>
-                <div class="delivery-info">
-                    <div class="info-row">
-                        <span class="info-label">Item:</span>
-                        <span class="info-value">${delivery.item_name}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Quantity:</span>
-                        <span class="info-value">${delivery.item_quantity}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">${isPickup ? 'Pickup Date:' : 'Delivery Date:'}</span>
-                        <span class="info-value">${delivery.delivery_date}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Total:</span>
-                        <span class="info-value">₱${parseFloat(delivery.total_price).toFixed(2)}</span>
-                    </div>
-                </div>
-                <div class="delivery-progress">
-                    <div class="progress-bar">
-                        <div class="progress-fill" style="width: ${progress}%"></div>
-                    </div>
-                    <div class="progress-text">
-                        ${
-                            normStatus === 'delivered' || normStatus === 'picked up'
-                                ? 'Order completed successfully'
-                                : normStatus === 'cancelled'
-                                ? 'Order was cancelled'
-                                : normStatus === 'in transit'
-                                ? 'Your order is on the way'
-                                : isPickup && normStatus === 'ready for pickup'
-                                ? "Ready for pickup at the seller's location"
-                                : isPickup && normStatus.includes('pick')
-                                ? 'Waiting for pickup'
-                                : 'Waiting for seller confirmation'
-                        }
-                    </div>
-                </div>
-            </div>
-        `;
+
+                // Card
+                const card = document.createElement('div');
+                card.className = 'delivery-card';
+                card.tabIndex = 0;
+                card.setAttribute('role', 'button');
+                card.addEventListener('click', () => openDeliveryModal(idx));
+                card.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') openDeliveryModal(idx);
+                });
+
+                // Thumb
+                const thumbCol = document.createElement('div');
+                thumbCol.className = 'thumb-col';
+                const img = document.createElement('img');
+                img.className = 'card-thumb';
+                img.src = (delivery.items && delivery.items[0] && delivery.items[0].image) ? delivery.items[0].image : 'img/logo.png';
+                img.alt = delivery.items && delivery.items[0] ? delivery.items[0].product_name : 'product';
+                img.onerror = function() {
+                    this.src = 'img/logo.png';
+                };
+                thumbCol.appendChild(img);
+
+                // Info
+                const info = document.createElement('div');
+                info.className = 'delivery-info';
+
+                const header = document.createElement('div');
+                header.className = 'delivery-header';
+                const idDiv = document.createElement('div');
+                idDiv.className = 'delivery-id';
+                idDiv.textContent = '#' + (delivery.delivery_id ?? delivery.checkout_id ?? '—');
+
+                const statusSpan = document.createElement('div');
+                statusSpan.className = 'status-badge ' + ('status-' + normStatus.replace(/\s+/g, '-'));
+                // safe fallback
+                const statusClass = 'status-' + normStatus.replace(/\s+/g, '-');
+                if (['status-pending', 'status-ready-for-pickup', 'status-in-transit', 'status-delivered', 'status-picked-up', 'status-cancelled'].includes(statusClass)) {
+                    statusSpan.classList.add(statusClass);
+                } else {
+                    statusSpan.classList.add('status-other');
+                }
+                statusSpan.textContent = displayStatus;
+
+                header.appendChild(idDiv);
+                header.appendChild(statusSpan);
+
+                const itemRow = document.createElement('div');
+                itemRow.className = 'info-row';
+                const lblItem = document.createElement('div');
+                lblItem.className = 'info-label';
+                lblItem.textContent = 'Item:';
+                const valItem = document.createElement('div');
+                valItem.className = 'info-value';
+                const firstName = (delivery.items && delivery.items[0]) ? delivery.items[0].product_name : 'No items';
+                const extra = delivery.items && delivery.items.length > 1 ? ` + ${delivery.items.length - 1} more` : '';
+                valItem.textContent = firstName + extra;
+                itemRow.appendChild(lblItem);
+                itemRow.appendChild(valItem);
+
+                const qtyRow = document.createElement('div');
+                qtyRow.className = 'info-row';
+                const lblQty = document.createElement('div');
+                lblQty.className = 'info-label';
+                lblQty.textContent = 'Quantity:';
+                const valQty = document.createElement('div');
+                valQty.className = 'info-value';
+                valQty.textContent = delivery.item_quantity || 0;
+                qtyRow.appendChild(lblQty);
+                qtyRow.appendChild(valQty);
+
+                const dateRow = document.createElement('div');
+                dateRow.className = 'info-row';
+                const lblDate = document.createElement('div');
+                lblDate.className = 'info-label';
+                lblDate.textContent = isPickup ? 'Pickup Date:' : 'Delivery Date:';
+                const valDate = document.createElement('div');
+                valDate.className = 'info-value';
+                valDate.textContent = delivery.delivery_date || '';
+                dateRow.appendChild(lblDate);
+                dateRow.appendChild(valDate);
+
+                const totalRow = document.createElement('div');
+                totalRow.className = 'info-row';
+                const lblTotal = document.createElement('div');
+                lblTotal.className = 'info-label';
+                lblTotal.textContent = 'Total:';
+                const valTotal = document.createElement('div');
+                valTotal.className = 'info-value';
+                valTotal.textContent = '₱' + (parseFloat(delivery.total_price || 0)).toFixed(2);
+                totalRow.appendChild(lblTotal);
+                totalRow.appendChild(valTotal);
+
+                info.appendChild(header);
+                info.appendChild(itemRow);
+                info.appendChild(qtyRow);
+                info.appendChild(dateRow);
+                info.appendChild(totalRow);
+
+                // Progress
+                const progressWrap = document.createElement('div');
+                progressWrap.className = 'delivery-progress';
+                const progressBar = document.createElement('div');
+                progressBar.className = 'progress-bar';
+                const progressFill = document.createElement('div');
+                progressFill.className = 'progress-fill';
+
+                let progressVal = 25;
+                switch (normStatus) {
+                    case 'pending':
+                        progressVal = 20;
+                        break;
+                    case 'ready for pickup':
+                        progressVal = 60;
+                        break;
+                    case 'picked up':
+                        progressVal = 100;
+                        break;
+                    case 'in transit':
+                        progressVal = 75;
+                        break;
+                    case 'delivered':
+                        progressVal = 100;
+                        break;
+                    case 'cancelled':
+                        progressVal = 0;
+                        break;
+                    default:
+                        progressVal = isPickup ? 25 : 25;
+                }
+                progressFill.style.width = progressVal + '%';
+                progressBar.appendChild(progressFill);
+
+                const progressText = document.createElement('div');
+                progressText.className = 'progress-text';
+                let pText = 'Waiting for seller confirmation';
+                if (normStatus === 'delivered' || normStatus === 'picked up') pText = 'Order completed successfully';
+                else if (normStatus === 'cancelled') pText = 'Order was cancelled';
+                else if (normStatus === 'in transit') pText = 'Your order is on the way';
+                else if (isPickup && normStatus === 'ready for pickup') pText = "Ready for pickup at the seller's location";
+                else if (isPickup && normStatus.includes('pick')) pText = 'Waiting for pickup';
+                progressText.textContent = pText;
+
+                progressWrap.appendChild(progressBar);
+                progressWrap.appendChild(progressText);
+
+                card.appendChild(thumbCol);
+                card.appendChild(info);
+                card.appendChild(progressWrap);
+
+                grid.appendChild(card);
             });
         }
 
+        /* Filter deliveries */
         function filterDeliveries() {
             const filter = document.getElementById('statusFilter').value;
-            if (filter === 'all') {
-                renderDeliveries(allDeliveries);
+            if (filter === 'all') renderDeliveries(allDeliveries);
+            else renderDeliveries(allDeliveries.filter(d => normalizeStatus(d.delivery_status) === filter));
+        }
+
+        /* Open modal using index (safe) */
+        // Declare variables before using them
+
+        function openDeliveryModal(index) {
+            const delivery = allDeliveries[index]
+            if (!delivery) return console.error("Delivery not found", index)
+
+            const modal = document.getElementById("deliveryModal")
+            const modalTitle = document.getElementById("modalTitle")
+            const modalSub = document.getElementById("modalSub")
+            const orderDetails = document.getElementById("orderDetails")
+            const paymentDetails = document.getElementById("paymentDetails")
+            const timeline = document.getElementById("deliveryTimeline")
+
+            modalTitle.textContent = `Delivery #${delivery.delivery_id}`
+            modalSub.textContent = `Checkout #${delivery.checkout_id} · ${delivery.payment || ""}`
+
+            const shippingFee = Number.parseFloat(delivery.shipping_fee || 0)
+            const rawStatus = delivery.delivery_status || "Pending"
+            const normStatus = normalizeStatus(rawStatus)
+            const isPickup = shippingFee === 0 || normStatus.includes("pick")
+
+            // Order details (left/right)
+            orderDetails.innerHTML = ""
+            const left = document.createElement("div")
+            const right = document.createElement("div")
+            const items = delivery.items || []
+
+            // Left column
+            const productsList = document.createElement("div")
+            productsList.className = "products-list"
+            if (items.length === 0) {
+                productsList.innerHTML = '<div style="padding:12px;">No item details</div>'
             } else {
-                renderDeliveries(allDeliveries.filter(delivery => {
-                    const status = normalizeStatus(delivery.delivery_status);
-                    return status === filter;
-                }));
-            }
-        }
+                items.forEach((it) => {
+                    const pi = document.createElement("div")
+                    pi.className = "product-item"
 
-        // Initial render
-        if (typeof allDeliveries !== 'undefined') {
-            renderDeliveries(allDeliveries);
-        }
-
-        /**
-         * openDeliveryModal expects a delivery object.
-         * We infer whether it's a pickup by checking shipping_fee and the delivery_status text.
-         */
-        function openDeliveryModal(delivery) {
-            const modal = document.getElementById('deliveryModal');
-            const modalTitle = document.getElementById('modalTitle');
-            const orderDetails = document.getElementById('orderDetails');
-            const paymentDetails = document.getElementById('paymentDetails');
-            const timeline = document.getElementById('deliveryTimeline');
-
-            modalTitle.textContent = `Delivery #${delivery.delivery_id}`;
-
-            // Determine pickup vs delivery
-            const shippingFee = parseFloat(delivery.shipping_fee) || 0;
-            const statusText = (delivery.delivery_status || 'Pending').toString();
-            const isPickup = (shippingFee === 0) || statusText.toLowerCase().includes('pick');
-
-            // Order details
-            orderDetails.innerHTML = `
-                    <div class="detail-item">
-                        <div class="detail-label">Item Name</div>
-                        <div class="detail-value">${delivery.item_name || ''}</div>
-                    </div>
-                    <div class="detail-item">
-                        <div class="detail-label">Size</div>
-                        <div class="detail-value">${delivery.item_size || '-'}</div>
-                    </div>
-                    <div class="detail-item">
-                        <div class="detail-label">Color</div>
-                        <div class="detail-value">${delivery.item_color || '-'}</div>
-                    </div>
-                    <div class="detail-item">
-                        <div class="detail-label">Quantity</div>
-                        <div class="detail-value">${delivery.item_quantity || 1}</div>
-                    </div>
-                    <div class="detail-item">
-                        <div class="detail-label">${isPickup ? 'Pickup Date' : 'Delivery Date'}</div>
-                        <div class="detail-value">${delivery.delivery_date || ''}</div>
-                    </div>
-                    <div class="detail-item">
-                        <div class="detail-label">Current Status</div>
-                        <div class="detail-value">
-                            <span class="status-badge status-${(delivery.delivery_status || 'Pending').toLowerCase().replace(/ /g, '-')}">
-                                ${delivery.delivery_status || 'Pending'}
-                            </span>
-                        </div>
-                    </div>
-                    <div class="detail-item">
-                        <div class="detail-label">${isPickup ? 'Pickup Location' : 'Delivery Address'}</div>
-                        <div class="detail-value">${isPickup ? (delivery.address || 'Seller location (check order)') : (delivery.address || 'No address provided')}</div>
-                    </div>
-                    ${
-                        !isPickup
-                            ? `
-                                <div class="detail-item">
-                                    <div class="detail-label">Delivery Driver</div>
-                                    <div class="detail-value">${delivery.driver_name || 'To be assigned'}</div>
-                                </div>
-                            `
-                            : ''
+                    const img = document.createElement("img")
+                    img.className = "product-item-image"
+                    img.src = it.image || "img/logo.png"
+                    img.alt = it.product_name || "item"
+                    img.onerror = function() {
+                        this.src = "img/logo.png"
                     }
-                `;
 
+                    const info = document.createElement("div")
+                    info.className = "product-item-info"
+                    const name = document.createElement("div")
+                    name.className = "product-item-name"
+                    name.textContent = it.product_name || ""
+                    const details = document.createElement("div")
+                    details.className = "product-item-details"
+                    const size = it.selected_size ? "Size: " + it.selected_size : ""
+                    const color = it.selected_color ? (it.selected_size ? " | " : "") + "Color: " + it.selected_color : ""
+                    details.textContent = size + color
+                    const qty = document.createElement("div")
+                    qty.className = "product-item-quantity"
+                    qty.textContent = "Qty: " + (it.quantity || 0)
+
+                    const price = document.createElement("div")
+                    price.className = "product-item-price"
+                    price.textContent = "₱" + Number.parseFloat(it.product_price || 0).toFixed(2)
+
+                    info.appendChild(name)
+                    info.appendChild(details)
+                    info.appendChild(qty)
+
+                    pi.appendChild(img)
+                    pi.appendChild(info)
+                    pi.appendChild(price)
+
+                    productsList.appendChild(pi)
+                })
+            }
+
+            left.appendChild(productsList)
+
+            // Right column: summary details
+            const detailsWrapper = document.createElement("div")
+            detailsWrapper.className = "detail-item"
+            detailsWrapper.style.gridColumn = "1 / -1" // full width on larger screens (we'll place items manually below)
+
+            // Build summary mini grid
+            const summaryGrid = document.createElement("div")
+            summaryGrid.style.display = "grid"
+            summaryGrid.style.gridTemplateColumns = "1fr 1fr"
+            summaryGrid.style.gap = "8px"
+
+            function makeDetail(label, value) {
+                const el = document.createElement("div")
+                el.className = "detail-item"
+                const lbl = document.createElement("div")
+                lbl.className = "detail-label"
+                lbl.textContent = label
+                const val = document.createElement("div")
+                val.className = "detail-value"
+                val.textContent = value
+                el.appendChild(lbl)
+                el.appendChild(val)
+                return el
+            }
+
+            const addressVal = isPickup ?
+                delivery.address || "Seller location (check order)" :
+                delivery.address || "No address provided"
+
+            // Clear orderDetails and append structured items (two columns)
+            orderDetails.appendChild(left)
+
+            // We'll append right-side details as a bunch of detail items inside the right column of the grid
+            const rightDetails = document.createElement("div")
+            rightDetails.style.display = "grid"
+            rightDetails.style.gridTemplateColumns = "1fr"
+            rightDetails.style.gap = "10px"
+
+            rightDetails.appendChild(makeDetail("Total Quantity", delivery.item_quantity || 0))
+            rightDetails.appendChild(makeDetail(isPickup ? "Pickup Date" : "Delivery Date", delivery.delivery_date || ""))
+            rightDetails.appendChild(makeDetail("Current Status", prettyStatus(normStatus)))
+            rightDetails.appendChild(makeDetail(isPickup ? "Pickup Location" : "Delivery Address", addressVal))
+            if (!isPickup) rightDetails.appendChild(makeDetail("Delivery Driver", delivery.driver_name || "To be assigned"))
+
+            orderDetails.appendChild(rightDetails)
 
             // Payment details
-            const totalPrice = parseFloat(delivery.total_price) || 0;
-            paymentDetails.innerHTML = `
-                <div class="detail-item">
-                    <div class="detail-label">Payment Method</div>
-                    <div class="detail-value">${delivery.payment || '-'}</div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">Item Price</div>
-                    <div class="detail-value">₱${totalPrice.toFixed(2)}</div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">Shipping Fee</div>
-                    <div class="detail-value">₱${shippingFee.toFixed(2)}</div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">Total Amount</div>
-                    <div class="detail-value">₱${(totalPrice + shippingFee).toFixed(2)}</div>
-                </div>
-            `;
+            paymentDetails.innerHTML = ""
+            paymentDetails.appendChild(makeDetail("Payment Method", delivery.payment || "-"))
+            paymentDetails.appendChild(makeDetail("Item Price", "₱" + Number.parseFloat(delivery.total_price || 0).toFixed(2)))
+            paymentDetails.appendChild(makeDetail("Shipping Fee", "₱" + Number.parseFloat(shippingFee || 0).toFixed(2)))
+            paymentDetails.appendChild(
+                makeDetail(
+                    "Total Amount",
+                    "₱" + (Number.parseFloat(delivery.total_price || 0) + Number.parseFloat(shippingFee || 0)).toFixed(2),
+                ),
+            )
 
-            // Build timeline differently for pickup vs delivery
-            let timelineItems = [];
+            // Timeline
+            timeline.innerHTML = ""
+            const timelineItems = []
             if (isPickup) {
-                // Pickup process
-                timelineItems = [{
-                        title: 'Order Placed',
-                        status: 'completed',
-                        time: 'Order received'
-                    },
-                    {
-                        title: 'Order Confirmed',
-                        status: statusText.toLowerCase() !== 'pending' ? 'completed' : 'pending',
-                        time: statusText.toLowerCase() !== 'pending' ? 'Confirmed by seller' : 'Waiting for confirmation'
-                    },
-                    {
-                        title: 'Ready for Pickup',
-                        status: (statusText.toLowerCase().includes('ready') || statusText.toLowerCase().includes('ready for pickup')) ? 'completed' : (statusText.toLowerCase().includes('pickup') ? 'completed' : 'pending'),
-                        time: (statusText.toLowerCase().includes('ready') ? 'Ready at the pickup location' : 'Not yet ready')
-                    },
-                    {
-                        title: 'Picked Up',
-                        status: (statusText.toLowerCase().includes('picked') || statusText.toLowerCase().includes('picked up')) ? 'completed' : 'pending',
-                        time: (statusText.toLowerCase().includes('picked') ? 'Package picked up' : 'Not yet picked up')
-                    },
-                    {
-                        title: 'Completed',
-                        status: (statusText.toLowerCase().includes('picked') || statusText.toLowerCase().includes('completed') || statusText.toLowerCase().includes('delivered')) ? 'completed' : 'pending',
-                        time: (statusText.toLowerCase().includes('picked') ? 'Order completed' : 'Waiting for pickup')
-                    }
-                ];
-
-                if (statusText.toLowerCase() === 'cancelled') {
-                    timelineItems = [{
-                            title: 'Order Placed',
-                            status: 'completed',
-                            time: 'Order received'
-                        },
-                        {
-                            title: 'Order Cancelled',
-                            status: 'cancelled',
-                            time: 'Order was cancelled'
-                        }
-                    ];
-                }
+                timelineItems.push({
+                    title: "Order Placed",
+                    active: true,
+                    time: "Order received",
+                })
+                timelineItems.push({
+                    title: "Order Confirmed",
+                    active: rawStatus.toLowerCase() !== "pending",
+                    time: rawStatus.toLowerCase() !== "pending" ? "Confirmed by seller" : "Waiting for confirmation",
+                })
+                timelineItems.push({
+                    title: "Ready for Pickup",
+                    active: rawStatus.toLowerCase().includes("ready") || rawStatus.toLowerCase().includes("pickup"),
+                    time: rawStatus.toLowerCase().includes("ready") ? "Ready at pickup location" : "Not yet ready",
+                })
+                timelineItems.push({
+                    title: "Picked Up",
+                    active: rawStatus.toLowerCase().includes("picked"),
+                    time: rawStatus.toLowerCase().includes("picked") ? "Package picked up" : "Not yet picked up",
+                })
+                timelineItems.push({
+                    title: "Completed",
+                    active: rawStatus.toLowerCase().includes("picked") ||
+                        rawStatus.toLowerCase().includes("delivered") ||
+                        rawStatus.toLowerCase().includes("completed"),
+                    time: rawStatus.toLowerCase().includes("picked") ? "Order completed" : "Waiting for pickup",
+                })
             } else {
-                // Delivery process
-                timelineItems = [{
-                        title: 'Order Placed',
-                        status: 'completed',
-                        time: 'Order received'
-                    },
-                    {
-                        title: 'Order Confirmed',
-                        status: statusText.toLowerCase() !== 'pending' ? 'completed' : 'pending',
-                        time: statusText.toLowerCase() !== 'pending' ? 'Confirmed by seller' : 'Waiting for confirmation'
-                    },
-                    {
-                        title: 'In Transit',
-                        status: (statusText.toLowerCase() === 'in transit' || statusText.toLowerCase() === 'delivered') ? 'completed' : 'pending',
-                        time: (statusText.toLowerCase() === 'in transit' || statusText.toLowerCase() === 'delivered' ? 'Package shipped' : 'Not yet shipped')
-                    },
-                    {
-                        title: 'Delivered',
-                        status: (statusText.toLowerCase() === 'delivered') ? 'completed' : 'pending',
-                        time: (statusText.toLowerCase() === 'delivered' ? 'Package delivered' : 'Not yet delivered')
-                    }
-                ];
-
-                if (statusText.toLowerCase() === 'cancelled') {
-                    timelineItems = [{
-                            title: 'Order Placed',
-                            status: 'completed',
-                            time: 'Order received'
-                        },
-                        {
-                            title: 'Order Cancelled',
-                            status: 'cancelled',
-                            time: 'Order was cancelled'
-                        }
-                    ];
-                }
+                timelineItems.push({
+                    title: "Order Placed",
+                    active: true,
+                    time: "Order received",
+                })
+                timelineItems.push({
+                    title: "Order Confirmed",
+                    active: rawStatus.toLowerCase() !== "pending",
+                    time: rawStatus.toLowerCase() !== "pending" ? "Confirmed by seller" : "Waiting for confirmation",
+                })
+                timelineItems.push({
+                    title: "In Transit",
+                    active: rawStatus.toLowerCase() === "in transit" || rawStatus.toLowerCase() === "delivered",
+                    time: rawStatus.toLowerCase() === "in transit" || rawStatus.toLowerCase() === "delivered" ?
+                        "Package shipped" : "Not yet shipped",
+                })
+                timelineItems.push({
+                    title: "Delivered",
+                    active: rawStatus.toLowerCase() === "delivered",
+                    time: rawStatus.toLowerCase() === "delivered" ? "Package delivered" : "Not yet delivered",
+                })
             }
+            timelineItems.forEach((it) => {
+                const el = document.createElement("div")
+                el.className = "timeline-item" + (it.active ? " active" : "")
+                el.innerHTML = `<div class="timeline-title">${escapeHtml(it.title)}</div><div class="timeline-time">${escapeHtml(it.time)}</div>`
+                timeline.appendChild(el)
+            })
 
-            timeline.innerHTML = timelineItems.map(item => `
-                <div class="timeline-item ${item.status === 'completed' ? 'active' : ''}">
-                    <div class="timeline-content">
-                        <div class="timeline-title">${item.title}</div>
-                        <div class="timeline-time">${item.time}</div>
-                    </div>
-                </div>
-            `).join('');
-
-            modal.style.display = 'block';
+            // Show modal
+            modal.style.display = "flex"
+            modal.setAttribute("aria-hidden", "false")
         }
 
+
+        /* Close modal */
         function closeDeliveryModal() {
-            document.getElementById('deliveryModal').style.display = 'none';
+            const modal = document.getElementById('deliveryModal');
+            modal.style.display = 'none';
+            modal.setAttribute('aria-hidden', 'true');
         }
 
-        // Close modal when clicking outside
-        window.onclick = function(event) {
+        /* Close when clicking outside content */
+        window.addEventListener('click', function(e) {
             const modal = document.getElementById('deliveryModal');
-            if (event.target === modal) {
-                closeDeliveryModal();
-            }
-        }
+            if (!modal) return;
+            if (e.target === modal) closeDeliveryModal();
+        });
+
+        /* initial render */
+        if (typeof allDeliveries !== 'undefined') renderDeliveries(allDeliveries);
     </script>
 </body>
 
