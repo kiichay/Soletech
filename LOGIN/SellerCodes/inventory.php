@@ -21,6 +21,23 @@ try {
     die("Connection failed: " . $e->getMessage());
 }
 
+// Fetch seller profile data for header
+$profileStmt = $pdo->prepare("SELECT seller_username, seller_profileImage FROM seller WHERE seller_id = ?");
+$profileStmt->execute([$seller_Id]);
+$sellerProfile = $profileStmt->fetch(PDO::FETCH_ASSOC);
+
+// Profile image path
+$profileImage = 'images/profile.jpg'; // default
+if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
+    $profileImage = $sellerProfile['seller_profileImage'];
+    
+    if (strpos($profileImage, 'uploads/') === 0) {
+        $profileImage = '../' . $profileImage;
+    }
+}
+
+$sellerUsername = $sellerProfile['seller_username'] ?? 'User';
+
 // AUTO-CHECK INVENTORY AND CREATE NOTIFICATIONS
 try {
     $LOW_STOCK_THRESHOLD = 5;
@@ -260,6 +277,7 @@ $is_free = ($plan === 'Free');
     <link rel="stylesheet" href="css/sidebar.css">
     <link rel="stylesheet" href="css/myitems.css">
     <link rel="stylesheet" href="css/inventory.css">
+    <link rel="stylesheet" href="css/profile.css">
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
@@ -297,8 +315,8 @@ $is_free = ($plan === 'Free');
                 <header class="page-header">
                     <h1>Inventory</h1>
                     <div class="header-actions">
-                        <div class="profile-circle">
-                            <img src="images/profile.jpg" alt="Profile" class="profile-img">
+                        <div class="profile-circle" onclick="openProfileModal()">
+                            <img src="<?php echo htmlspecialchars($profileImage); ?>" alt="Profile" class="profile-img">
                         </div>
                     </div>
                 </header>
@@ -561,6 +579,10 @@ $is_free = ($plan === 'Free');
         </div>
     </div>
 
+    <!-- Include Profile Modal -->
+    <?php include 'profile_modal.php'; ?>
+
+    <script src="js/profile.js"></script>
     <script src="js/inventory.js"></script>
 </body>
 
