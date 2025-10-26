@@ -409,7 +409,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                          echo json_encode(['success' => false, 'message' => 'Item not found or order is not pending']);
                          break;
                     }
-                    $checkout_id_for_calc = $verify_result['checkout_id'];
+                    $checkout_id = $verify_result['checkout_id'];
         
                     // Update the customization fee
                     $update_stmt = $conn->prepare("
@@ -428,7 +428,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         LEFT JOIN items i ON ci.product_id = i.shoe_id
                         WHERE ci.checkout_id = ?
                     ");
-                       $recalc_stmt->execute([$checkout_id_for_calc]);
+                       $recalc_stmt->execute([$checkout_id]);
                        $totals = $recalc_stmt->fetch(PDO::FETCH_ASSOC);
         
                     if (!$totals) {
