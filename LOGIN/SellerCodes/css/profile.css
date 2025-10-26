@@ -1,0 +1,213 @@
+/* Profile Modal Styles */
+.profile-modal {
+    max-width: 800px !important;
+    width: 90% !important;
+}
+
+.profile-body {
+    padding: 30px;
+}
+
+.profile-container {
+    display: flex;
+    gap: 40px;
+}
+
+.profile-left {
+    flex: 0 0 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.profile-image-container {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    margin-bottom: 20px;
+}
+
+.profile-image-large {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 4px solid #8B4513;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+
+.change-photo-btn {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    background: #8B4513;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.change-photo-btn:hover {
+    background: #A0522D;
+    transform: scale(1.1);
+}
+
+.profile-username {
+    font-size: 24px;
+    font-weight: 600;
+    color: #333;
+    margin: 10px 0 5px 0;
+}
+
+.profile-contact {
+    color: #666;
+    font-size: 14px;
+}
+
+.profile-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.profile-info-section {
+    background: #f8f9fa;
+    border-radius: 12px;
+    padding: 25px;
+}
+
+.info-group {
+    margin-bottom: 20px;
+}
+
+.info-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 8px;
+}
+
+.info-value {
+    font-size: 16px;
+    color: #333;
+    padding: 10px 15px;
+    background: white;
+    border-radius: 8px;
+    border: 1px solid #e0e0e0;
+}
+
+.edit-profile-btn {
+    margin-top: 20px;
+    width: 100%;
+    padding: 12px 24px;
+    font-size: 16px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .profile-container {
+        flex-direction: column;
+        gap: 30px;
+    }
+    
+    .profile-left {
+        flex: 1;
+    }
+    
+    .profile-modal {
+        width: 95% !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .profile-image-container {
+        width: 150px;
+        height: 150px;
+    }
+    
+    .profile-body {
+        padding: 20px;
+    }
+    
+    .profile-info-section {
+        padding: 20px;
+    }
+}
+
+/* Password input wrapper */
+.password-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-input-wrapper input {
+    padding-right: 45px;
+}
+
+.toggle-password {
+    position: absolute;
+    right: 10px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #666;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.toggle-password:hover {
+    color: #333;
+}
+
+/* Form section divider */
+.form-section-divider {
+    margin: 30px 0 20px 0;
+    padding-top: 20px;
+    border-top: 2px solid #e5e7eb;
+}
+
+.section-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1f2937;
+    margin-bottom: 5px;
+}
+
+.section-description {
+    font-size: 13px;
+    color: #6b7280;
+    margin: 0;
+}
+
+/* Form hints */
+.form-hint {
+    display: block;
+    font-size: 12px;
+    color: #6b7280;
+    margin-top: 5px;
+}
+
+/* Form row for side-by-side inputs */
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+@media (max-width: 768px) {
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+}

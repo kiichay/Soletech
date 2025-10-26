@@ -1,0 +1,346 @@
+// Profile Modal Functions
+function openProfileModal() {
+    console.log('openProfileModal called');
+    
+    const modal = document.getElementById('profileModal');
+    
+    if (!modal) {
+        console.error('Profile modal not found!');
+        alert('Profile modal element not found. Please check if profile_modal.php is included.');
+        return;
+    }
+    
+    console.log('Opening profile modal');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    
+    // Load profile data
+    loadProfileData();
+}
+
+function closeProfileModal() {
+    console.log('closeProfileModal called');
+    
+    const modal = document.getElementById('profileModal');
+    if (!modal) return;
+    
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+}
+
+function openEditProfileModal() {
+    console.log('openEditProfileModal called');
+    
+    closeProfileModal();
+    
+    const modal = document.getElementById('editProfileModal');
+    if (!modal) {
+        console.error('Edit profile modal not found!');
+        return;
+    }
+    
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    
+    // Load current data into edit form
+    loadEditFormData();
+}
+
+function closeEditProfileModal() {
+    console.log('closeEditProfileModal called');
+    
+    const modal = document.getElementById('editProfileModal');
+    if (!modal) return;
+    
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+}
+
+// Password visibility toggle
+function togglePasswordVisibility(inputId) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    
+    const button = input.parentElement.querySelector('.toggle-password i');
+    if (!button) return;
+    
+    if (input.type === 'password') {
+        input.type = 'text';
+        button.classList.remove('fa-eye');
+        button.classList.add('fa-eye-slash');
+    } else {
+        input.type = 'password';
+        button.classList.remove('fa-eye-slash');
+        button.classList.add('fa-eye');
+    }
+}
+
+// Load profile data from server
+function loadProfileData() {
+    console.log('Loading profile data...');
+    
+    // Show loading state
+    const elements = ['profileUsernameDisplay', 'profileFullName', 'profileEmail', 'profileContactNumber', 'profileAddress'];
+    elements.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = 'Loading...';
+    });
+    
+    fetch('get_profile.php')
+        .then(response => {
+            console.log('Profile response status:', response.status);
+            return response.json();
+        })
+        .then(result => {
+            console.log('Profile data received:', result);
+            
+            if (result.success) {
+                const data = result.data;
+                
+                // Update username displays
+                const usernameEl = document.getElementById('profileUsername');
+                if (usernameEl) usernameEl.textContent = data.seller_username;
+                
+                const usernameDisplayEl = document.getElementById('profileUsernameDisplay');
+                if (usernameDisplayEl) usernameDisplayEl.textContent = data.seller_username;
+                
+                const contactEl = document.getElementById('profileContact');
+                if (contactEl) contactEl.textContent = data.seller_contactnumber;
+                
+                // Full name
+                const middleInitial = data.seller_middleInitial ? data.seller_middleInitial + '. ' : '';
+                const fullName = `${data.seller_firstname} ${middleInitial}${data.seller_lastname}`;
+                const fullNameEl = document.getElementById('profileFullName');
+                if (fullNameEl) fullNameEl.textContent = fullName;
+                
+                // Other info
+                const emailEl = document.getElementById('profileEmail');
+                if (emailEl) emailEl.textContent = data.seller_email;
+                
+                const contactNumberEl = document.getElementById('profileContactNumber');
+                if (contactNumberEl) contactNumberEl.textContent = data.seller_contactnumber;
+                
+                const addressEl = document.getElementById('profileAddress');
+                if (addressEl) addressEl.textContent = data.seller_address;
+                
+                // Update profile image
+                if (data.seller_profileImage) {
+                    const imgEl = document.getElementById('profileImageLarge');
+                    if (imgEl) imgEl.src = data.seller_profileImage;
+                }
+                
+                console.log('Profile data loaded successfully');
+            } else {
+                console.error('Failed to load profile:', result.error);
+                showNotification('Failed to load profile data: ' + (result.error || 'Unknown error'), 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading profile:', error);
+            showNotification('Error loading profile data. Check console for details.', 'error');
+        });
+}
+
+// Load data into edit form
+function loadEditFormData() {
+    console.log('Loading edit form data...');
+    
+    fetch('get_profile.php')
+        .then(response => response.json())
+        .then(result => {
+            console.log('Edit form data received:', result);
+            
+            if (result.success) {
+                const data = result.data;
+                
+                const username = document.getElementById('editUsername');
+                if (username) username.value = data.seller_username;
+                
+                const firstName = document.getElementById('editFirstName');
+                if (firstName) firstName.value = data.seller_firstname;
+                
+                const lastName = document.getElementById('editLastName');
+                if (lastName) lastName.value = data.seller_lastname;
+                
+                const middleInitial = document.getElementById('editMiddleInitial');
+                if (middleInitial) middleInitial.value = data.seller_middleInitial || '';
+                
+                const email = document.getElementById('editEmail');
+                if (email) email.value = data.seller_email;
+                
+                const contactNumber = document.getElementById('editContactNumber');
+                if (contactNumber) contactNumber.value = data.seller_contactnumber;
+                
+                const address = document.getElementById('editAddress');
+                if (address) address.value = data.seller_address;
+                
+                // Clear password fields
+                const currentPassword = document.getElementById('editCurrentPassword');
+                if (currentPassword) currentPassword.value = '';
+                
+                const newPassword = document.getElementById('editNewPassword');
+                if (newPassword) newPassword.value = '';
+                
+                const confirmPassword = document.getElementById('editConfirmPassword');
+                if (confirmPassword) confirmPassword.value = '';
+                
+                console.log('Edit form loaded successfully');
+            } else {
+                console.error('Failed to load edit form data:', result.error);
+                showNotification('Failed to load profile data: ' + (result.error || 'Unknown error'), 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading edit form:', error);
+            showNotification('Error loading profile data', 'error');
+        });
+}
+
+// Handle profile update
+function handleProfileUpdate(event) {
+    event.preventDefault();
+    console.log('Handling profile update...');
+    
+    // Get password fields
+    const currentPassword = document.getElementById('editCurrentPassword').value;
+    const newPassword = document.getElementById('editNewPassword').value;
+    const confirmPassword = document.getElementById('editConfirmPassword').value;
+    
+    // Validate password fields if any is filled
+    if (currentPassword || newPassword || confirmPassword) {
+        if (!currentPassword) {
+            showNotification('Please enter your current password to change it', 'error');
+            return;
+        }
+        if (!newPassword) {
+            showNotification('Please enter a new password', 'error');
+            return;
+        }
+        if (newPassword.length < 8) {
+            showNotification('New password must be at least 8 characters', 'error');
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            showNotification('New passwords do not match', 'error');
+            return;
+        }
+    }
+    
+    const formData = {
+        username: document.getElementById('editUsername').value,
+        firstname: document.getElementById('editFirstName').value,
+        lastname: document.getElementById('editLastName').value,
+        middleInitial: document.getElementById('editMiddleInitial').value,
+        email: document.getElementById('editEmail').value,
+        contactNumber: document.getElementById('editContactNumber').value,
+        address: document.getElementById('editAddress').value,
+        currentPassword: currentPassword,
+        newPassword: newPassword
+    };
+    
+    console.log('Submitting profile data:', formData);
+    
+    // Show loading state
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    
+    fetch('update_profile.php', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => {
+        console.log('Update response status:', response.status);
+        return response.json();
+    })
+    .then(result => {
+        console.log('Update result:', result);
+        
+        if (result.success) {
+            showNotification('Profile updated successfully!', 'success');
+            closeEditProfileModal();
+            
+            // Reload profile data
+            setTimeout(() => {
+                openProfileModal();
+            }, 500);
+        } else {
+            showNotification(result.error || 'Failed to update profile', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error updating profile:', error);
+        showNotification('Error updating profile. Check console for details.', 'error');
+    })
+    .finally(() => {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+    });
+}
+
+// Handle profile image change
+function handleProfileImageChange(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    console.log('Profile image selected:', file.name, file.type, file.size);
+    
+    // Validate file type
+    if (!file.type.match('image.*')) {
+        showNotification('Please select an image file', 'error');
+        return;
+    }
+    
+    // Validate file size (5MB max)
+    if (file.size > 5 * 1024 * 1024) {
+        showNotification('Image size must be less than 5MB', 'error');
+        return;
+    }
+    
+    // Show loading
+    showNotification('Uploading image...', 'info');
+    
+    const formData = new FormData();
+    formData.append('profile_image', file);
+    
+    fetch('upload_profile_image.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => {
+        console.log('Image upload response status:', response.status);
+        return response.json();
+    })
+    .then(result => {
+        console.log('Image upload result:', result);
+        
+        if (result.success) {
+            // Update image displays
+            const timestamp = Date.now();
+            const imgLarge = document.getElementById('profileImageLarge');
+            if (imgLarge) imgLarge.src = result.image_path + '?t=' + timestamp;
+            
+            const imgSmall = document.querySelector('.profile-img');
+            if (imgSmall) imgSmall.src = result.image_path + '?t=' + timestamp;
+            
+            showNotification('Profile image updated successfully!', 'success');
+        } else {
+            showNotification(result.error || 'Failed to upload image', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error uploading image:', error);
+        showNotification('Error uploading image. Check console for details.', 'error');
+    });
+}
+
+// Initialize when DOM is loaded
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Profile.js loaded and ready');
+    console.log('Profile modal element exists:', !!document.getElementById('profileModal'));
+    console.log('Edit profile modal element exists:', !!document.getElementById('editProfileModal'));
+});
