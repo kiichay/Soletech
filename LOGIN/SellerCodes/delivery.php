@@ -93,7 +93,7 @@ if (in_array($status, ['Pending', 'In Transit', 'Delivered'])) {
 
 // --- PICKUP TAB LOGIC (Pickup Pending, Picked Up) ---
 if ($status === 'Pickup Pending' || $status === 'Picked Up') {
-    $pickupStatus = ($status === 'Pickup Pending') ? 'Pending' : 'Picked Up';
+    $pickupStatus = ($status === 'Pickup Pending') ? 'Pickup Pending' : 'Picked Up';
 
     // Use the potentially filtered list $methods_to_check for the query
     $placeholders = implode(',', array_fill(0, count($methods_to_check), '?'));
@@ -231,120 +231,266 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             exit;
         }
 
-        // Update checkout.status appropriately
-        if (in_array($new_status, ['Delivered', 'Picked Up']) && $checkout_id) {
-            $checkout_sql = "UPDATE checkout SET status = 'Completed-order' WHERE checkout_id = ?";
-            if ($checkout_stmt = $conn->prepare($checkout_sql)) {
-                $checkout_stmt->bind_param("i", $checkout_id);
-                $checkout_stmt->execute();
-
-                // ========== STOCK OUT OPERATION ==========
-                try {
-                    // Get ordered items from checkout_items table
-                    $itemsQuery = $conn->prepare("
-                       SELECT ci.product_id, ci.quantity, i.shoe_stock, i.shoe_name, i.shoe_price
-                        FROM checkout_items ci
-                        JOIN items i ON ci.product_id = i.shoe_id
-                        WHERE ci.checkout_id = ? AND i.seller_id = ?
-                    ");
-                    $itemsQuery->bind_param("ii", $checkout_id, $seller_id);
-                    $itemsQuery->execute();
-                    $itemsResult = $itemsQuery->get_result();
-
-                    while ($row = $itemsResult->fetch_assoc()) {
-                        $shoe_id = $row['product_id'];
-                        $quantity = $row['quantity'];
-                        $sale_price = $row['shoe_price'];
-
-                        // 1️⃣ INSERT OUT movement in stock_in_out
-                        $insertStock = $conn->prepare("
-                            INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at, sale_price)
-                            VALUES (?, ?, 'OUT', ?, NOW(), ?)
-                        ");
-                        $insertStock->bind_param("iiid", $shoe_id, $seller_id, $quantity, $sale_price);
-                        $insertStock->execute();
-
-                        // 2️⃣ UPDATE shoe stock in items table
-                        $updateStock = $conn->prepare("
-                            UPDATE items SET shoe_stock = shoe_stock - ? WHERE shoe_id = ?
-                        ");
-                        $updateStock->bind_param("ii", $quantity, $shoe_id);
-                        $updateStock->execute();
-                    }
-                } catch (Exception $e) {
-                    error_log("Stock update error: " . $e->getMessage());
-                }
-
-                // ========== CREATE BUYER NOTIFICATION ==========
-                try {
-                    $buyerStmt = $conn->prepare("SELECT buyer_id FROM checkout WHERE checkout_id = ?");
+        // CREATE BUYER NOTIFICATION when status changes to "In Transit"
+        // FIX: Check for an existing "order_in_transit" notification (not "order_accepted"), and insert with correct notif_type.
+        if ($new_status == 'In Transit' && $checkout_id) {
+            try {
+                // Get buyer_id and payment method from checkout
+                $buyerStmt = $conn->prepare("SELECT buyer_id, payment_method FROM checkout WHERE checkout_id = ?");
+                if ($buyerStmt) {
                     $buyerStmt->bind_param("i", $checkout_id);
                     $buyerStmt->execute();
                     $buyerResult = $buyerStmt->get_result();
                     $buyerData = $buyerResult->fetch_assoc();
+                    $buyerStmt->close();
 
                     if ($buyerData) {
-                        $checkBuyerNotif = $conn->prepare("
-                    SELECT notif_id FROM buyer_notifications 
-                    WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_received'
-                ");
-                        $checkBuyerNotif->bind_param("ii", $buyerData['buyer_id'], $checkout_id);
-                        $checkBuyerNotif->execute();
-                        $checkResult = $checkBuyerNotif->get_result();
-
-                        if ($checkResult->num_rows == 0) {
-                            $buyerMessage = "Thank you for your order #{$checkout_id}! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
-                            $insertBuyerNotif = $conn->prepare("
-                        INSERT INTO buyer_notifications 
-                        (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
-                        VALUES (?, ?, ?, 'order_received', 'unread', NOW())
-                    ");
-                            $insertBuyerNotif->bind_param("iis", $buyerData['buyer_id'], $checkout_id, $buyerMessage);
-                            $insertBuyerNotif->execute();
-                        }
-                    }
-                } catch (Exception $e) {
-                    error_log("Buyer notification creation error: " . $e->getMessage());
-                }
-            } else {
-                error_log('Prepare failed (checkout complete): ' . $conn->error);
-            }
-
-            // CREATE BUYER NOTIFICATION when status changes to "In Transit"
-            if ($new_status == 'In Transit' && $checkout_id) {
-                try {
-                    // Get buyer_id and payment method from checkout
-                    $buyerStmt = $conn->prepare("SELECT buyer_id, payment_method FROM checkout WHERE checkout_id = ?");
-                    $buyerStmt->bind_param("i", $checkout_id);
-                    $buyerStmt->execute();
-                    $buyerResult = $buyerStmt->get_result();
-                    $buyerData = $buyerResult->fetch_assoc();
-
-                    if ($buyerData) {
-                        // Check if notification already exists
+                        // Check if notification already exists (for order_in_transit)
                         $checkBuyerNotif = $conn->prepare("
                             SELECT notif_id FROM buyer_notifications 
                             WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_in_transit'
                         ");
-                        $checkBuyerNotif->bind_param("ii", $buyerData['buyer_id'], $checkout_id);
-                        $checkBuyerNotif->execute();
-                        $checkResult = $checkBuyerNotif->get_result();
+                        if ($checkBuyerNotif) {
+                            $checkBuyerNotif->bind_param("ii", $buyerData['buyer_id'], $checkout_id);
+                            $checkBuyerNotif->execute();
+                            $checkResult = $checkBuyerNotif->get_result();
 
-                        if ($checkResult->num_rows == 0) {
-                            $buyerMessage = "Your order #" . $checkout_id . " is now in transit! It's on its way to you. Please keep your phone nearby for delivery updates.";
+                            if ($checkResult->num_rows == 0) {
+                                $buyerMessage = "Your order #" . $checkout_id . " is now in transit! It's on its way to you. Please keep your phone nearby for delivery updates.";
 
-                            $insertBuyerNotif = $conn->prepare("
-                                INSERT INTO buyer_notifications 
-                                (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
-                                VALUES (?, ?, ?, 'order_in_transit', 'unread', NOW())
-                            ");
-                            $insertBuyerNotif->bind_param("iis", $buyerData['buyer_id'], $checkout_id, $buyerMessage);
-                            $insertBuyerNotif->execute();
+                                $insertBuyerNotif = $conn->prepare("
+                                    INSERT INTO buyer_notifications 
+                                    (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                                    VALUES (?, ?, ?, 'order_in', 'unread', NOW())
+                                ");
+                                if ($insertBuyerNotif) {
+                                    $insertBuyerNotif->bind_param("iis", $buyerData['buyer_id'], $checkout_id, $buyerMessage);
+                                    $insertBuyerNotif->execute();
+                                    $insertBuyerNotif->close();
+                                }
+                            }
+                            $checkBuyerNotif->close();
                         }
                     }
-                } catch (Exception $e) {
-                    error_log("Buyer notification creation error: " . $e->getMessage());
                 }
+            } catch (Exception $e) {
+                error_log("Buyer notification creation error: " . $e->getMessage());
+            }
+        }
+
+        // Update checkout.status appropriately
+        if (in_array($new_status, ['Delivered', 'Picked Up']) && $checkout_id) {
+
+            // ✅ Start Transaction
+            $conn->begin_transaction();
+
+            try {
+
+                // ✅ Update Order Status
+                $checkout_stmt = $conn->prepare("
+            UPDATE checkout 
+            SET status = 'Completed-order' 
+            WHERE checkout_id = ?
+        ");
+                $checkout_stmt->bind_param("i", $checkout_id);
+                $checkout_stmt->execute();
+                $checkout_stmt->close();
+
+
+                // ✅ Fetch ordered items (ensure correct seller)
+                $itemsQuery = $conn->prepare("
+            SELECT 
+                ci.product_id,
+                ci.quantity,
+                i.shoe_price,
+                c.buyer_id
+            FROM checkout_items ci
+            JOIN items i ON ci.product_id = i.shoe_id
+            JOIN checkout c ON ci.checkout_id = c.checkout_id
+            WHERE ci.checkout_id = ? 
+              AND i.seller_id = ?
+        ");
+                $itemsQuery->bind_param("ii", $checkout_id, $seller_id);
+                $itemsQuery->execute();
+                $itemsResult = $itemsQuery->get_result();
+
+                $total_items = 0;
+                $total_spent = 0;
+                $buyer_id = null;
+
+                while ($row = $itemsResult->fetch_assoc()) {
+                    $shoe_id = (int)$row['product_id'];
+                    $quantity = (int)$row['quantity'];
+                    $sale_price = (float)$row['shoe_price'];
+                    $buyer_id = (int)$row['buyer_id'];
+
+                    $total_items += $quantity;
+                    $total_spent += ($quantity * $sale_price);
+
+                    // ✅ Stock OUT movement
+                    $insertStock = $conn->prepare("
+                INSERT INTO stock_in_out 
+                (shoe_id, seller_id, movement_type, restock_quantity, created_at, sale_price)
+                VALUES (?, ?, 'OUT', ?, NOW(), ?)
+            ");
+                    $insertStock->bind_param("iiid", $shoe_id, $seller_id, $quantity, $sale_price);
+                    $insertStock->execute();
+                    $insertStock->close();
+
+                    // ✅ Reduce Stock
+                    $updateStock = $conn->prepare("
+                UPDATE items 
+                SET shoe_stock = shoe_stock - ? 
+                WHERE shoe_id = ?
+            ");
+                    $updateStock->bind_param("ii", $quantity, $shoe_id);
+                    $updateStock->execute();
+                    $updateStock->close();
+                }
+                $itemsQuery->close();
+
+
+                if ($buyer_id !== null) {
+
+                    // ✅ Loyalty Points Earned
+                    $earned_points = (int)$total_spent + 10;
+
+
+                    // ✅ Count Completed Orders for Seller
+                    $countOrders = $conn->prepare("
+                SELECT COUNT(DISTINCT c.checkout_id) AS total_orders
+                FROM checkout c
+                JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
+                JOIN items i ON ci.product_id = i.shoe_id
+                WHERE c.buyer_id = ?
+                AND i.seller_id = ?
+                AND c.status = 'Completed-order'
+            ");
+                    $countOrders->bind_param("ii", $buyer_id, $seller_id);
+                    $countOrders->execute();
+                    $orderCount = (int)$countOrders->get_result()->fetch_assoc()['total_orders'];
+                    $countOrders->close();
+
+
+                    // ✅ Loyalty Level Function
+                    function getLoyaltyLevel($points)
+                    {
+                        return match (true) {
+                            $points >= 1500 => 'Platinum',
+                            $points >= 700 => 'Gold',
+                            $points >= 300 => 'Silver',
+                            $points >= 100 => 'Bronze',
+                            default => 'New',
+                        };
+                    }
+
+
+                    // ✅ Update or Insert loyalty data
+                    $loyalQuery = $conn->prepare("
+                SELECT loyalty_id, points 
+                FROM loyal_customers 
+                WHERE seller_id = ? AND buyer_id = ?
+            ");
+                    $loyalQuery->bind_param("ii", $seller_id, $buyer_id);
+                    $loyalQuery->execute();
+                    $result = $loyalQuery->get_result();
+
+                    if ($result->num_rows > 0) {
+                        // ✅ Update existing
+                        $data = $result->fetch_assoc();
+                        $new_points = $data['points'] + $earned_points;
+                        $loyalty_level = getLoyaltyLevel($new_points);
+
+                        $updateLoyal = $conn->prepare("
+                    UPDATE loyal_customers
+                    SET total_orders = ?,
+                        total_items_bought = total_items_bought + ?,
+                        total_spent = total_spent + ?,
+                        points = ?,
+                        loyalty_level = ?,
+                        last_purchase_date = NOW()
+                    WHERE seller_id = ? AND buyer_id = ?
+                ");
+                        $updateLoyal->bind_param(
+                            "iidisii",
+                            $orderCount,
+                            $total_items,
+                            $total_spent,
+                            $new_points,
+                            $loyalty_level,
+                            $seller_id,
+                            $buyer_id
+                        );
+                        $updateLoyal->execute();
+                        $updateLoyal->close();
+                    } else {
+                        // ✅ Insert new loyalty record
+                        $loyalty_level = getLoyaltyLevel($earned_points);
+                        $totalOrders = $orderCount + 1;
+
+                        $insertLoyal = $conn->prepare("
+                    INSERT INTO loyal_customers
+                    (seller_id, buyer_id, total_orders, total_items_bought, total_spent, points, first_purchase_date, last_purchase_date, loyalty_level)
+                    VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW(), ?)
+                ");
+                        $insertLoyal->bind_param(
+                            "iiiidis",
+                            $seller_id,
+                            $buyer_id,
+                            $totalOrders,
+                            $total_items,
+                            $total_spent,
+                            $earned_points,
+                            $loyalty_level
+                        );
+                        $insertLoyal->execute();
+                        $insertLoyal->close();
+                    }
+
+                    $loyalQuery->close();
+                }
+
+
+                // ✅ Notification
+                $notifQuery = $conn->prepare("
+            SELECT buyer_id FROM checkout WHERE checkout_id = ?
+        ");
+                $notifQuery->bind_param("i", $checkout_id);
+                $notifQuery->execute();
+                $buyerData = $notifQuery->get_result()->fetch_assoc();
+                $notifQuery->close();
+
+                if ($buyerData) {
+                    $checkNotif = $conn->prepare("
+                SELECT notif_id FROM buyer_notifications
+                WHERE buyer_id = ? 
+                AND checkout_id = ?
+                AND notif_type = 'order_received'
+            ");
+                    $checkNotif->bind_param("ii", $buyer_id, $checkout_id);
+                    $checkNotif->execute();
+                    $notifExists = $checkNotif->get_result()->num_rows > 0;
+                    $checkNotif->close();
+
+                    if (!$notifExists) {
+                        $buyerMessage = "Thank you for your order #{$checkout_id}! Please leave feedback.";
+                        $insertNotif = $conn->prepare("
+                    INSERT INTO buyer_notifications
+                    (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at)
+                    VALUES (?, ?, ?, 'order_received', 'unread', NOW())
+                ");
+                        $insertNotif->bind_param("iis", $buyer_id, $checkout_id, $buyerMessage);
+                        $insertNotif->execute();
+                        $insertNotif->close();
+                    }
+                }
+
+
+                // ✅ Commit all successful queries
+                $conn->commit();
+            } catch (Exception $e) {
+                $conn->rollback();
+                error_log("Order completion error: " . $e->getMessage());
             }
         } else if ($new_status === 'Cancelled' && $checkout_id) {
             $checkout_sql = "UPDATE checkout SET status = 'Cancelled-order' WHERE checkout_id = ?";

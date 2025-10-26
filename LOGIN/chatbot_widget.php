@@ -1,9 +1,9 @@
 <!-- chatbot_widget.php -->
-<button class="chatbot-btn" id="openChat"><i class="fas fa-robot"></i></button>
+<button class="chatbot-btn" id="openChat"><i class="fas fa-robot"></i><span class="tooltiptext">Chatbot</span></button>
 
 <div class="chat-modal" id="chatModal">
     <div class="chat-header">
-        <h2>💬 SoleTech Assistant</h2>
+        <h2>SoleTech Assistant</h2>
         <button id="closeChat"><i class="fas fa-times"></i></button>
     </div>
     <div class="chat-box" id="chatBox">
@@ -67,11 +67,48 @@
         font-size: 28px;
         cursor: pointer;
         box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-        z-index: 1000;
+        z-index: 1;
+    }
+
+    .tooltiptext {
+        visibility: hidden;
+        width: max-content;
+        background-color: #000;
+        color: #fff;
+        text-align: center;
+        padding: 4px 8px;
+        border-radius: 5px;
+        position: absolute;
+        bottom: 110%;
+        right: 0;
+        white-space: nowrap;
+        z-index: 1;
+        font-size: 14px;
     }
 
     .chatbot-btn:hover {
-        background: #1d4ed8;
+        background: #c7a432ff;
+    }
+
+    .chatbot-btn:hover .tooltiptext {
+        visibility: visible;
+    }
+
+    .fa-times {
+        padding: 5px 10px 5px 10px;
+        border-radius: 20px;
+        color: white;
+        background-color: #ac1414ff;
+        font-size: 15px;
+    }
+
+    .fa-times:hover {
+        background-color: #d48427ff;
+    }
+
+    #closeChat {
+        background-color: #2563eb;
+        border: none;
     }
 
     /* Chat modal */
@@ -145,5 +182,4 @@
     button.send-btn:hover {
         background: #1d4ed8;
     }
-
 </style>

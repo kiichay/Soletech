@@ -336,19 +336,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         // delivery notification
                         if (in_array($paymentMethod, ['gcash-delivery', 'cash-delivery'])) {
                             $checkBuyerNotif = $conn->prepare("
-                    SELECT notif_id FROM buyer_notifications 
-                    WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_in_transit' LIMIT 1
-                ");
+                                    SELECT notif_id FROM buyer_notifications 
+                                    WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_in_transit' LIMIT 1
+                                ");
                             $checkBuyerNotif->execute([$buyerIdFromCheckout, $checkout_id]);
                             $notifExists = $checkBuyerNotif->fetch(PDO::FETCH_ASSOC);
 
                             if (!$notifExists) {
                                 $buyerMessage = "Your order #{$checkout_id} is being prepared for delivery! It will be in transit soon. Please keep your phone nearby for delivery updates.";
                                 $insertBuyerNotif = $conn->prepare("
-                        INSERT INTO buyer_notifications 
-                        (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
-                        VALUES (?, ?, ?, 'order_in_transit', 'unread', NOW())
-                    ");
+                                    INSERT INTO buyer_notifications 
+                                    (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                                    VALUES (?, ?, ?, 'order_in_transit', 'unread', NOW())
+                                ");
                                 $insertBuyerNotif->execute([$buyerIdFromCheckout, $checkout_id, $buyerMessage]);
                             }
                         }
@@ -356,9 +356,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         // pickup notification
                         if (in_array($paymentMethod, ['gcash-pickup', 'cash-pickup'])) {
                             $checkBuyerNotif = $conn->prepare("
-                    SELECT notif_id FROM buyer_notifications 
-                    WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_ready_pickup' LIMIT 1
-                ");
+                                SELECT notif_id FROM buyer_notifications 
+                                WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_ready_pickup' LIMIT 1
+                            ");
                             $checkBuyerNotif->execute([$buyerIdFromCheckout, $checkout_id]);
                             $notifExists = $checkBuyerNotif->fetch(PDO::FETCH_ASSOC);
 
@@ -366,10 +366,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 $pickupDate = $paymethod_date ? date('F j, Y', strtotime($paymethod_date)) : 'the scheduled date';
                                 $buyerMessage = "Your order #{$checkout_id} is ready for pickup! Please collect it by {$pickupDate}. Don't forget to bring a valid ID.";
                                 $insertBuyerNotif = $conn->prepare("
-                        INSERT INTO buyer_notifications 
-                        (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
-                        VALUES (?, ?, ?, 'order_ready_pickup', 'unread', NOW())
-                    ");
+                                    INSERT INTO buyer_notifications 
+                                    (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                                    VALUES (?, ?, ?, 'order_ready_pickup', 'unread', NOW())
+                                ");
                                 $insertBuyerNotif->execute([$buyerIdFromCheckout, $checkout_id, $buyerMessage]);
                             }
                         }

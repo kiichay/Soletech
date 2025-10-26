@@ -48,6 +48,7 @@ $is_free = ($plan === 'Free');
     <div class="app-container">
 
         <?php include $_SERVER['DOCUMENT_ROOT'] . '/LOGIN/chatbot_widget.php'; ?>
+        <?php include 'loyalty_customer.php'; ?>
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="logo">
