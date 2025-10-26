@@ -20,7 +20,7 @@ const REORDER_ADDRESS_KEY = 'reorder_saved_address';
 
 
 // Load orders when page opens
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     fetchOrders('pending');
     filterOrders('pending');
 });
@@ -28,112 +28,112 @@ document.addEventListener('DOMContentLoaded', function() {
 // Get orders from server
 function fetchOrders(status) {
     const container = document.getElementById(status + '-orders');
-    
+
     if (container) {
         container.innerHTML = '<div class="loading">Loading orders...</div>';
     }
-    
+
     fetch('./Backend/fetch-checkoutOrders.php?status=' + status, {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' }
     })
-    .then(response => {
-        if (!response.ok) throw new Error('Network response was not ok');
-        return response.json();
-    })
-    .then(data => {
-        console.log(`Fetch response for ${status}:`, data);
-        
-        if (data.success) {
-            ordersData = {...ordersData, ...data.orders};
-            renderOrders(status, data.orders);
-        } else {
-            if (container) {
-                container.innerHTML = `<div class="error-message">${data.message || 'Failed to load orders'}</div>`;
+        .then(response => {
+            if (!response.ok) throw new Error('Network response was not ok');
+            return response.json();
+        })
+        .then(data => {
+            console.log(`Fetch response for ${status}:`, data);
+
+            if (data.success) {
+                ordersData = { ...ordersData, ...data.orders };
+                renderOrders(status, data.orders);
+            } else {
+                if (container) {
+                    container.innerHTML = `<div class="error-message">${data.message || 'Failed to load orders'}</div>`;
+                }
             }
-        }
-    })
-    .catch(error => {
-        console.error('Error fetching orders:', error);
-        if (container) {
-            container.innerHTML = '<div class="error-message">Error loading orders. Please try again later.</div>';
-        }
-    });
+        })
+        .catch(error => {
+            console.error('Error fetching orders:', error);
+            if (container) {
+                container.innerHTML = '<div class="error-message">Error loading orders. Please try again later.</div>';
+            }
+        });
 }
 
 // Display orders on page
 function renderOrders(status, orders) {
     const container = document.getElementById(status + '-orders');
-    
+
     if (!container) {
         console.error('Container not found for status:', status);
         return;
     }
-    
+
     container.innerHTML = '';
-    
+
     if (Object.keys(orders).length === 0) {
         container.innerHTML = `<div class="no-orders">No ${status} orders found</div>`;
         return;
     }
-    
+
     for (const orderId in orders) {
         const order = orders[orderId];
-        
+
         const orderCard = document.createElement('div');
         orderCard.className = 'product-card';
-        orderCard.onclick = function() {
+        orderCard.onclick = function () {
             openCheckoutModal(orderId);
         };
-        
+
         const imagesDiv = document.createElement('div');
         imagesDiv.className = 'product-images';
-        
+
         const maxImagesToShow = Math.min(3, order.items.length);
-        
+
         for (let i = 0; i < maxImagesToShow; i++) {
             const img = document.createElement('img');
             const imageSrc = order.items[i].image;
             img.src = imageSrc && imageSrc !== 'placeholder-image.jpg' ? imageSrc : 'assets/images/placeholder-image.jpg';
             img.alt = order.items[i].product_name;
             img.className = 'product-image';
-            img.onerror = function() {
+            img.onerror = function () {
                 this.src = 'assets/images/placeholder-image.jpg';
             };
             imagesDiv.appendChild(img);
         }
-        
+
         if (order.items.length > 1) {
             const countBadge = document.createElement('div');
             countBadge.className = 'items-count-badge';
             countBadge.textContent = order.items.length;
             imagesDiv.appendChild(countBadge);
         }
-        
+
         const infoDiv = document.createElement('div');
         infoDiv.className = 'product-info';
-        
+
         const summary = document.createElement('h3');
         summary.className = 'order-summary';
         summary.textContent = `Order #${order.checkout_id}`;
-        
+
         const details = document.createElement('p');
         details.className = 'product-details';
-        details.textContent = order.items.length > 1 
-            ? `Multiple Items - ${order.items.length} Products` 
+        details.textContent = order.items.length > 1
+            ? `Multiple Items - ${order.items.length} Products`
             : order.items[0].product_name;
-        
+
         const total = document.createElement('p');
         total.className = 'total-items';
-        total.textContent = `Total: ₱${parseFloat(order.total).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-        
+        total.textContent = `Total: ₱${parseFloat(order.total).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
         infoDiv.appendChild(summary);
         infoDiv.appendChild(details);
         infoDiv.appendChild(total);
-        
+
         const statusBadge = document.createElement('div');
         statusBadge.className = `status-badge status-${status.toLowerCase()}`;
-        
+
         const statusTexts = {
             'pending': 'Pending',
             'toreceive': 'To Receive',
@@ -142,7 +142,7 @@ function renderOrders(status, orders) {
             'cancelled': 'Cancelled'
         };
         statusBadge.textContent = statusTexts[status] || status.charAt(0).toUpperCase() + status.slice(1);
-        
+
         orderCard.appendChild(imagesDiv);
         orderCard.appendChild(infoDiv);
         orderCard.appendChild(statusBadge);
@@ -153,25 +153,25 @@ function renderOrders(status, orders) {
 // Switch between order tabs
 function filterOrders(status) {
     console.log('Filtering orders for status:', status);
-    
+
     document.querySelectorAll('.order-section').forEach(section => {
         section.classList.remove('active');
     });
-    
+
     const targetContainer = document.getElementById(status + '-orders');
     if (targetContainer) {
         targetContainer.classList.add('active');
     }
-    
+
     document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.remove('active');
     });
-    
+
     const targetTab = document.getElementById(status + '-tab');
     if (targetTab) {
         targetTab.classList.add('active');
     }
-    
+
     const container = document.getElementById(status + '-orders');
     if (container && (!container.innerHTML || container.innerHTML.includes('Loading'))) {
         fetchOrders(status);
@@ -181,11 +181,11 @@ function filterOrders(status) {
 // Format date for pickup/delivery
 function formatPayMethodDate(dateString) {
     if (!dateString) return '';
-    
+
     const endDate = new Date(dateString);
     const startDate = new Date(endDate);
     startDate.setDate(endDate.getDate() - 3);
-    
+
     const startDay = startDate.getDate();
     const endDay = endDate.getDate();
     const month = endDate.toLocaleDateString('en-US', { month: 'short' });
@@ -202,7 +202,7 @@ function formatPayMethodDate(dateString) {
 function openCheckoutModal(orderId) {
     currentOrderId = orderId;
     const orderData = ordersData[orderId];
-    
+
     if (!orderData) {
         console.error('Order not found:', orderId);
         return;
@@ -211,18 +211,18 @@ function openCheckoutModal(orderId) {
     const modalTitle = document.getElementById('modal-title');
     const modalDetails = document.getElementById('modal-product-details');
     const modalActions = document.getElementById('modal-actions');
-    
+
     // modalTitle.textContent = `Order #${orderData.checkout_id}`;
-    
+
     let modalContent = '';
-    
+
     modalContent = '<div class="products-list">';
-    
+
     orderData.items.forEach(item => {
-        const imageSrc = item.image && item.image !== 'placeholder-image.jpg' 
-            ? item.image 
+        const imageSrc = item.image && item.image !== 'placeholder-image.jpg'
+            ? item.image
             : 'assets/images/placeholder-image.jpg';
-            
+
         modalContent += `
             <div class="product-item">
                 <img src="${imageSrc}" alt="${item.product_name}" class="product-item-image" 
@@ -237,13 +237,13 @@ function openCheckoutModal(orderId) {
                     ${item.general_customization ? `<div class="product-item-details">Customization: ${item.general_customization}</div>` : ''}
                     <div class="product-item-quantity">Qty: ${item.quantity}x</div>
                 </div>
-                <div class="product-item-price">₱${parseFloat(item.product_price).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+                <div class="product-item-price">₱${parseFloat(item.product_price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             </div>
         `;
     });
-    
+
     modalContent += '</div>';
-    
+
     modalContent += `
         <div class="order-summary-section">
             <div class="product-detail-item">
@@ -273,16 +273,16 @@ function openCheckoutModal(orderId) {
             ${orderData.customization_fee && parseFloat(orderData.customization_fee) > 0 ? `
                 <div class="product-detail-item">
                      <span class="detail-label">Subtotal:</span>
-                     <span class="detail-value">₱${parseFloat(orderData.subtotal).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                     <span class="detail-value">₱${parseFloat(orderData.subtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
                 <div class="product-detail-item">
                     <span class="detail-label">Customization Fee:</span>
-                    <span class="detail-value">₱${parseFloat(orderData.customization_fee).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                    <span class="detail-value">₱${parseFloat(orderData.customization_fee).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                  </div>
             ` : ''}
             <div class="product-detail-item">
                 <span class="detail-label">Total Payment:</span>
-                <span class="detail-value">₱${parseFloat(orderData.total).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                <span class="detail-value">₱${parseFloat(orderData.total).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
     `;
 
@@ -294,7 +294,7 @@ function openCheckoutModal(orderId) {
             </div>
         `;
     }
-    
+
     if (orderData.status.toLowerCase() === 'cancelled' && orderData.cancel_reason) {
         modalContent += `
             <div class="product-detail-item cancel-reason">
@@ -306,7 +306,7 @@ function openCheckoutModal(orderId) {
 
     modalContent += '</div>';
     modalDetails.innerHTML = modalContent;
-    
+
     const status = orderData.status.toLowerCase();
     console.log('Order status:', status);
 
@@ -329,7 +329,7 @@ function openCheckoutModal(orderId) {
         modalActions.innerHTML = '';
         console.warn('Unknown status:', orderData.status);
     }
-    
+
     document.getElementById('orderModal').classList.add('show');
     document.body.style.overflow = 'hidden';
 }
@@ -345,11 +345,11 @@ function openCancelModal() {
     closeCheckoutModal();
     document.getElementById('cancelModal').classList.add('show');
     document.body.style.overflow = 'hidden';
-    
+
     document.getElementById('cancelReasonForm').reset();
     selectedCancelReason = '';
     document.getElementById('confirmCancelBtn').disabled = true;
-    
+
     document.querySelectorAll('.cancel-reason-option').forEach(option => {
         option.classList.remove('selected');
     });
@@ -362,16 +362,16 @@ function closeCancelModal() {
 }
 
 // Track selected cancel reason
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const cancelReasons = document.querySelectorAll('input[name="cancel_reason"]');
     const confirmBtn = document.getElementById('confirmCancelBtn');
-    
+
     if (confirmBtn) {
         cancelReasons.forEach(radio => {
-            radio.addEventListener('change', function() {
+            radio.addEventListener('change', function () {
                 selectedCancelReason = this.value;
                 confirmBtn.disabled = false;
-                
+
                 document.querySelectorAll('.cancel-reason-option').forEach(option => {
                     option.classList.remove('selected');
                 });
@@ -388,7 +388,7 @@ function confirmCancelOrder() {
         alert('Please select a reason for cancellation');
         return;
     }
-    
+
     fetch('./Backend/cancel-orders.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -397,21 +397,21 @@ function confirmCancelOrder() {
             cancel_reason: selectedCancelReason
         })
     })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            closeCancelModal();
-            closeCheckoutModal();
-            fetchOrders('pending');
-            fetchOrders('cancelled');
-        } else {
-            alert('Failed to cancel order: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error cancelling order:', error);
-        alert('Error cancelling order. Please try again later.');
-    });
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                closeCancelModal();
+                closeCheckoutModal();
+                fetchOrders('pending');
+                fetchOrders('cancelled');
+            } else {
+                alert('Failed to cancel order: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error cancelling order:', error);
+            alert('Error cancelling order. Please try again later.');
+        });
 }
 
 // Start cancel process
@@ -425,37 +425,37 @@ function markAsReceived() {
         alert('No order selected');
         return;
     }
-    
+
     fetch('./Backend/mark-as-received.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ checkout_id: currentOrderId })
     })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            closeCheckoutModal();
-            delete ordersData[currentOrderId];
-            fetchOrders('toreceive');
-            fetchOrders('completed');
-            setTimeout(() => {
-                filterOrders('completed');
-            }, 500);
-        } else {
-            showToast('Failed to mark order as received: ' + data.message, 'error');
-        }
-    })
-    .catch(error => {
-        console.error('Error marking order as received:', error);
-        showToast('Error updating order status. Please try again later.', 'error');
-    });
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                closeCheckoutModal();
+                delete ordersData[currentOrderId];
+                fetchOrders('toreceive');
+                fetchOrders('completed');
+                setTimeout(() => {
+                    filterOrders('completed');
+                }, 500);
+            } else {
+                showToast('Failed to mark order as received: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error marking order as received:', error);
+            showToast('Error updating order status. Please try again later.', 'error');
+        });
 }
 
 // Open rating popup
 function openRatingModal() {
     closeCheckoutModal();
     document.getElementById('ratingModal').classList.add('show');
-    
+
     currentRating = 0;
     document.querySelectorAll('.star').forEach(star => {
         star.classList.remove('active');
@@ -472,9 +472,9 @@ function closeRatingModal() {
 
 // Handle star clicks
 document.querySelectorAll('.star').forEach(star => {
-    star.addEventListener('click', function() {
+    star.addEventListener('click', function () {
         currentRating = parseInt(this.dataset.rating);
-        
+
         document.querySelectorAll('.star').forEach((s, index) => {
             if (index < currentRating) {
                 s.classList.add('active');
@@ -486,24 +486,24 @@ document.querySelectorAll('.star').forEach(star => {
 });
 
 // Star hover effects
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const stars = document.querySelectorAll('.star');
-    
+
     stars.forEach((star) => {
-        star.addEventListener('click', function() {
+        star.addEventListener('click', function () {
             currentRating = parseInt(this.dataset.rating);
             updateStarDisplay(currentRating);
         });
-        
-        star.addEventListener('mouseenter', function() {
+
+        star.addEventListener('mouseenter', function () {
             const hoverRating = parseInt(this.dataset.rating);
             updateStarDisplay(hoverRating);
         });
     });
-    
+
     const starsContainer = document.getElementById('rating-stars');
     if (starsContainer) {
-        starsContainer.addEventListener('mouseleave', function() {
+        starsContainer.addEventListener('mouseleave', function () {
             updateStarDisplay(currentRating);
         });
     }
@@ -523,18 +523,18 @@ function updateStarDisplay(rating) {
 // Submit rating to server
 function submitRating() {
     const comment = document.getElementById('rating-comment').value;
-    
+
     if (currentRating === 0) {
         showToast('Please select a rating', 'warning');
         return;
     }
-    
+
     console.log('Submitting rating:', {
         checkout_id: currentOrderId,
         rating: currentRating,
         comment: comment
     });
-    
+
     fetch('./Backend/submit-rating.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -544,38 +544,38 @@ function submitRating() {
             comment: comment
         })
     })
-    .then(response => response.json())
-    .then(data => {
-        console.log('Response data:', data);
-        if (data.success) {
-            showToast('Thank you for your feedback!', 'success');
-            
-            // Update the order's has_feedback status - new added
-            if (ordersData[currentOrderId]) {
-                ordersData[currentOrderId].has_feedback = 1;
+        .then(response => response.json())
+        .then(data => {
+            console.log('Response data:', data);
+            if (data.success) {
+                showToast('Thank you for your feedback!', 'success');
+
+                // Update the order's has_feedback status - new added
+                if (ordersData[currentOrderId]) {
+                    ordersData[currentOrderId].has_feedback = 1;
+                }
+
+                closeRatingModal();
+                fetchOrders('completed-order');
+
+                // If modal is still open, update the buttons
+                // const modalActions = document.getElementById('modal-actions');
+                // if (modalActions) {
+                //     modalActions.innerHTML = `
+                //         <button class="btn btn-rated" disabled style="background: #28a745; cursor: not-allowed; opacity: 0.7;">
+                //             ✓ Rated
+                //         </button>
+                //         <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
+                //     `;
+                // }
+            } else {
+                showToast('Failed to submit rating: ' + data.message, 'error');
             }
-            
-            closeRatingModal();
-            fetchOrders('completed-order');
-            
-            // If modal is still open, update the buttons
-            // const modalActions = document.getElementById('modal-actions');
-            // if (modalActions) {
-            //     modalActions.innerHTML = `
-            //         <button class="btn btn-rated" disabled style="background: #28a745; cursor: not-allowed; opacity: 0.7;">
-            //             ✓ Rated
-            //         </button>
-            //         <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
-            //     `;
-            // }
-        } else {
-            showToast('Failed to submit rating: ' + data.message, 'error');
-        }
-    })
-    .catch(error => {
-        console.error('Error submitting rating:', error);
-        showToast('Error submitting rating. Please try again later.', 'error');
-    });
+        })
+        .catch(error => {
+            console.error('Error submitting rating:', error);
+            showToast('Error submitting rating. Please try again later.', 'error');
+        });
 }
 
 // Show notification message
@@ -584,19 +584,19 @@ function showToast(message, type = 'success') {
     if (existingToast) {
         existingToast.remove();
     }
-    
+
     const toast = document.createElement('div');
     toast.className = 'toast-notification';
-    
+
     const colors = {
         success: { bg: '#28a745', icon: '✓' },
         error: { bg: '#dc3545', icon: '✕' },
         warning: { bg: '#ffc107', icon: '⚠' },
         info: { bg: '#17a2b8', icon: 'ℹ' }
     };
-    
+
     const color = colors[type] || colors.success;
-    
+
     toast.style.cssText = `
         position: fixed;
         top: 20px;
@@ -615,12 +615,12 @@ function showToast(message, type = 'success') {
         font-weight: 500;
         max-width: 350px;
     `;
-    
+
     toast.innerHTML = `
         <span style="font-size: 18px; font-weight: bold;">${color.icon}</span>
         <span>${message}</span>
     `;
-    
+
     if (!document.querySelector('#toast-styles')) {
         const style = document.createElement('style');
         style.id = 'toast-styles';
@@ -649,9 +649,9 @@ function showToast(message, type = 'success') {
         `;
         document.head.appendChild(style);
     }
-    
+
     document.body.appendChild(toast);
-    
+
     setTimeout(() => {
         toast.style.animation = 'slideOut 0.3s ease-out';
         setTimeout(() => toast.remove(), 400);
@@ -663,7 +663,7 @@ window.showToast = showToast;
 
 // Close popup when clicking outside
 document.querySelectorAll('.modal').forEach(modal => {
-    modal.addEventListener('click', function(e) {
+    modal.addEventListener('click', function (e) {
         if (e.target === this) {
             this.classList.remove('show');
             document.body.style.overflow = 'auto';
@@ -676,34 +676,34 @@ document.querySelectorAll('.modal').forEach(modal => {
 
 
 // Click reorder button
-window.reorderProduct = async function() {
+window.reorderProduct = async function () {
     console.log('🔄 Reorder button clicked');
     const orderData = ordersData[currentOrderId];
-    
+
     if (!orderData || !orderData.items || orderData.items.length === 0) {
         showToast('No items found for reorder', 'error');
         return;
     }
 
     const itemToReorder = orderData.items[0];
-    
+
     try {
         const response = await fetch(`./Backend/checkout-get-product-details.php?product_id=${itemToReorder.product_id}`);
         const data = await response.json();
-        
+
         console.log('📦 Product data received:', data);
-        
+
         if (data.success && data.product) {
             closeCheckoutModal();
-            
+
             setTimeout(() => {
                 openReorderProductModal(data.product, itemToReorder);
             }, 300);
-            
+
         } else {
             showToast(data.message || 'Product not found or no longer available', 'error');
         }
-        
+
     } catch (error) {
         console.error('❌ Error fetching product for reorder:', error);
         showToast('Failed to load product details', 'error');
@@ -713,7 +713,7 @@ window.reorderProduct = async function() {
 // Open reorder product modal
 function openReorderProductModal(product, originalOrderItem) {
     console.log('📂 Opening reorder modal with product:', product);
-    
+
     const productData = {
         id: product.shoe_id,
         name: product.shoe_name,
@@ -728,7 +728,7 @@ function openReorderProductModal(product, originalOrderItem) {
         material: product.shoe_material || 'Not specified',
         stock: parseInt(product.shoe_stock) || 0,
         wholesale_tiers: product.wholesale_tiers || '',
-        
+
         sellerId: parseInt(product.seller_id) || 0,
         sellerName: product.seller_username || 'Unknown Seller',
         sellerFirstname: product.seller_firstname || '',
@@ -737,7 +737,7 @@ function openReorderProductModal(product, originalOrderItem) {
         sellerImage: product.seller_profileimage || '',
         sellerContact: product.seller_contactnumber || '',
         sellerAddress: product.seller_address || '',
-        
+
         _reorderData: {
             originalSize: originalOrderItem.selected_size,
             originalColor: originalOrderItem.selected_color,
@@ -747,14 +747,14 @@ function openReorderProductModal(product, originalOrderItem) {
             customColorDetails: originalOrderItem.custom_color_details || ''
         }
     };
-    
+
     currentReorderProduct = productData;
     window.currentReorderProduct = productData;
-    
+
     processReorderImages();
     fillReorderModalData();
     showReorderProductModal();
-    
+
     setTimeout(() => {
         prefillReorderSelections(productData._reorderData);
     }, 500);
@@ -763,12 +763,12 @@ function openReorderProductModal(product, originalOrderItem) {
 // Parse and fix image paths
 function parseReorderImages(imageJson) {
     let images = [];
-    
+
     try {
         if (!imageJson || imageJson === 'null' || imageJson === 'undefined') {
             return ['./assets/images/placeholder-image.jpg'];
         }
-        
+
         const parsed = JSON.parse(imageJson);
         if (Array.isArray(parsed) && parsed.length > 0) {
             images = parsed.filter(img => img && typeof img === 'string' && img.trim() !== '');
@@ -777,7 +777,7 @@ function parseReorderImages(imageJson) {
         console.warn('Image parse error:', error);
         return ['./assets/images/placeholder-image.jpg'];
     }
-    
+
     const fixedImages = images.map(img => {
         if (img.startsWith('uploads/')) {
             return '../../SellerCodes/' + img;
@@ -789,7 +789,7 @@ function parseReorderImages(imageJson) {
             return '../../SellerCodes/uploads/items/' + img.split('/').pop();
         }
     });
-    
+
     return fixedImages.length > 0 ? fixedImages : ['./assets/images/placeholder-image.jpg'];
 }
 
@@ -800,27 +800,27 @@ function processReorderImages() {
         currentReorderImageIndex = 0;
         return;
     }
-    
+
     currentReorderImageArray = currentReorderProduct.images || ['./assets/images/placeholder-image.jpg'];
     currentReorderImageIndex = 0;
-    
+
     console.log('🖼️ Processed images:', currentReorderImageArray);
 }
 
 // Fill reorder modal with product data
 function fillReorderModalData() {
     if (!currentReorderProduct) return;
-    
+
     try {
         const nameEl = document.getElementById('reorderProductName');
         if (nameEl) nameEl.textContent = currentReorderProduct.name;
-        
+
         const descEl = document.getElementById('reorderProductDescription');
         if (descEl) descEl.textContent = currentReorderProduct.description;
-        
+
         const materialEl = document.getElementById('reorderMaterial');
         if (materialEl) materialEl.textContent = currentReorderProduct.material;
-        
+
         updateReorderPricing();
         updateReorderRating();
         updateReorderImages();
@@ -830,13 +830,13 @@ function fillReorderModalData() {
         setupReorderCustomizationBox();
         setupReorderQuantityInput();
         updateReorderSellerInfo();
-        
+
         if (currentReorderProduct.id) {
             loadReorderProductReviews(currentReorderProduct.id);
         }
-        
+
         console.log('✅ Modal data filled successfully');
-        
+
     } catch (error) {
         console.error('❌ Fill modal error:', error);
     }
@@ -845,12 +845,12 @@ function fillReorderModalData() {
 // Update pricing in modal
 function updateReorderPricing() {
     if (!currentReorderProduct) return;
-    
+
     const currentPriceEl = document.getElementById('reorderCurrentPrice');
     const originalPriceEl = document.getElementById('reorderOriginalPrice');
-    
+
     let finalPrice = currentReorderProduct.price;
-    
+
     if (currentReorderProduct.sale > 0) {
         finalPrice = currentReorderProduct.price * (1 - currentReorderProduct.sale / 100);
         if (currentPriceEl) currentPriceEl.textContent = `₱${Math.round(finalPrice)}`;
@@ -867,7 +867,7 @@ function updateReorderPricing() {
 // Update rating display
 function updateReorderRating() {
     if (!currentReorderProduct) return;
-    
+
     const starsEl = document.getElementById('reorderStars');
     if (starsEl) {
         let starsHTML = '<div class="star">';
@@ -877,7 +877,7 @@ function updateReorderRating() {
         starsHTML += `</div><span class="reorder-rating-value">(${currentReorderProduct.rating.toFixed(1)})</span>`;
         starsEl.innerHTML = starsHTML;
     }
-    
+
     const ratingTextEl = document.getElementById('reorderRatingText');
     if (ratingTextEl) {
         ratingTextEl.textContent = `${currentReorderProduct.sales} Sold`;
@@ -887,20 +887,20 @@ function updateReorderRating() {
 // Update stock display
 function updateReorderStock() {
     if (!currentReorderProduct) return;
-    
+
     const stockEl = document.getElementById('reorderStockQuantity');
     if (stockEl) stockEl.textContent = currentReorderProduct.stock;
-    
+
     const qtyInput = document.getElementById('reorderQuantity');
     if (qtyInput) {
         qtyInput.value = 1;
         qtyInput.max = currentReorderProduct.stock;
         qtyInput.disabled = currentReorderProduct.stock === 0;
     }
-    
+
     const cartBtn = document.querySelector('.reorder-btn-cart');
     const buyBtn = document.querySelector('.reorder-btn-buy');
-    
+
     if (currentReorderProduct.stock === 0) {
         if (cartBtn) {
             cartBtn.disabled = true;
@@ -911,7 +911,7 @@ function updateReorderStock() {
             cartBtn.style.border = 'none';
             cartBtn.style.pointerEvents = 'none';
         }
-        
+
         if (buyBtn) {
             buyBtn.disabled = true;
             buyBtn.textContent = 'OUT OF STOCK';
@@ -932,7 +932,7 @@ function updateReorderStock() {
             cartBtn.style.border = '';
             cartBtn.style.pointerEvents = 'auto';
         }
-        
+
         if (buyBtn) {
             buyBtn.disabled = false;
             buyBtn.textContent = 'BUY NOW';
@@ -950,9 +950,9 @@ function updateReorderStock() {
 function updateReorderColorOptions() {
     const container = document.getElementById('reorderColorOptions');
     if (!container) return;
-    
+
     container.innerHTML = '';
-    
+
     if (currentReorderProduct.colors && currentReorderProduct.colors.length > 0) {
         currentReorderProduct.colors.forEach(color => {
             const div = document.createElement('div');
@@ -963,7 +963,7 @@ function updateReorderColorOptions() {
             container.appendChild(div);
         });
     }
-    
+
     const customDiv = document.createElement('div');
     customDiv.className = 'reorder-color-option reorder-custom-color-option';
     customDiv.innerHTML = `
@@ -974,9 +974,9 @@ function updateReorderColorOptions() {
     `;
     customDiv.title = 'Request custom color';
     customDiv.onclick = () => selectReorderColor(customDiv, 'custom', true);
-    
+
     container.appendChild(customDiv);
-    
+
     selectedReorderColor = null;
     isReorderCustomColor = false;
 }
@@ -989,16 +989,16 @@ function selectReorderColor(element, color, isCustom = false) {
         el.style.boxShadow = '';
         el.style.border = '';
     });
-    
+
     element.classList.add('active');
     selectedReorderColor = color;
     isReorderCustomColor = isCustom;
-    
+
     if (isCustom) {
         element.style.transform = 'scale(1.15)';
         element.style.border = '4px solid #8B4513';
         element.style.boxShadow = '0 0 0 3px rgba(139, 69, 19, 0.3)';
-        
+
         const customInput = document.querySelector('.reorder-customization-input');
         if (customInput) {
             customInput.placeholder = 'Describe your preferred custom color...';
@@ -1009,7 +1009,7 @@ function selectReorderColor(element, color, isCustom = false) {
         element.style.transform = 'scale(1.1)';
         element.style.border = '4px solid #654321';
         element.style.boxShadow = '0 0 0 2px rgba(101, 67, 33, 0.3)';
-        
+
         const customInput = document.querySelector('.reorder-customization-input');
         if (customInput) {
             customInput.placeholder = 'Describe your customization request...';
@@ -1022,9 +1022,9 @@ function selectReorderColor(element, color, isCustom = false) {
 function updateReorderSizeOptions() {
     const container = document.getElementById('reorderSizeOptions');
     if (!container) return;
-    
+
     container.innerHTML = '';
-    
+
     if (currentReorderProduct.sizes && currentReorderProduct.sizes.length > 0) {
         currentReorderProduct.sizes.forEach(size => {
             const div = document.createElement('div');
@@ -1034,7 +1034,7 @@ function updateReorderSizeOptions() {
             container.appendChild(div);
         });
     }
-    
+
     selectedReorderSize = null;
 }
 
@@ -1043,7 +1043,7 @@ function selectReorderSize(element, size) {
     document.querySelectorAll('.reorder-size-option').forEach(el => {
         el.classList.remove('active');
     });
-    
+
     element.classList.add('active');
     selectedReorderSize = size;
 }
@@ -1051,35 +1051,35 @@ function selectReorderSize(element, size) {
 // Update product images
 function updateReorderImages() {
     if (!currentReorderProduct || !currentReorderImageArray || currentReorderImageArray.length === 0) return;
-    
+
     const mainImg = document.getElementById('reorderMainProductImage');
     if (mainImg) {
         const imageUrl = currentReorderImageArray[currentReorderImageIndex] || './assets/images/placeholder-image.jpg';
         mainImg.src = imageUrl;
         mainImg.alt = currentReorderProduct.name;
-        mainImg.onerror = function() {
+        mainImg.onerror = function () {
             console.warn('❌ Image failed to load:', this.src);
             this.src = './assets/images/placeholder-image.jpg';
             this.onerror = null;
         };
     }
-    
+
     const container = document.querySelector('.reorder-thumbnail-images');
     if (container) {
         container.innerHTML = '';
-        
+
         currentReorderImageArray.forEach((img, index) => {
             const thumb = document.createElement('div');
             thumb.className = `reorder-thumbnail ${index === currentReorderImageIndex ? 'active' : ''}`;
-            
+
             const thumbImg = document.createElement('img');
             thumbImg.src = img;
             thumbImg.alt = `Thumbnail ${index + 1}`;
-            thumbImg.onerror = function() {
+            thumbImg.onerror = function () {
                 this.src = './assets/images/placeholder-image.jpg';
                 this.onerror = null;
             };
-            
+
             thumb.appendChild(thumbImg);
             thumb.onclick = () => setActiveReorderImage(index);
             container.appendChild(thumb);
@@ -1088,7 +1088,7 @@ function updateReorderImages() {
 }
 
 // Previous image navigation
-window.previousReorderImage = function() {
+window.previousReorderImage = function () {
     if (currentReorderImageIndex > 0) {
         currentReorderImageIndex--;
         updateReorderImages();
@@ -1096,7 +1096,7 @@ window.previousReorderImage = function() {
 };
 
 // Next image navigation
-window.nextReorderImage = function() {
+window.nextReorderImage = function () {
     if (currentReorderImageIndex < currentReorderImageArray.length - 1) {
         currentReorderImageIndex++;
         updateReorderImages();
@@ -1113,24 +1113,24 @@ function setActiveReorderImage(index) {
 function setupReorderQuantityInput() {
     const qtyInput = document.getElementById('reorderQuantity');
     if (!qtyInput) return;
-    
+
     qtyInput.min = '1';
     qtyInput.step = '1';
     qtyInput.value = '1';
-    
-    qtyInput.addEventListener('input', function() {
+
+    qtyInput.addEventListener('input', function () {
         validateReorderQuantity(this);
     });
-    
-    qtyInput.addEventListener('keydown', function(e) {
+
+    qtyInput.addEventListener('keydown', function (e) {
         const allowedKeys = [8, 9, 27, 13, 46];
         if (allowedKeys.indexOf(e.keyCode) !== -1 ||
             (e.keyCode === 65 && e.ctrlKey === true) ||
             (e.keyCode >= 35 && e.keyCode <= 39)) {
             return;
         }
-        
-        if ((e.shiftKey || (e.keyCode < 48 || e.keyCode > 57)) && 
+
+        if ((e.shiftKey || (e.keyCode < 48 || e.keyCode > 57)) &&
             (e.keyCode < 96 || e.keyCode > 105)) {
             e.preventDefault();
         }
@@ -1141,41 +1141,41 @@ function setupReorderQuantityInput() {
 function validateReorderQuantity(input) {
     let value = input.value.replace(/[^\d]/g, '');
     let numValue = parseInt(value) || 1;
-    
+
     if (numValue < 1) numValue = 1;
-    
+
     const stock = currentReorderProduct ? currentReorderProduct.stock : 1;
     if (numValue > stock) {
         numValue = stock;
     }
-    
+
     input.value = numValue;
 }
 
 // Increase quantity
-window.increaseReorderQuantity = function() {
+window.increaseReorderQuantity = function () {
     const input = document.getElementById('reorderQuantity');
     if (!input || !currentReorderProduct) return;
-    
+
     const current = parseInt(input.value) || 1;
     const stock = currentReorderProduct.stock || 0;
-    
+
     if (current >= stock) return;
-    
+
     input.value = current + 1;
 };
 
 // Decrease quantity
-window.decreaseReorderQuantity = function() {
+window.decreaseReorderQuantity = function () {
     const input = document.getElementById('reorderQuantity');
     if (!input) return;
-    
+
     const current = parseInt(input.value) || 1;
     if (current <= 1) {
         input.value = 1;
         return;
     }
-    
+
     input.value = current - 1;
 };
 
@@ -1183,15 +1183,15 @@ window.decreaseReorderQuantity = function() {
 function setupReorderCustomizationBox() {
     const customBox = document.querySelector('.reorder-customization-input');
     if (!customBox) return;
-    
+
     customBox.placeholder = 'Any special customization requests...';
-    
-    customBox.addEventListener('focus', function() {
+
+    customBox.addEventListener('focus', function () {
         this.style.borderColor = '#654321';
         this.style.boxShadow = '0 0 0 3px rgba(101, 67, 33, 0.1)';
     });
-    
-    customBox.addEventListener('blur', function() {
+
+    customBox.addEventListener('blur', function () {
         if (!isReorderCustomColor) {
             this.style.borderColor = '#e9ecef';
             this.style.boxShadow = '0 2px 6px rgba(0, 0, 0, 0.05)';
@@ -1202,41 +1202,41 @@ function setupReorderCustomizationBox() {
 // Update seller information
 function updateReorderSellerInfo() {
     if (!currentReorderProduct) return;
-    
+
     const displayName = getReorderSellerDisplayName();
     const sellerNameEl = document.getElementById('reorderSellerName');
-    
+
     if (sellerNameEl) {
         sellerNameEl.textContent = displayName + "'s Shop";
         sellerNameEl.style.cursor = 'pointer';
         sellerNameEl.style.textDecoration = 'underline';
-        
-        sellerNameEl.onclick = function(e) {
+
+        sellerNameEl.onclick = function (e) {
             e.preventDefault();
             e.stopPropagation();
             openReorderSellerShop(currentReorderProduct.sellerId, displayName);
         };
     }
-    
+
     const sellerImg = document.getElementById('reorderSellerImage');
     const sellerInitials = document.getElementById('reorderSellerInitials');
-    
+
     if (currentReorderProduct.sellerImage && currentReorderProduct.sellerImage.trim() !== '') {
         let imagePath = currentReorderProduct.sellerImage;
-        
+
         if (imagePath.startsWith('uploads/')) {
             imagePath = '../../' + imagePath;
         }
-        
+
         if (sellerImg) {
             sellerImg.src = imagePath;
             sellerImg.style.display = 'block';
-            
-            sellerImg.onload = function() {
+
+            sellerImg.onload = function () {
                 if (sellerInitials) sellerInitials.style.display = 'none';
             };
-            
-            sellerImg.onerror = function() {
+
+            sellerImg.onerror = function () {
                 this.style.display = 'none';
                 if (sellerInitials) {
                     sellerInitials.style.display = 'flex';
@@ -1244,7 +1244,7 @@ function updateReorderSellerInfo() {
                 }
             };
         }
-        
+
         if (sellerInitials) sellerInitials.style.display = 'none';
     } else {
         if (sellerImg) sellerImg.style.display = 'none';
@@ -1258,30 +1258,30 @@ function updateReorderSellerInfo() {
 // Get seller display name
 function getReorderSellerDisplayName() {
     if (!currentReorderProduct) return 'Unknown Seller';
-    
+
     if (currentReorderProduct.sellerName && currentReorderProduct.sellerName.trim() !== '') {
         return currentReorderProduct.sellerName.trim();
     }
-    
+
     const firstName = (currentReorderProduct.sellerFirstname || '').trim();
     const lastName = (currentReorderProduct.sellerLastname || '').trim();
     const fullName = `${firstName} ${lastName}`.trim();
-    
+
     return fullName && fullName !== '' ? fullName : 'Unknown Seller';
 }
 
 // Get seller initials
 function getReorderSellerInitials(displayName) {
     if (!displayName || displayName === 'Unknown Seller') return 'S';
-    
+
     const nameParts = displayName.split(' ').filter(part => part.length > 0);
-    
+
     if (nameParts.length >= 2) {
         return (nameParts[0].charAt(0) + nameParts[nameParts.length - 1].charAt(0)).toUpperCase();
     } else if (nameParts.length === 1) {
         return nameParts[0].charAt(0).toUpperCase();
     }
-    
+
     return 'S';
 }
 
@@ -1291,15 +1291,15 @@ function openReorderSellerShop(sellerId, sellerName = null) {
         showToast('Unable to open seller shop', 'error');
         return;
     }
-    
+
     const validSellerId = parseInt(sellerId);
     if (isNaN(validSellerId) || validSellerId <= 0) {
         showToast('Invalid seller ID', 'error');
         return;
     }
-    
+
     closeReorderProductModal();
-    
+
     const shopUrl = `./seller-shop.php?seller_id=${validSellerId}`;
     setTimeout(() => {
         window.location.href = shopUrl;
@@ -1307,14 +1307,14 @@ function openReorderSellerShop(sellerId, sellerName = null) {
 }
 
 // Message seller (future feature)
-window.messageReorderSeller = function() {
+window.messageReorderSeller = function () {
     alert('Messaging feature coming soon!');
 };
 
 // Pre-fill previous order selections
 function prefillReorderSelections(reorderData) {
     console.log('📝 Pre-filling reorder data:', reorderData);
-    
+
     setTimeout(() => {
         if (reorderData.originalSize) {
             const sizeOptions = document.querySelectorAll('.reorder-size-option');
@@ -1325,12 +1325,12 @@ function prefillReorderSelections(reorderData) {
                 }
             });
         }
-        
+
         if (reorderData.isCustomColor) {
             const customColorOption = document.querySelector('.reorder-custom-color-option');
             if (customColorOption) {
                 customColorOption.click();
-                
+
                 const customInput = document.querySelector('.reorder-customization-input');
                 if (customInput && reorderData.customColorDetails) {
                     customInput.value = reorderData.customColorDetails;
@@ -1341,8 +1341,8 @@ function prefillReorderSelections(reorderData) {
             colorOptions.forEach(option => {
                 const optionColor = option.style.backgroundColor.toLowerCase();
                 const targetColor = reorderData.originalColor.toLowerCase();
-                
-                if (optionColor === targetColor || 
+
+                if (optionColor === targetColor ||
                     option.title?.toLowerCase().includes(targetColor) ||
                     rgbToHex(optionColor) === targetColor) {
                     option.click();
@@ -1350,49 +1350,49 @@ function prefillReorderSelections(reorderData) {
                 }
             });
         }
-        
+
         if (reorderData.originalQuantity) {
             const qtyInput = document.getElementById('reorderQuantity');
             if (qtyInput) {
                 qtyInput.value = reorderData.originalQuantity;
             }
         }
-        
+
         if (reorderData.originalCustomization && !reorderData.isCustomColor) {
             const customInput = document.querySelector('.reorder-customization-input');
             if (customInput) {
                 customInput.value = reorderData.originalCustomization;
             }
         }
-        
+
     }, 300);
 }
 
 // Add product to cart
-window.addReorderToCart = function() {
+window.addReorderToCart = function () {
     if (!currentReorderProduct) {
         showToast('Product data not available', 'error');
         return;
     }
-    
+
     if (!validateReorderSize()) return;
     if (!validateReorderColor()) return;
-    
+
     const customBox = document.querySelector('.reorder-customization-input');
     const customizationText = customBox?.value.trim() || '';
     const qtyInput = document.getElementById('reorderQuantity');
     const quantity = parseInt(qtyInput?.value) || 1;
-    
+
     if (quantity > currentReorderProduct.stock) {
         showToast(`Only ${currentReorderProduct.stock} items available`, 'warning');
         return;
     }
-    
+
     let finalPrice = currentReorderProduct.price;
     if (currentReorderProduct.sale > 0) {
         finalPrice = currentReorderProduct.price * (1 - currentReorderProduct.sale / 100);
     }
-    
+
     const cartRequestData = {
         action: 'add_to_cart',
         shoe_id: currentReorderProduct.id,
@@ -1405,74 +1405,74 @@ window.addReorderToCart = function() {
         selected_size: selectedReorderSize,
         quantity: quantity
     };
-    
+
     const cartBtn = document.querySelector('.reorder-btn-cart');
     const originalText = cartBtn?.innerHTML;
     if (cartBtn) {
         cartBtn.disabled = true;
         cartBtn.innerHTML = '🔄 Adding...';
     }
-    
+
     fetch('./Backend/add-to-cart-process.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams(cartRequestData)
     })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            showToast('Added to cart successfully!', 'success');
-            setTimeout(() => closeReorderProductModal(), 1000);
-        } else {
-            throw new Error(data.message || 'Failed to add to cart');
-        }
-    })
-    .catch(error => {
-        console.error('Cart error:', error);
-        showToast('❌ ' + error.message, 'error');
-    })
-    .finally(() => {
-        if (cartBtn) {
-            cartBtn.disabled = false;
-            cartBtn.innerHTML = originalText || '🛒 ADD TO CART';
-        }
-    });
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('Added to cart successfully!', 'success');
+                setTimeout(() => closeReorderProductModal(), 1000);
+            } else {
+                throw new Error(data.message || 'Failed to add to cart');
+            }
+        })
+        .catch(error => {
+            console.error('Cart error:', error);
+            showToast('❌ ' + error.message, 'error');
+        })
+        .finally(() => {
+            if (cartBtn) {
+                cartBtn.disabled = false;
+                cartBtn.innerHTML = originalText || '🛒 ADD TO CART';
+            }
+        });
 };
 
 // Buy now - prepare checkout
-window.buyReorderNow = function() {
+window.buyReorderNow = function () {
     console.log('🛒 Buy Now clicked');
-    
+
     if (!currentReorderProduct) {
         showToast('Product data not available', 'error');
         return;
     }
-    
+
     if (!validateReorderSize()) return;
     if (!validateReorderColor()) return;
-    
+
     const customBox = document.querySelector('.reorder-customization-input');
     const customizationText = customBox?.value.trim() || '';
     const qtyInput = document.getElementById('reorderQuantity');
     const quantity = parseInt(qtyInput?.value) || 1;
-    
+
     if (quantity > currentReorderProduct.stock) {
         showToast(`Only ${currentReorderProduct.stock} items available`, 'warning');
         return;
     }
-    
+
     const originalPrice = Math.round(currentReorderProduct.price);
     const saleDiscountPercent = Math.round(currentReorderProduct.sale > 0 ? currentReorderProduct.sale : 0);
-    
+
     let priceAfterSale = originalPrice;
     if (saleDiscountPercent > 0) {
         priceAfterSale = Math.round(originalPrice * (1 - saleDiscountPercent / 100));
     }
-    
+
     const wholesaleInfo = calculateReorderWholesaleDiscount(quantity, priceAfterSale);
     const finalPrice = wholesaleInfo.finalPrice;
     const wholesaleDiscountPercent = Math.round(wholesaleInfo.discount);
-    
+
     const buyNowItem = {
         cart_item_id: `reorder_buynow_${Date.now()}`,
         product_id: currentReorderProduct.id,
@@ -1481,7 +1481,7 @@ window.buyReorderNow = function() {
         product_price: finalPrice,
         original_price: originalPrice,
         price_after_sale: priceAfterSale,
-        product_image: currentReorderProduct.images && currentReorderProduct.images.length > 0 ? 
+        product_image: currentReorderProduct.images && currentReorderProduct.images.length > 0 ?
             currentReorderProduct.images[0] : './assets/images/placeholder-image.jpg',
         selected_size: selectedReorderSize,
         selected_color: isReorderCustomColor ? 'Custom Color' : selectedReorderColor,
@@ -1494,7 +1494,7 @@ window.buyReorderNow = function() {
         wholesale_discount: wholesaleDiscountPercent,
         item_subtotal: finalPrice * quantity,
         original_subtotal: originalPrice * quantity,
-        
+
         seller_id: currentReorderProduct.sellerId,
         seller_username: currentReorderProduct.sellerName,
         seller_firstname: currentReorderProduct.sellerFirstname,
@@ -1503,11 +1503,11 @@ window.buyReorderNow = function() {
         seller_address: currentReorderProduct.sellerAddress,
         seller_contact: currentReorderProduct.sellerContact
     };
-    
+
     reorderCheckoutItems = [buyNowItem];
-    
+
     console.log('📦 Buy Now Item:', buyNowItem);
-    
+
     setTimeout(() => {
         closeReorderProductModal();
         setTimeout(() => {
@@ -1519,13 +1519,13 @@ window.buyReorderNow = function() {
 // Calculate wholesale discount
 function calculateReorderWholesaleDiscount(quantity, basePrice) {
     let discountPercent = 0;
-    
+
     const wholesaleTiersStr = currentReorderProduct?.wholesale_tiers || '';
-    
+
     if (wholesaleTiersStr && wholesaleTiersStr !== '') {
         const tiers = [];
         const tierPairs = wholesaleTiersStr.split('|');
-        
+
         tierPairs.forEach(pair => {
             const [range, discount] = pair.split(':');
             if (range && discount) {
@@ -1537,7 +1537,7 @@ function calculateReorderWholesaleDiscount(quantity, basePrice) {
                 });
             }
         });
-        
+
         for (const tier of tiers) {
             if (quantity >= tier.minQty && quantity <= tier.maxQty) {
                 discountPercent = tier.discount;
@@ -1545,11 +1545,11 @@ function calculateReorderWholesaleDiscount(quantity, basePrice) {
             }
         }
     }
-    
-    const finalPrice = discountPercent > 0 ? 
-        Math.round(basePrice * (1 - discountPercent / 100)) : 
+
+    const finalPrice = discountPercent > 0 ?
+        Math.round(basePrice * (1 - discountPercent / 100)) :
         Math.round(basePrice);
-    
+
     return {
         discount: discountPercent,
         finalPrice: finalPrice,
@@ -1560,7 +1560,7 @@ function calculateReorderWholesaleDiscount(quantity, basePrice) {
 
 // Validate size selection
 function validateReorderSize() {
-    if (currentReorderProduct && currentReorderProduct.sizes && 
+    if (currentReorderProduct && currentReorderProduct.sizes &&
         currentReorderProduct.sizes.length > 0 && !selectedReorderSize) {
         showToast('Please select a size first', 'warning');
         return false;
@@ -1570,12 +1570,12 @@ function validateReorderSize() {
 
 // Validate color selection
 function validateReorderColor() {
-    if (currentReorderProduct && currentReorderProduct.colors && 
+    if (currentReorderProduct && currentReorderProduct.colors &&
         currentReorderProduct.colors.length > 0 && !selectedReorderColor) {
         showToast('Please select a color first', 'warning');
         return false;
     }
-    
+
     if (isReorderCustomColor) {
         const customBox = document.querySelector('.reorder-customization-input');
         if (!customBox || !customBox.value || customBox.value.trim() === '') {
@@ -1584,7 +1584,7 @@ function validateReorderColor() {
             return false;
         }
     }
-    
+
     return true;
 }
 
@@ -1595,33 +1595,33 @@ function showReorderProductModal() {
         console.error('❌ Reorder modal not found!');
         return;
     }
-    
+
     console.log('Showing reorder modal');
-    
+
     modal.style.display = 'flex';
     modal.style.opacity = '0';
-    
+
     setTimeout(() => {
         modal.style.opacity = '1';
         modal.classList.add('show');
     }, 10);
-    
+
     document.body.style.overflow = 'hidden';
 }
 
 // Close reorder product modal
-window.closeReorderProductModal = function() {
+window.closeReorderProductModal = function () {
     const modal = document.getElementById('reorderProductModal');
     if (modal) {
         modal.style.opacity = '0';
         modal.classList.remove('show');
-        
+
         setTimeout(() => {
             modal.style.display = 'none';
             document.body.style.overflow = 'auto';
         }, 300);
     }
-    
+
     resetReorderModalState();
 };
 
@@ -1633,18 +1633,18 @@ function resetReorderModalState() {
     selectedReorderSize = null;
     selectedReorderColor = null;
     isReorderCustomColor = false;
-    
+
     if (reorderReviewCarouselInterval) {
         clearInterval(reorderReviewCarouselInterval);
         reorderReviewCarouselInterval = null;
     }
-    
+
     const qtyInput = document.getElementById('reorderQuantity');
     if (qtyInput) qtyInput.value = 1;
-    
+
     const customInput = document.querySelector('.reorder-customization-input');
     if (customInput) customInput.value = '';
-    
+
     document.querySelectorAll('.reorder-color-option, .reorder-size-option').forEach(el => {
         el.classList.remove('active', 'pre-selected');
     });
@@ -1658,17 +1658,17 @@ function openReorderCheckoutModal() {
         console.error('❌ Reorder checkout modal not found!');
         return;
     }
-    
+
     console.log(' Opening reorder checkout modal');
-    
+
     modal.style.display = 'flex';
     modal.style.visibility = 'visible';
     modal.style.opacity = '1';
     document.body.style.overflow = 'hidden';
-    
+
     setTimeout(() => renderReorderOrderedItems(), 50);
     setTimeout(() => setupReorderAddressForm(), 100);
-    
+
     //  AUTO-LOAD SAVED ADDRESS
     setTimeout(() => {
         const savedAddress = loadReorderSavedAddress();
@@ -1680,7 +1680,7 @@ function openReorderCheckoutModal() {
 }
 
 // Close reorder checkout modal
-window.closeReorderCheckoutModal = function() {
+window.closeReorderCheckoutModal = function () {
     const modal = document.getElementById('reorderCheckoutModal');
     if (modal) {
         modal.style.display = 'none';
@@ -1688,7 +1688,7 @@ window.closeReorderCheckoutModal = function() {
         modal.style.opacity = '0';
         document.body.style.overflow = 'auto';
     }
-    
+
     reorderCheckoutItems = [];
 };
 
@@ -1699,22 +1699,22 @@ function renderReorderOrderedItems() {
         console.error('Reorder items container not found');
         return;
     }
-    
+
     if (!reorderCheckoutItems || reorderCheckoutItems.length === 0) {
         container.innerHTML = '<p style="text-align: center; color: #666;">No items to checkout</p>';
         return;
     }
-    
+
     console.log('📦 Rendering reorder items:', reorderCheckoutItems);
-    
+
     let html = '';
     let grandSubtotal = 0;
     let totalSaleDiscountAmount = 0;
     let totalBulkDiscountAmount = 0;
     let grandTotal = 0;
     let discountDetails = [];
-    
-    reorderCheckoutItems.forEach(function(item) {
+
+    reorderCheckoutItems.forEach(function (item) {
         const originalPrice = parseFloat(item.original_price) || parseFloat(item.product_price) || 0;
         const saleDiscount = parseFloat(item.sale_discount) || 0;
         const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
@@ -1760,9 +1760,9 @@ function renderReorderOrderedItems() {
                 bulkAmount: Math.round(bulkDiscountAmount)
             });
         }
-        
+
         const displayPrice = Math.round(originalPrice);
-        
+
         // EXTRACT ONLY COLOR NAME - NO HEX VALUE
         let displayColorName = '';
         if (item.selected_color && item.selected_color.includes('|')) {
@@ -1773,9 +1773,9 @@ function renderReorderOrderedItems() {
         } else {
             displayColorName = item.selected_color || 'No Color';
         }
-        
+
         const requestText = item.custom_color_details || item.general_customization || '';
-        
+
         let specialRequest = '';
         if (requestText) {
             const bgColor = item.is_custom_color ? '#f5e6d3' : '#f9f7f4';
@@ -1787,7 +1787,7 @@ function renderReorderOrderedItems() {
                 </div>
             `;
         }
-        
+
         html += `
             <div class="reorder-ordered-product-item">
                 <img src="${escapeHtml(item.product_image)}" alt="${escapeHtml(item.product_name)}" 
@@ -1811,9 +1811,9 @@ function renderReorderOrderedItems() {
             </div>
         `;
     });
-    
+
     container.innerHTML = html;
-    
+
     // Round all totals to 2 decimal places
     // grandSubtotal = Math.round(grandSubtotal * 100) / 100;
     // totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount * 100) / 100;
@@ -1824,7 +1824,7 @@ function renderReorderOrderedItems() {
     totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount);
     totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount);
     grandTotal = Math.round(grandTotal);
-    
+
     updateReorderCheckoutTotals(grandSubtotal, totalSaleDiscountAmount, totalBulkDiscountAmount, grandTotal, discountDetails);
 }
 
@@ -1833,13 +1833,13 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
     const subtotalEl = document.getElementById('reorderCheckoutSubtotal');
     const totalEl = document.getElementById('reorderCheckoutTotal');
     const discountContainer = document.getElementById('reorderDiscountBreakdown');
-    
+
     // Round to 2 decimal places
     // subtotal = Math.round(subtotal * 100) / 100;
     // saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
     // bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
     // finalTotal = Math.round(finalTotal * 100) / 100;
-    
+
     // const totalSavings = Math.round((saleDiscountTotal + bulkDiscountTotal) * 100) / 100;
 
     // Round to whole numbers (no decimals)
@@ -1851,7 +1851,7 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
     const totalSavings = Math.round(saleDiscountTotal + bulkDiscountTotal);
 
     const hasDiscount = totalSavings > 0;
-    
+
     // Display subtotal with brown theme
     if (subtotalEl) {
         // subtotalEl.textContent = `₱${subtotal.toFixed(2)}`;
@@ -1860,11 +1860,11 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
         subtotalEl.style.fontWeight = '700';
         subtotalEl.style.fontSize = '18px';
     }
-    
+
     // Display discount breakdown with brown theme
     if (hasDiscount && discountContainer) {
         let discountHTML = '';
-        
+
         // Show sale discount if exists
         if (saleDiscountTotal > 0) {
             const salePercent = discountDetails.find(d => d.saleDiscount > 0)?.saleDiscount || 0;
@@ -1879,7 +1879,7 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
                 </div>
             `;
         }
-        
+
         // Show bulk discount if exists
         if (bulkDiscountTotal > 0) {
             const bulkPercent = discountDetails.find(d => d.wholesaleDiscount > 0)?.wholesaleDiscount || 0;
@@ -1894,7 +1894,7 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
                 </div>
             `;
         }
-        
+
         // Show total savings with green color for emphasis
         discountHTML += `
             <div style="display: flex; justify-content: space-between; padding: 10px 0; 
@@ -1908,7 +1908,7 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
                 </span>
             </div>
         `;
-        
+
         discountContainer.innerHTML = discountHTML;
         discountContainer.style.display = 'block';
         discountContainer.style.padding = '0';
@@ -1916,7 +1916,7 @@ function updateReorderCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTo
     } else if (discountContainer) {
         discountContainer.style.display = 'none';
     }
-    
+
     // Display final total with prominent brown styling
     if (totalEl) {
         // totalEl.textContent = `₱${finalTotal.toFixed(2)}`;
@@ -1952,7 +1952,7 @@ function saveReorderAddress() {
         streetAddress: document.getElementById('reorderStreetAddress')?.value?.trim() || '',
         savedAt: new Date().toISOString()
     };
-    
+
     // Save to localStorage
     try {
         localStorage.setItem(REORDER_ADDRESS_KEY, JSON.stringify(addressData));
@@ -1960,7 +1960,7 @@ function saveReorderAddress() {
     } catch (error) {
         console.error('❌ Failed to save to localStorage:', error);
     }
-    
+
     // Backup to cookie (expires in 30 days)
     try {
         const expires = new Date();
@@ -1970,9 +1970,9 @@ function saveReorderAddress() {
     } catch (error) {
         console.error('❌ Failed to save to cookie:', error);
     }
-    
+
     showToast('Address saved successfully!', 'success');
-    
+
     return addressData;
 }
 
@@ -1980,7 +1980,7 @@ function saveReorderAddress() {
 // LOAD SAVED ADDRESS
 function loadReorderSavedAddress() {
     let addressData = null;
-    
+
     // Try loading from localStorage first
     try {
         const savedData = localStorage.getItem(REORDER_ADDRESS_KEY);
@@ -1991,7 +1991,7 @@ function loadReorderSavedAddress() {
     } catch (error) {
         console.error('❌ Failed to load from localStorage:', error);
     }
-    
+
     // Fallback to cookie if localStorage failed
     if (!addressData) {
         try {
@@ -2004,32 +2004,32 @@ function loadReorderSavedAddress() {
             console.error('❌ Failed to load from cookie:', error);
         }
     }
-    
+
     // If no saved address found, return null
     if (!addressData) {
         console.log('ℹNo saved address found');
         return null;
     }
-    
+
     // Fill in the form fields
     if (addressData.fullName) {
         const fullNameField = document.getElementById('reorderFullName');
         if (fullNameField) fullNameField.value = addressData.fullName;
     }
-    
+
     if (addressData.phoneNumber) {
         const phoneField = document.getElementById('reorderPhoneNumber');
         if (phoneField) phoneField.value = addressData.phoneNumber;
     }
-    
+
     if (addressData.streetAddress) {
         const streetField = document.getElementById('reorderStreetAddress');
         if (streetField) streetField.value = addressData.streetAddress;
     }
-    
+
     // Load location cascade (Region -> Province -> City -> Barangay)
     loadReorderLocationCascade(addressData);
-    
+
     console.log('Address loaded and form filled');
     return addressData;
 }
@@ -2040,34 +2040,34 @@ async function loadReorderLocationCascade(addressData) {
     try {
         // Wait for regions to load first
         await fetchReorderRegions();
-        
+
         // Set region and load provinces
         if (addressData.region && addressData.region.code) {
             const regionSelect = document.getElementById('reorderRegion');
             if (regionSelect) {
                 regionSelect.value = addressData.region.code;
-                
+
                 // Wait for provinces to load
                 await fetchReorderProvinces(addressData.region.code);
-                
+
                 // Set province and load cities
                 if (addressData.province && addressData.province.code) {
                     const provinceSelect = document.getElementById('reorderProvince');
                     if (provinceSelect) {
                         provinceSelect.value = addressData.province.code;
-                        
+
                         // Wait for cities to load
                         await fetchReorderCities(addressData.province.code);
-                        
+
                         // Set city and load barangays
                         if (addressData.city && addressData.city.code) {
                             const citySelect = document.getElementById('reorderCity');
                             if (citySelect) {
                                 citySelect.value = addressData.city.code;
-                                
+
                                 // Wait for barangays to load
                                 await fetchReorderBarangays(addressData.city.code);
-                                
+
                                 // Set barangay
                                 if (addressData.barangay && addressData.barangay.code) {
                                     const barangaySelect = document.getElementById('reorderBarangay');
@@ -2081,7 +2081,7 @@ async function loadReorderLocationCascade(addressData) {
                 }
             }
         }
-        
+
         console.log('✅ Location cascade loaded successfully');
     } catch (error) {
         console.error('❌ Error loading location cascade:', error);
@@ -2193,25 +2193,25 @@ function getAddressCookie(name) {
 function setupReorderAddressForm() {
     // Setup location dropdowns with event listeners
     setupReorderLocationDropdowns();
-    
+
     // Setup form submission
     const form = document.getElementById('reorderAddressForm');
     if (form) {
-        form.onsubmit = function(e) {
+        form.onsubmit = function (e) {
             e.preventDefault();
             saveReorderAddress();
             return false;
         };
     }
-    
+
     // Setup phone number validation
     const phoneInput = document.getElementById('reorderPhoneNumber');
     if (phoneInput) {
-        phoneInput.addEventListener('input', function(e) {
+        phoneInput.addEventListener('input', function (e) {
             let value = e.target.value.replace(/\D/g, '');
             if (value.length > 11) value = value.slice(0, 11);
             e.target.value = value;
-            
+
             // Visual feedback
             if (value.length > 0 && value.length < 11) {
                 e.target.style.borderColor = '#ffc107';
@@ -2223,12 +2223,12 @@ function setupReorderAddressForm() {
                 e.target.style.borderColor = '#e9ecef';
             }
         });
-        
+
         phoneInput.setAttribute('maxlength', '11');
         phoneInput.setAttribute('pattern', '[0-9]{11}');
         phoneInput.setAttribute('placeholder', '09XXXXXXXXX');
     }
-    
+
     // Add "Save Address" button
     addSaveAddressButton();
 }
@@ -2238,10 +2238,10 @@ function setupReorderAddressForm() {
 function addSaveAddressButton() {
     const addressForm = document.getElementById('reorderAddressForm');
     if (!addressForm) return;
-    
+
     // Check if button already exists
     if (document.getElementById('btnSaveReorderAddress')) return;
-    
+
     const saveBtn = document.createElement('button');
     saveBtn.id = 'btnSaveReorderAddress';
     saveBtn.type = 'button';
@@ -2260,23 +2260,23 @@ function addSaveAddressButton() {
     //     margin-top: 15px;
     //     transition: background 0.3s ease;
     // `;
-    
-    saveBtn.addEventListener('mouseover', function() {
+
+    saveBtn.addEventListener('mouseover', function () {
         this.style.background = '#218838';
     });
-    
-    saveBtn.addEventListener('mouseout', function() {
+
+    saveBtn.addEventListener('mouseout', function () {
         this.style.background = '#28a745';
     });
-    
-    saveBtn.onclick = function() {
+
+    saveBtn.onclick = function () {
         if (validateReorderAddress()) {
             saveReorderAddress();
         } else {
             showToast('Please fill in all address fields first', 'warning');
         }
     };
-    
+
     addressForm.appendChild(saveBtn);
 }
 
@@ -2290,15 +2290,15 @@ function validateReorderAddress() {
     const city = document.getElementById('reorderCity')?.value;
     const barangay = document.getElementById('reorderBarangay')?.value;
     const streetAddress = document.getElementById('reorderStreetAddress')?.value?.trim();
-    
+
     if (!fullName || !phoneNumber || !region || !province || !city || !barangay || !streetAddress) {
         return false;
     }
-    
+
     if (phoneNumber.length !== 11 || !isValidPhilippineNumber(phoneNumber)) {
         return false;
     }
-    
+
     return true;
 }
 
@@ -2307,18 +2307,18 @@ function validateReorderAddress() {
 function isValidPhilippineNumber(phoneNumber) {
     const cleaned = phoneNumber.replace(/\D/g, '');
     if (cleaned.length !== 11 || !cleaned.startsWith('09')) return false;
-    
+
     const validPrefixes = [
-        '0813', '0817', '0905', '0906', '0915', '0916', '0917', '0926', '0927', '0935', '0936', 
-        '0945', '0953', '0954', '0955', '0956', '0965', '0966', '0967', '0975', '0976', '0977', 
-        '0978', '0979', '0995', '0996', '0997', '0908', '0909', '0910', '0912', '0918', '0919', 
-        '0920', '0921', '0928', '0929', '0930', '0938', '0939', '0946', '0947', '0948', '0949', 
-        '0950', '0951', '0961', '0962', '0963', '0964', '0968', '0969', '0970', '0971', '0980', 
-        '0981', '0989', '0992', '0993', '0994', '0998', '0999', '0922', '0923', '0924', '0925', 
-        '0931', '0932', '0933', '0934', '0940', '0941', '0942', '0943', '0895', '0896', '0897', 
+        '0813', '0817', '0905', '0906', '0915', '0916', '0917', '0926', '0927', '0935', '0936',
+        '0945', '0953', '0954', '0955', '0956', '0965', '0966', '0967', '0975', '0976', '0977',
+        '0978', '0979', '0995', '0996', '0997', '0908', '0909', '0910', '0912', '0918', '0919',
+        '0920', '0921', '0928', '0929', '0930', '0938', '0939', '0946', '0947', '0948', '0949',
+        '0950', '0951', '0961', '0962', '0963', '0964', '0968', '0969', '0970', '0971', '0980',
+        '0981', '0989', '0992', '0993', '0994', '0998', '0999', '0922', '0923', '0924', '0925',
+        '0931', '0932', '0933', '0934', '0940', '0941', '0942', '0943', '0895', '0896', '0897',
         '0898', '0991'
     ];
-    
+
     const prefix = cleaned.substring(0, 4);
     return validPrefixes.includes(prefix);
 }
@@ -2328,7 +2328,7 @@ function isValidPhilippineNumber(phoneNumber) {
 function setupReorderLocationDropdowns() {
     // Load regions on page load
     fetchReorderRegions();
-    
+
     // Region change event
     const regionSelect = document.getElementById('reorderRegion');
     if (regionSelect) {
@@ -2343,7 +2343,7 @@ function setupReorderLocationDropdowns() {
             }
         });
     }
-    
+
     // Province change event
     const provinceSelect = document.getElementById('reorderProvince');
     if (provinceSelect) {
@@ -2357,7 +2357,7 @@ function setupReorderLocationDropdowns() {
             }
         });
     }
-    
+
     // City change event
     const citySelect = document.getElementById('reorderCity');
     if (citySelect) {
@@ -2374,14 +2374,14 @@ function setupReorderLocationDropdowns() {
 
 
 // TOGGLE ADDRESS SECTION
-window.toggleReorderAddressSection = function() {
+window.toggleReorderAddressSection = function () {
     const paymentSelect = document.getElementById('reorderPaymentMethod');
     const addressSection = document.getElementById('reorderAddressForm');
-    
+
     if (!addressSection || !paymentSelect) return;
-    
+
     const selectedValue = paymentSelect.value;
-    
+
     if (selectedValue.includes('delivery')) {
         addressSection.style.display = 'block';
         hideReorderPickupInfo();
@@ -2398,14 +2398,14 @@ window.toggleReorderAddressSection = function() {
 // SHOW PICKUP INFO
 function showReorderPickupInfo() {
     hideReorderPickupInfo();
-    
+
     if (!reorderCheckoutItems || reorderCheckoutItems.length === 0) return;
-    
+
     const firstItem = reorderCheckoutItems[0];
     const paymentMethodContainer = document.querySelector('#reorderPaymentMethod')?.closest('.reorder-checkout-section');
-    
+
     if (!paymentMethodContainer) return;
-    
+
     const pickupInfo = document.createElement('div');
     pickupInfo.id = 'reorderPickupLocationInfo';
     pickupInfo.style.cssText = `
@@ -2413,37 +2413,37 @@ function showReorderPickupInfo() {
         border: 2px solid #8B4513; border-radius: 8px; 
         box-shadow: 0 2px 8px rgba(139, 69, 19, 0.1);
     `;
-    
-    const shopName = firstItem.seller_username || 
-                     (currentReorderProduct ? currentReorderProduct.sellerName : 'Seller');
-    const sellerAddress = firstItem.seller_address || 
-                          (currentReorderProduct ? currentReorderProduct.sellerAddress : 'Address not available');
-    const sellerContact = firstItem.seller_contact || 
-                          (currentReorderProduct ? currentReorderProduct.sellerContact : '');
-    
+
+    const shopName = firstItem.seller_username ||
+        (currentReorderProduct ? currentReorderProduct.sellerName : 'Seller');
+    const sellerAddress = firstItem.seller_address ||
+        (currentReorderProduct ? currentReorderProduct.sellerAddress : 'Address not available');
+    const sellerContact = firstItem.seller_contact ||
+        (currentReorderProduct ? currentReorderProduct.sellerContact : '');
+
     let sellerFullName = '';
-    
+
     if (firstItem.seller_firstname || firstItem.seller_lastname) {
         const firstName = (firstItem.seller_firstname || '').trim();
         const lastName = (firstItem.seller_lastname || '').trim();
         const middleInitial = (firstItem.seller_middleinitial || '').trim();
-        
-        sellerFullName = firstName;
-        if (middleInitial) sellerFullName += ' ' + middleInitial + '.';
-        if (lastName) sellerFullName += ' ' + lastName;
-        sellerFullName = sellerFullName.trim();
-    } 
-    else if (currentReorderProduct) {
-        const firstName = (currentReorderProduct.sellerFirstname || '').trim();
-        const lastName = (currentReorderProduct.sellerLastname || '').trim();
-        const middleInitial = (currentReorderProduct.sellerMiddleinitial || '').trim();
-        
+
         sellerFullName = firstName;
         if (middleInitial) sellerFullName += ' ' + middleInitial + '.';
         if (lastName) sellerFullName += ' ' + lastName;
         sellerFullName = sellerFullName.trim();
     }
-    
+    else if (currentReorderProduct) {
+        const firstName = (currentReorderProduct.sellerFirstname || '').trim();
+        const lastName = (currentReorderProduct.sellerLastname || '').trim();
+        const middleInitial = (currentReorderProduct.sellerMiddleinitial || '').trim();
+
+        sellerFullName = firstName;
+        if (middleInitial) sellerFullName += ' ' + middleInitial + '.';
+        if (lastName) sellerFullName += ' ' + lastName;
+        sellerFullName = sellerFullName.trim();
+    }
+
     let sellerNameHTML = '';
     if (sellerFullName && sellerFullName !== '') {
         sellerNameHTML = `
@@ -2463,7 +2463,7 @@ function showReorderPickupInfo() {
             </p>
         `;
     }
-    
+
     let contactHTML = '';
     if (sellerContact) {
         contactHTML = `
@@ -2472,7 +2472,7 @@ function showReorderPickupInfo() {
             </p>
         `;
     }
-    
+
     pickupInfo.innerHTML = `
         <h3 style="color: #8B4513; margin: 0 0 16px 0; font-size: 18px; font-weight: 700;">
             <span style="margin-right: 8px; font-size: 22px;">📍</span> Pickup Location
@@ -2489,7 +2489,7 @@ function showReorderPickupInfo() {
             Please coordinate with the seller for pickup schedule and payment details.
         </p>
     `;
-    
+
     paymentMethodContainer.insertAdjacentElement('afterend', pickupInfo);
 }
 
@@ -2502,35 +2502,35 @@ function hideReorderPickupInfo() {
 
 
 // PLACE REORDER ORDER
-window.placeReorderOrder = function() {
+window.placeReorderOrder = function () {
     console.log('📦 Place Order clicked');
-    
+
     if (!reorderCheckoutItems || reorderCheckoutItems.length === 0) {
         showToast('No items to checkout', 'error');
         return;
     }
-    
+
     const paymentSelect = document.getElementById('reorderPaymentMethod');
     const finalPaymentMethod = paymentSelect?.value;
-    
+
     if (!finalPaymentMethod) {
         showToast('Please select a payment and delivery method', 'warning');
         paymentSelect?.focus();
         return;
     }
-    
+
     // Get buyer ID
-    const buyerId = document.getElementById('reorderBuyerId')?.value || 
-                    document.querySelector('[data-buyer-id]')?.dataset.buyerId ||
-                    window.currentBuyerId || 
-                    window.currentUserId || 
-                    window.buyerId ||
-                    sessionStorage.getItem('buyer_id') ||
-                    localStorage.getItem('buyer_id') ||
-                    '';
-    
+    const buyerId = document.getElementById('reorderBuyerId')?.value ||
+        document.querySelector('[data-buyer-id]')?.dataset.buyerId ||
+        window.currentBuyerId ||
+        window.currentUserId ||
+        window.buyerId ||
+        sessionStorage.getItem('buyer_id') ||
+        localStorage.getItem('buyer_id') ||
+        '';
+
     console.log('🔍 Buyer ID:', buyerId);
-    
+
     // Validate buyer ID
     if (!buyerId || buyerId === '' || buyerId === 'null' || buyerId === 'undefined') {
         showToast('Unable to identify buyer. Please login again.', 'error');
@@ -2540,27 +2540,27 @@ window.placeReorderOrder = function() {
         }, 2000);
         return;
     }
-    
+
     const isDelivery = finalPaymentMethod.includes('delivery');
-    
+
     let fullName = '', phoneNumber = '', region = '', province = '';
     let city = '', barangay = '', streetAddress = '';
-    
+
     if (isDelivery) {
         fullName = document.getElementById('reorderFullName')?.value?.trim();
         phoneNumber = document.getElementById('reorderPhoneNumber')?.value?.trim();
-        
+
         const regionSelect = document.getElementById('reorderRegion');
         const provinceSelect = document.getElementById('reorderProvince');
         const citySelect = document.getElementById('reorderCity');
         const barangaySelect = document.getElementById('reorderBarangay');
-        
+
         region = regionSelect?.options[regionSelect.selectedIndex]?.text?.trim();
         province = provinceSelect?.options[provinceSelect.selectedIndex]?.text?.trim();
         city = citySelect?.options[citySelect.selectedIndex]?.text?.trim();
         barangay = barangaySelect?.options[barangaySelect.selectedIndex]?.text?.trim();
         streetAddress = document.getElementById('reorderStreetAddress')?.value?.trim();
-        
+
         const missingFields = [];
         if (!fullName) missingFields.push('Full Name');
         if (!phoneNumber) missingFields.push('Phone Number');
@@ -2569,22 +2569,22 @@ window.placeReorderOrder = function() {
         if (!city || city === 'Select City') missingFields.push('City');
         if (!barangay || barangay === 'Select Barangay') missingFields.push('Barangay');
         if (!streetAddress) missingFields.push('Street Address');
-        
+
         if (missingFields.length > 0) {
             showToast(`Please fill in: ${missingFields.join(', ')}`, 'warning');
             return;
         }
-        
+
         if (phoneNumber.length !== 11 || !isValidPhilippineNumber(phoneNumber)) {
             showToast('Invalid Philippine phone number', 'error');
             document.getElementById('reorderPhoneNumber')?.focus();
             return;
         }
-        
+
         //SAVE ADDRESS BEFORE ORDER
         saveReorderAddress();
     }
-    
+
     // Recalculate subtotal with proper sequential discount
     let subtotal = 0;
     reorderCheckoutItems.forEach(item => {
@@ -2613,8 +2613,8 @@ window.placeReorderOrder = function() {
 
     // Round final subtotal to 2 decimal places
     // subtotal = Math.round(subtotal * 100) / 100;
-       subtotal = Math.round(subtotal);
-    
+    subtotal = Math.round(subtotal);
+
     const orderItems = reorderCheckoutItems.map(item => ({
         product_id: parseInt(item.product_id) || 0,
         shoe_id: parseInt(item.shoe_id) || 0,
@@ -2629,7 +2629,7 @@ window.placeReorderOrder = function() {
         item_subtotal: parseFloat(item.item_subtotal || 0),
         cart_item_id: null
     }));
-    
+
     const orderData = {
         action: 'place_order',
         buyer_id: String(buyerId),
@@ -2645,55 +2645,55 @@ window.placeReorderOrder = function() {
         total: subtotal,
         order_items: orderItems
     };
-    
+
     console.log('📤 Order data:', orderData);
-    
+
     const placeOrderBtn = document.getElementById('btnReorderPlaceOrder');
     const originalText = placeOrderBtn?.textContent || '';
     if (placeOrderBtn) {
         placeOrderBtn.disabled = true;
         placeOrderBtn.textContent = 'Placing Order...';
     }
-    
+
     fetch('./Backend/checkout-process.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(orderData)
     })
-    .then(response => response.json())
-    .then(data => {
-        console.log('📥 Place order response:', data);
-        
-        if (data.success) {
-            showToast('Order placed successfully!', 'success');
-            
-            setTimeout(() => {
-                closeReorderCheckoutModal();
-                
-                if (typeof fetchOrders === 'function') {
-                    fetchOrders('pending');
-                    fetchOrders('toreceive');
-                    fetchOrders('completed');
-                }
-                
-                if (typeof filterOrders === 'function') {
-                    filterOrders('pending');
-                }
-            }, 1500);
-        } else {
-            throw new Error(data.message || 'Failed to place order');
-        }
-    })
-    .catch(error => {
-        console.error('❌ Place order error:', error);
-        showToast('❌ ' + error.message, 'error');
-    })
-    .finally(() => {
-        if (placeOrderBtn) {
-            placeOrderBtn.disabled = false;
-            placeOrderBtn.textContent = originalText;
-        }
-    });
+        .then(response => response.json())
+        .then(data => {
+            console.log('📥 Place order response:', data);
+
+            if (data.success) {
+                showToast('Order placed successfully!', 'success');
+
+                setTimeout(() => {
+                    closeReorderCheckoutModal();
+
+                    if (typeof fetchOrders === 'function') {
+                        fetchOrders('pending');
+                        fetchOrders('toreceive');
+                        fetchOrders('completed');
+                    }
+
+                    if (typeof filterOrders === 'function') {
+                        filterOrders('pending');
+                    }
+                }, 1500);
+            } else {
+                throw new Error(data.message || 'Failed to place order');
+            }
+        })
+        .catch(error => {
+            console.error('❌ Place order error:', error);
+            showToast('❌ ' + error.message, 'error');
+        })
+        .finally(() => {
+            if (placeOrderBtn) {
+                placeOrderBtn.disabled = false;
+                placeOrderBtn.textContent = originalText;
+            }
+        });
 };
 
 
@@ -2701,7 +2701,7 @@ window.placeReorderOrder = function() {
 function loadReorderProductReviews(productId) {
     const productDetails = document.querySelector('.reorder-product-details');
     if (!productDetails) return;
-    
+
     let reviewsSection = productDetails.querySelector('.reorder-reviews-section');
     if (!reviewsSection) {
         const reviewsHTML = `
@@ -2715,23 +2715,23 @@ function loadReorderProductReviews(productId) {
                 </div>
             </div>
         `;
-        
+
         productDetails.insertAdjacentHTML('beforeend', reviewsHTML);
     }
-    
+
     fetch('./Backend/get-product-reviews.php?product_id=' + productId)
         .then(response => response.json())
         .then(data => {
             if (data.success) {
                 showReorderReviews(data.reviews, data.average_rating);
             } else {
-                document.getElementById('reorderReviewsContainer').innerHTML = 
+                document.getElementById('reorderReviewsContainer').innerHTML =
                     '<p style="text-align: center; color: #dc3545; padding: 20px;">Failed to load reviews</p>';
             }
         })
         .catch(error => {
             console.error('Error loading reviews:', error);
-            document.getElementById('reorderReviewsContainer').innerHTML = 
+            document.getElementById('reorderReviewsContainer').innerHTML =
                 '<p style="text-align: center; color: #dc3545; padding: 20px;">Error loading reviews</p>';
         });
 }
@@ -2741,7 +2741,7 @@ function loadReorderProductReviews(productId) {
 function showReorderReviews(reviews, averageRating) {
     const container = document.getElementById('reorderReviewsContainer');
     if (!container) return;
-    
+
     if (reviews.length === 0) {
         container.innerHTML = `
             <div style="text-align: center; padding: 40px; background: #fafafa; border-radius: 8px;">
@@ -2751,15 +2751,15 @@ function showReorderReviews(reviews, averageRating) {
         `;
         return;
     }
-    
+
     let html = '<div style="position: relative; min-height: 200px;">' +
-               '<div id="reorderReviewSlides" style="position: relative; overflow: hidden;">';
-    
+        '<div id="reorderReviewSlides" style="position: relative; overflow: hidden;">';
+
     reviews.forEach((review, index) => {
         const reviewStars = createReorderStars(review.rating);
         const date = formatReorderDate(review.feedback_date);
         const initials = getReorderInitials(review.buyer_name);
-        
+
         let profileHTML = '';
         if (review.buyer_profile_image) {
             profileHTML = `
@@ -2778,7 +2778,7 @@ function showReorderReviews(reviews, averageRating) {
                            font-weight: bold;">${initials}</div>
             `;
         }
-        
+
         html += `
             <div class="reorder-review-slide" data-slide="${index}" 
                  style="display: ${index === 0 ? 'block' : 'none'}; padding: 15px 0;">
@@ -2800,12 +2800,12 @@ function showReorderReviews(reviews, averageRating) {
             </div>
         `;
     });
-    
+
     html += '</div>';
-    
+
     if (reviews.length > 1) {
         html += '<div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px;">';
-        
+
         for (let i = 0; i < reviews.length; i++) {
             html += `
                 <div class="reorder-review-dot" data-dot="${i}" 
@@ -2814,14 +2814,14 @@ function showReorderReviews(reviews, averageRating) {
                             cursor: pointer; transition: background 0.3s;"></div>
             `;
         }
-        
+
         html += '</div>';
     }
-    
+
     html += '</div>';
-    
+
     container.innerHTML = html;
-    
+
     if (reviews.length > 1) {
         initializeReorderReviewCarousel(reviews.length);
     }
@@ -2833,7 +2833,7 @@ function initializeReorderReviewCarousel(totalSlides) {
     let currentSlide = 0;
     const slides = document.querySelectorAll('.reorder-review-slide');
     const dots = document.querySelectorAll('.reorder-review-dot');
-    
+
     function showSlide(index) {
         slides.forEach((slide, i) => {
             slide.style.display = i === index ? 'block' : 'none';
@@ -2843,12 +2843,12 @@ function initializeReorderReviewCarousel(totalSlides) {
         });
         currentSlide = index;
     }
-    
+
     function nextSlide() {
         const next = (currentSlide + 1) % totalSlides;
         showSlide(next);
     }
-    
+
     dots.forEach((dot, index) => {
         dot.addEventListener('click', () => {
             showSlide(index);
@@ -2856,7 +2856,7 @@ function initializeReorderReviewCarousel(totalSlides) {
             reorderReviewCarouselInterval = setInterval(nextSlide, 5000);
         });
     });
-    
+
     if (reorderReviewCarouselInterval) {
         clearInterval(reorderReviewCarouselInterval);
     }
@@ -2903,14 +2903,14 @@ function parseJSON(jsonString, fallback = []) {
 
 function rgbToHex(rgb) {
     if (!rgb || !rgb.includes('rgb')) return rgb;
-    
+
     const values = rgb.match(/\d+/g);
     if (!values || values.length < 3) return rgb;
-    
+
     const r = parseInt(values[0]).toString(16).padStart(2, '0');
     const g = parseInt(values[1]).toString(16).padStart(2, '0');
     const b = parseInt(values[2]).toString(16).padStart(2, '0');
-    
+
     return `#${r}${g}${b}`;
 }
 
@@ -2928,28 +2928,28 @@ function escapeHtml(text) {
 
 
 // MODAL CLOSE LISTENERS
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const modal = document.getElementById('reorderProductModal');
     if (modal) {
-        modal.addEventListener('click', function(event) {
+        modal.addEventListener('click', function (event) {
             if (event.target === modal) closeReorderProductModal();
         });
     }
-    
+
     const checkoutModal = document.getElementById('reorderCheckoutModal');
     if (checkoutModal) {
-        checkoutModal.addEventListener('click', function(event) {
+        checkoutModal.addEventListener('click', function (event) {
             if (event.target === checkoutModal) closeReorderCheckoutModal();
         });
     }
-    
-    document.addEventListener('keydown', function(event) {
+
+    document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape') {
             const reorderModal = document.getElementById('reorderProductModal');
             if (reorderModal && reorderModal.classList.contains('show')) {
                 closeReorderProductModal();
             }
-            
+
             const checkoutModalEl = document.getElementById('reorderCheckoutModal');
             if (checkoutModalEl && checkoutModalEl.style.display === 'flex') {
                 closeReorderCheckoutModal();

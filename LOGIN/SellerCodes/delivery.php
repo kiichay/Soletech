@@ -46,30 +46,35 @@ $deliveries = null;
 $pickUp = null;
 $cancelledResults = null;
 
+// NOTE:
+// The core issue you reported (same delivery_id showing multiple rows/cards) is typically caused
+// by the join to checkout_items returning multiple rows (one per item in a checkout). To ensure
+// one row per delivery_id we aggregate the item rows using GROUP_CONCAT and SUM, and GROUP BY d.delivery_id.
+// This way each delivery is returned once, with an items_summary string containing all ordered items.
+
 // --- DELIVERY-LIKE TAB LOGIC (Pending, In Transit, Delivered) ---
 if (in_array($status, ['Pending', 'In Transit', 'Delivered'])) {
     $placeholders = implode(',', array_fill(0, count($validTransactions), '?'));
     $sql = "SELECT 
-                d.delivery_id, 
-                ci.product_name AS item_name, 
-                ci.selected_size AS item_size, 
-                ci.selected_color AS item_color, 
-                ci.quantity AS item_quantity,
-                c.checkout_id, 
-                c.paymethod_date AS delivery_date, 
-                c.payment_method AS payment, 
-                c.full_name AS buyer, 
-                c.total AS total_price,
-                CONCAT(c.street_address,', ',c.barangay,', ',c.city,', ',c.province,', ',c.region) AS address,
-                d.delivery_status,
-                d.shipping_fee,
-                d.driver_name
+                d.delivery_id,
+                GROUP_CONCAT(CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity) SEPARATOR ', ') AS items_summary,
+                SUM(ci.quantity) AS item_quantity,
+                c.checkout_id,
+                MAX(c.paymethod_date) AS delivery_date,
+                MAX(c.payment_method) AS payment,
+                MAX(c.full_name) AS buyer,
+                MAX(c.total) AS total_price,
+                MAX(CONCAT(c.street_address,', ',c.barangay,', ',c.city,', ',c.province,', ',c.region)) AS address,
+                MAX(d.delivery_status) AS delivery_status,
+                MAX(d.shipping_fee) AS shipping_fee,
+                MAX(d.driver_name) AS driver_name
             FROM deliveries d
             JOIN checkout c ON c.checkout_id = d.checkout_id
             JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
             WHERE d.delivery_status = ?
               AND d.seller_id = ?
-              AND c.payment_method IN ($placeholders)";
+              AND c.payment_method IN ($placeholders)
+            GROUP BY d.delivery_id";
     $stmt = $conn->prepare($sql);
     $params = array_merge([$status, $seller_id], $validTransactions);
     $types = 'si' . str_repeat('s', count($validTransactions));
@@ -94,25 +99,24 @@ if ($status === 'Pickup Pending' || $status === 'Picked Up') {
     $placeholders = implode(',', array_fill(0, count($methods_to_check), '?'));
 
     $sql = "SELECT 
-                d.delivery_id, 
-                ci.product_name AS item_name, 
-                ci.selected_size AS item_size, 
-                ci.selected_color AS item_color, 
-                ci.quantity AS item_quantity,
-                c.checkout_id, 
-                c.paymethod_date AS delivery_date, 
-                c.payment_method AS payment, 
-                c.full_name AS buyer, 
-                c.total AS total_price,
-                d.delivery_status,
-                d.shipping_fee,
-                d.driver_name
+                d.delivery_id,
+                GROUP_CONCAT(CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity) SEPARATOR ', ') AS items_summary,
+                SUM(ci.quantity) AS item_quantity,
+                c.checkout_id,
+                MAX(c.paymethod_date) AS delivery_date,
+                MAX(c.payment_method) AS payment,
+                MAX(c.full_name) AS buyer,
+                MAX(c.total) AS total_price,
+                MAX(d.delivery_status) AS delivery_status,
+                MAX(d.shipping_fee) AS shipping_fee,
+                MAX(d.driver_name) AS driver_name
             FROM deliveries d
             JOIN checkout c ON c.checkout_id = d.checkout_id
             JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
             WHERE d.delivery_status = ?
               AND d.seller_id = ?
-              AND c.payment_method IN ($placeholders)";
+              AND c.payment_method IN ($placeholders)
+            GROUP BY d.delivery_id";
     $stmt = $conn->prepare($sql);
     // Combine status, seller_id, and the methods to check
     $params = array_merge([$pickupStatus, $seller_id], $methods_to_check);
@@ -135,23 +139,22 @@ if ($status === 'Cancelled') {
     $allPayments = array_merge($validTransactions, $validPickup);
     $placeholders = implode(',', array_fill(0, count($allPayments), '?'));
     $sql = "SELECT 
-                d.delivery_id, 
-                ci.product_name AS item_name, 
-                ci.selected_size AS item_size, 
-                ci.selected_color AS item_color, 
-                ci.quantity AS item_quantity,
-                c.checkout_id, 
-                c.paymethod_date AS delivery_date, 
-                c.payment_method AS payment, 
-                c.full_name AS buyer, 
-                c.total AS total_price,
-                d.delivery_status
+                d.delivery_id,
+                GROUP_CONCAT(CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity) SEPARATOR ', ') AS items_summary,
+                SUM(ci.quantity) AS item_quantity,
+                c.checkout_id,
+                MAX(c.paymethod_date) AS delivery_date,
+                MAX(c.payment_method) AS payment,
+                MAX(c.full_name) AS buyer,
+                MAX(c.total) AS total_price,
+                MAX(d.delivery_status) AS delivery_status
             FROM deliveries d
             JOIN checkout c ON c.checkout_id = d.checkout_id
             JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
             WHERE d.delivery_status = 'Cancelled'
               AND d.seller_id = ?
-              AND c.payment_method IN ($placeholders)";
+              AND c.payment_method IN ($placeholders)
+            GROUP BY d.delivery_id";
     $stmt = $conn->prepare($sql);
     $params = array_merge([$seller_id], $allPayments);
     $types = 'i' . str_repeat('s', count($allPayments));
@@ -239,7 +242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 try {
                     // Get ordered items from checkout_items table
                     $itemsQuery = $conn->prepare("
-                       SELECT ci.product_id, ci.quantity, i.shoe_stock, i.shoe_name
+                       SELECT ci.product_id, ci.quantity, i.shoe_stock, i.shoe_name, i.shoe_price
                         FROM checkout_items ci
                         JOIN items i ON ci.product_id = i.shoe_id
                         WHERE ci.checkout_id = ? AND i.seller_id = ?
@@ -251,13 +254,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     while ($row = $itemsResult->fetch_assoc()) {
                         $shoe_id = $row['product_id'];
                         $quantity = $row['quantity'];
+                        $sale_price = $row['shoe_price'];
 
                         // 1️⃣ INSERT OUT movement in stock_in_out
                         $insertStock = $conn->prepare("
-                            INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at)
-                            VALUES (?, ?, 'OUT', ?, NOW())
+                            INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at, sale_price)
+                            VALUES (?, ?, 'OUT', ?, NOW(), ?)
                         ");
-                        $insertStock->bind_param("iii", $shoe_id, $seller_id, $quantity);
+                        $insertStock->bind_param("iiid", $shoe_id, $seller_id, $quantity, $sale_price);
                         $insertStock->execute();
 
                         // 2️⃣ UPDATE shoe stock in items table
@@ -302,13 +306,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 } catch (Exception $e) {
                     error_log("Buyer notification creation error: " . $e->getMessage());
                 }
-                
             } else {
                 error_log('Prepare failed (checkout complete): ' . $conn->error);
             }
 
-        // CREATE BUYER NOTIFICATION when status changes to "In Transit"
-        if ($new_status == 'In Transit' && $checkout_id) {
+            // CREATE BUYER NOTIFICATION when status changes to "In Transit"
+            if ($new_status == 'In Transit' && $checkout_id) {
                 try {
                     // Get buyer_id and payment method from checkout
                     $buyerStmt = $conn->prepare("SELECT buyer_id, payment_method FROM checkout WHERE checkout_id = ?");
@@ -445,9 +448,7 @@ $is_free = ($plan === 'Free');
                         <thead>
                             <tr>
                                 <th>Delivery ID</th>
-                                <th>Name</th>
-                                <th>Size</th>
-                                <th>Color</th>
+                                <th>Items</th>
                                 <th>Quantity</th>
                                 <th>Delivery Date</th>
                                 <th>Payment</th>
@@ -460,17 +461,14 @@ $is_free = ($plan === 'Free');
                         <tbody>
                             <?php
                             // Render rows based on the selected tab.
-                            // 1) Cancelled tab
+                            // We now aggregate checkout_items per delivery_id, so each delivery_id shows once.
                             if ($status === 'Cancelled') {
                                 if ($cancelledResults && $cancelledResults->num_rows > 0) {
                                     while ($row = $cancelledResults->fetch_assoc()) {
-                                        // Use base64 encoded JSON in a data attribute to avoid JS parsing/quoting issues
                                         $encoded = base64_encode(json_encode($row));
                                         echo '<tr data-delivery="' . $encoded . '" onclick="openDeliveryModal(this)">';
                                         echo '<td>#' . htmlspecialchars($row['delivery_id']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['item_name']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['item_size']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['item_color']) . '</td>';
+                                        echo '<td>' . htmlspecialchars($row['items_summary']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['item_quantity']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['delivery_date']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['payment']) . '</td>';
@@ -481,18 +479,15 @@ $is_free = ($plan === 'Free');
                                         echo '</tr>';
                                     }
                                 } else {
-                                    echo '<tr><td colspan="11">No cancelled deliveries or pickups found.</td></tr>';
+                                    echo '<tr><td colspan="9">No cancelled deliveries or pickups found.</td></tr>';
                                 }
-                                // 2) Pickup tabs
                             } elseif (in_array($status, ['Pickup Pending', 'Picked Up'])) {
                                 if ($pickUp && $pickUp->num_rows > 0) {
                                     while ($row = $pickUp->fetch_assoc()) {
                                         $encoded = base64_encode(json_encode($row));
                                         echo '<tr data-delivery="' . $encoded . '" onclick="openDeliveryModal(this)">';
                                         echo '<td>#' . htmlspecialchars($row['delivery_id']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['item_name']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['item_size']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['item_color']) . '</td>';
+                                        echo '<td>' . htmlspecialchars($row['items_summary']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['item_quantity']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['delivery_date']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['payment']) . '</td>';
@@ -504,18 +499,15 @@ $is_free = ($plan === 'Free');
                                         echo '</tr>';
                                     }
                                 } else {
-                                    echo '<tr><td colspan="11">No pickups found for ' . htmlspecialchars($status) . ' status.</td></tr>';
+                                    echo '<tr><td colspan="9">No pickups found for ' . htmlspecialchars($status) . ' status.</td></tr>';
                                 }
-                                // 3) Delivery-like tabs (Pending, In Transit, Delivered)
                             } else {
                                 if ($deliveries && $deliveries->num_rows > 0) {
                                     while ($row = $deliveries->fetch_assoc()) {
                                         $encoded = base64_encode(json_encode($row));
                                         echo '<tr data-delivery="' . $encoded . '" onclick="openDeliveryModal(this)">';
                                         echo '<td>#' . htmlspecialchars($row['delivery_id']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['item_name']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['item_size']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['item_color']) . '</td>';
+                                        echo '<td>' . htmlspecialchars($row['items_summary']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['item_quantity']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['delivery_date']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['payment']) . '</td>';
@@ -526,7 +518,7 @@ $is_free = ($plan === 'Free');
                                         echo '</tr>';
                                     }
                                 } else {
-                                    echo '<tr><td colspan="11">No deliveries found for ' . htmlspecialchars($status) . ' status.</td></tr>';
+                                    echo '<tr><td colspan="9">No deliveries found for ' . htmlspecialchars($status) . ' status.</td></tr>';
                                 }
                             }
                             ?>
@@ -589,8 +581,7 @@ $is_free = ($plan === 'Free');
             const cancelBtn = document.querySelector('.btn-cancel');
             const modalTitle = document.getElementById('modalTitle');
 
-            // ✅ FIX: Simplify pickup check: is the payment method string a pickup method?
-            // This is the simplest and most robust way given your payment method naming convention.
+            // Simpler pickup check: payment method string contains 'pickup'
             const isPickup = (delivery.payment || '').toLowerCase().includes('pickup');
 
             modalTitle.textContent = isPickup ? 'Pickup Details' : 'Delivery Details';
@@ -601,9 +592,7 @@ $is_free = ($plan === 'Free');
 
             let detailsHTML = `
             <div class="detail-row"><span class="detail-label">Delivery ID:</span> <span>#${delivery.delivery_id}</span></div>
-            <div class="detail-row"><span class="detail-label">Item:</span> <span>${delivery.item_name}</span></div>
-            <div class="detail-row"><span class="detail-label">Size:</span> <span>${delivery.item_size}</span></div>
-            <div class="detail-row"><span class="detail-label">Color:</span> <span>${delivery.item_color}</span></div>
+            <div class="detail-row"><span class="detail-label">Items:</span> <span>${delivery.items_summary}</span></div>
             <div class="detail-row"><span class="detail-label">Quantity:</span> <span>${delivery.item_quantity}</span></div>
             <div class="detail-row"><span class="detail-label">Payment:</span> <span>${delivery.payment}</span></div>
             <div class="detail-row"><span class="detail-label">Buyer:</span> <span>${delivery.buyer}</span></div>
@@ -615,24 +604,20 @@ $is_free = ($plan === 'Free');
 
             detailsHTML += `<div class="detail-row"><span class="detail-label">Item Price:</span> <span>₱${itemPrice.toFixed(2)}</span></div>`;
 
-            // ✅ FIX: Corrected Pickup logic
             if (isPickup) {
                 detailsHTML += `
                     <div class="detail-row"><span class="detail-label">Pickup Type:</span> <span>${delivery.payment}</span></div>
                 `;
                 if (currentStatus === 'Pickup Pending') {
                     confirmBtn.textContent = "Mark as Picked Up";
-                    // The updateDeliveryStatus handles setting the status to 'Picked Up' correctly.
                     confirmBtn.onclick = () => updateDeliveryStatus("Picked Up");
                     confirmBtn.style.display = "inline-block";
                     cancelBtn.style.display = "inline-block";
-                } else { // Picked Up or Cancelled (from the current delivery status, which is not the tab status)
+                } else {
                     confirmBtn.style.display = "none";
                     cancelBtn.style.display = "none";
                 }
-            }
-            // Delivery Logic (Pending)
-            else if (currentStatus === "Pending") {
+            } else if (currentStatus === "Pending") {
                 detailsHTML += `
                     <div class="detail-row"><span class="detail-label">Shipping Fee:</span>
                         <input type="number" id="shippingFee" class="shipping-fee-input" placeholder="Enter shipping fee"
@@ -647,9 +632,7 @@ $is_free = ($plan === 'Free');
                 confirmBtn.onclick = () => updateDeliveryStatus("In Transit");
                 confirmBtn.style.display = "inline-block";
                 cancelBtn.style.display = "inline-block";
-            }
-            // Delivery Logic (In Transit)
-            else if (currentStatus === "In Transit") {
+            } else if (currentStatus === "In Transit") {
                 detailsHTML += `
                     <div class="detail-row"><span class="detail-label">Shipping Fee:</span> <span>₱${shipFee.toFixed(2)}</span></div>
                     <div class="detail-row"><span class="detail-label">Driver Name:</span> <span>${delivery.driver_name || 'N/A'}</span></div>
@@ -658,10 +641,7 @@ $is_free = ($plan === 'Free');
                 confirmBtn.onclick = () => updateDeliveryStatus("Delivered");
                 confirmBtn.style.display = "inline-block";
                 cancelBtn.style.display = "inline-block";
-            }
-            // Final Statuses (Picked Up, Delivered, Cancelled)
-            else {
-                // All other tabs (Delivered, Picked Up, Cancelled) should hide buttons
+            } else {
                 confirmBtn.style.display = "none";
                 cancelBtn.style.display = "none";
             }
@@ -722,7 +702,6 @@ $is_free = ($plan === 'Free');
                         const data = JSON.parse(text);
                         console.log('Server response', data);
                         if (data.success) {
-                            // show a nicer UX than alert if you want, but keep simple for now
                             alert(data.message);
                             closeDeliveryModal();
                             location.reload();

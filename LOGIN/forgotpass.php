@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <p>Your password is: <b>{$user['password']}</b></p>
             <br>
             <p>Please keep it safe and consider changing it after login.</p>
-            <p>— SoleTech Support Team</p>
+            <p>— SoleTech Carcar Team</p>
         ";
 
         $mail->send();

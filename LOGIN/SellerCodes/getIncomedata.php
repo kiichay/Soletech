@@ -22,16 +22,14 @@ if ($conn->connect_error) {
 $selectedMonth = isset($_GET['month']) ? $_GET['month'] : date('Y-m'); // default = current month
 
 // Query last 6 months including selected month
-$sql = "SELECT DATE_FORMAT(s.created_at, '%Y-%m') AS month,
-		MONTHNAME(s.created_at) AS monthname,
-		SUM(i.shoe_price * s.restock_quantity) AS total_income,
-		SUM(s.restock_quantity) AS total_sold_items
-		FROM stock_in_out s
-		LEFT JOIN items i
-		ON i.shoe_id = s.shoe_id
-		WHERE DATE_FORMAT (s.created_at, '%Y-%m') BETWEEN DATE_FORMAT(DATE_SUB(STR_TO_DATE('$selectedMonth-01', '%Y-%m-%d'), INTERVAL 5 MONTH), '%Y-%m') AND '$selectedMonth' AND s.movement_type = 'OUT' AND s.seller_id = '$seller_Id'
-		GROUP BY DATE_FORMAT(s.created_at, '%Y-%m'), MONTHNAME(s.created_at)
-        ORDER BY DATE_FORMAT(s.created_at, '%Y-%m') ASC;";
+$sql = "SELECT DATE_FORMAT(created_at, '%Y-%m') AS month,
+		MONTHNAME(created_at) AS monthname,
+		SUM(sale_price * restock_quantity) AS total_income,
+		SUM(restock_quantity) AS total_sold_items
+		FROM stock_in_out 
+		WHERE DATE_FORMAT (created_at, '%Y-%m') BETWEEN DATE_FORMAT(DATE_SUB(STR_TO_DATE('$selectedMonth-01', '%Y-%m-%d'), INTERVAL 5 MONTH), '%Y-%m') AND '$selectedMonth' AND movement_type = 'OUT' AND seller_id = '$seller_Id'
+		GROUP BY DATE_FORMAT(created_at, '%Y-%m'), MONTHNAME(created_at)
+        ORDER BY DATE_FORMAT(created_at, '%Y-%m') ASC;";
 
 $result = $conn->query($sql);
 
@@ -55,9 +53,9 @@ if ($result && $result->num_rows > 0) {
 
     // Get last month (the one before selectedMonth)
     $prevMonth = date('Y-m', strtotime($selectedMonth . " -1 month"));
-    $sqlPrev = "SELECT SUM(i.shoe_price * s.restock_quantity) AS prev_income
-                FROM items i LEFT JOIN stock_in_out s ON i.shoe_id = s.shoe_id
-                WHERE DATE_FORMAT(s.created_at, '%Y-%m') = '$prevMonth' AND s.movement_type = 'OUT' AND s.seller_id = '$seller_Id'";
+    $sqlPrev = "SELECT SUM(sale_price * restock_quantity) AS prev_income
+                FROM stock_in_out 
+                WHERE DATE_FORMAT(created_at, '%Y-%m') = '$prevMonth' AND movement_type = 'OUT' AND seller_id = '$seller_Id'";
     $resPrev = $conn->query($sqlPrev);
     if ($resPrev && $resPrev->num_rows > 0) {
         $prevRow = $resPrev->fetch_assoc();

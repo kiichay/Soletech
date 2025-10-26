@@ -1,12 +1,10 @@
-<?php 
-// connected sa buyer-checkout.php
+<?php
 ini_set('display_errors', 1);
 ini_set('log_errors', 1);
 error_reporting(E_ALL);
 header('Content-Type: application/json');
 session_start();
 
-// Check if user is logged in
 if (!isset($_SESSION['user_id'])) {
     echo json_encode(['success' => false, 'message' => 'User not authenticated']);
     exit;
@@ -14,123 +12,183 @@ if (!isset($_SESSION['user_id'])) {
 
 $buyer_id = $_SESSION['user_id'];
 
-// Database connection
 $servername = "localhost";
 $username = "root";
 $password = "1234";
 $dbname = "capstone";
 
-try {
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    if ($conn->connect_error) {
-        throw new Exception('Database connection failed: ' . $conn->connect_error);
-    }
-    $conn->set_charset("utf8mb4");
-} catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => 'Database connection error: ' . $e->getMessage()]);
-    exit;
-}
+$conn = new mysqli($servername, $username, $password, $dbname);
+$conn->set_charset("utf8mb4");
 
-// Get POST data
 $input = json_decode(file_get_contents('php://input'), true);
-
 if (!isset($input['checkout_id'])) {
     echo json_encode(['success' => false, 'message' => 'Checkout ID is required']);
     exit;
 }
 
-$checkout_id = $input['checkout_id'];
+$checkout_id = (int)$input['checkout_id'];
+
+/**********************
+ STEP 1: Validate Order
+ **********************/
+$verify = $conn->prepare("
+    SELECT c.status AS checkout_status, c.payment_method, d.delivery_status, d.seller_id
+    FROM checkout c
+    LEFT JOIN deliveries d ON c.checkout_id = d.checkout_id
+    WHERE c.checkout_id = ? AND c.buyer_id = ?
+");
+$verify->bind_param("ii", $checkout_id, $buyer_id);
+$verify->execute();
+$result = $verify->get_result();
+
+if ($result->num_rows === 0) {
+    echo json_encode(['success' => false, 'message' => 'Order not found']);
+    exit;
+}
+
+$order = $result->fetch_assoc();
+$seller_id = (int)$order['seller_id'];
+$checkout_status = strtolower($order['checkout_status']);
+$payment_method = strtolower($order['payment_method']);
+$delivery_status = strtolower($order['delivery_status']);
+
+/***********************************************
+ STEP 2: Apply Business Rules to Determine Update
+ ***********************************************/
+$update_delivery = "";
+$new_delivery_status = "";
+$valid_action = false;
+
+// PICKUP PAYMENT METHOD
+if (
+    in_array($payment_method, ['gcash-pickup', 'cash-pickup']) &&
+    $checkout_status === 'completed'
+) {
+    $new_delivery_status = "Picked Up";
+    $valid_action = true;
+}
+
+// DELIVERY PAYMENT METHOD
+elseif (
+    in_array($payment_method, ['gcash-delivery', 'cash-delivery']) &&
+    $checkout_status === 'completed' &&
+    $delivery_status === 'in transit'
+) {
+    $new_delivery_status = "Delivered";
+    $valid_action = true;
+}
+
+// If neither rule applies
+if (!$valid_action) {
+    echo json_encode([
+        'success' => false,
+        'message' => 'Order cannot be marked as received based on its current status.',
+        'debug' => $order
+    ]);
+    exit;
+}
+
+/************************************
+ STEP 3: Update checkout and delivery
+ ************************************/
+$conn->begin_transaction();
 
 try {
-    // First, get the current status of the order
-    $verify_stmt = $conn->prepare("
-        SELECT checkout_id, status, buyer_id 
-        FROM checkout 
+    $update_checkout = $conn->prepare("
+        UPDATE checkout SET status = 'Completed-order', updated_at = NOW()
         WHERE checkout_id = ? AND buyer_id = ?
     ");
-    $verify_stmt->bind_param("is", $checkout_id, $buyer_id);
-    $verify_stmt->execute();
-    $verify_result = $verify_stmt->get_result();
-    
-    if ($verify_result->num_rows === 0) {
-        echo json_encode([
-            'success' => false, 
-            'message' => 'Order not found for this buyer',
-            'debug' => [
-                'checkout_id' => $checkout_id,
-                'buyer_id' => $buyer_id
-            ]
-        ]);
-        exit;
-    }
-    
-    $order = $verify_result->fetch_assoc();
-    $current_status = $order['status'];
-    
-    // Log current status for debugging
-    error_log("Current order status: " . $current_status);
-    
-    // Check if the order can be marked as received
-    // Accept multiple status variations (case-insensitive)
-    $allowed_statuses = ['completed', 'to receive', 'toreceive', 'pending'];
-    $status_lower = strtolower(trim($current_status));
-    
-    if (!in_array($status_lower, $allowed_statuses)) {
-        echo json_encode([
-            'success' => false, 
-            'message' => 'Order cannot be marked as received. Current status: ' . $current_status,
-            'debug' => [
-                'current_status' => $current_status,
-                'allowed_statuses' => $allowed_statuses
-            ]
-        ]);
-        exit;
-    }
-    
-    $verify_stmt->close();
-    
-    // Update the order status to "Completed-Order" so buyer can rate and reorder
-    $update_stmt = $conn->prepare("
-        UPDATE checkout 
-        SET status = 'Completed-order', updated_at = NOW() 
-        WHERE checkout_id = ? AND buyer_id = ?
+    $update_checkout->bind_param("ii", $checkout_id, $buyer_id);
+    $update_checkout->execute();
+
+    $update_delivery = $conn->prepare("
+        UPDATE deliveries SET delivery_status = ?
+        WHERE checkout_id = ?
     ");
-    $update_stmt->bind_param("is", $checkout_id, $buyer_id);
-    
-    if ($update_stmt->execute()) {
-        if ($update_stmt->affected_rows > 0) {
-            echo json_encode([
-                'success' => true, 
-                'message' => 'Order marked as received successfully',
-                'checkout_id' => $checkout_id,
-                'old_status' => $current_status,
-                'new_status' => 'Completed-order'
-            ]);
-        } else {
-            echo json_encode([
-                'success' => false, 
-                'message' => 'No changes made to order status',
-                'debug' => [
-                    'current_status' => $current_status,
-                    'affected_rows' => $update_stmt->affected_rows
-                ]
-            ]);
-        }
-    } else {
-        echo json_encode([
-            'success' => false, 
-            'message' => 'Failed to update order status: ' . $update_stmt->error
-        ]);
-    }
-    
-    $update_stmt->close();
-    
-} catch (Exception $e) {
+    $update_delivery->bind_param("si", $new_delivery_status, $checkout_id);
+    $update_delivery->execute();
+
+    $conn->commit();
+
     echo json_encode([
-        'success' => false, 
-        'message' => 'Error updating order: ' . $e->getMessage()
+        'success' => true,
+        'message' => 'Order successfully marked as received.',
+        'checkout_id' => $checkout_id,
+        'new_checkout_status' => "Completed-order",
+        'new_delivery_status' => $new_delivery_status
     ]);
-} finally {
-    $conn->close();
+} catch (Exception $e) {
+    $conn->rollback();
+    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
 }
-?>
+
+try {
+    // Get ordered items from checkout_items table
+    $itemsQuery = $conn->prepare("
+                       SELECT ci.product_id, ci.quantity, i.shoe_stock, i.shoe_name, i.shoe_price
+                        FROM checkout_items ci
+                        JOIN items i ON ci.product_id = i.shoe_id
+                        WHERE ci.checkout_id = ? AND i.seller_id = ?
+                    ");
+    $itemsQuery->bind_param("ii", $checkout_id, $seller_id);
+    $itemsQuery->execute();
+    $itemsResult = $itemsQuery->get_result();
+
+    while ($row = $itemsResult->fetch_assoc()) {
+        $shoe_id = $row['product_id'];
+        $quantity = $row['quantity'];
+        $sale_price = $row['shoe_price'];
+
+        // 1️⃣ INSERT OUT movement in stock_in_out
+        $insertStock = $conn->prepare("
+                            INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at, sale_price)
+                            VALUES (?, ?, 'OUT', ?, NOW(), ?)
+                        ");
+        $insertStock->bind_param("iiid", $shoe_id, $seller_id, $quantity, $sale_price);
+        $insertStock->execute();
+
+        // 2️⃣ UPDATE shoe stock in items table
+        $updateStock = $conn->prepare("
+                            UPDATE items SET shoe_stock = shoe_stock - ? WHERE shoe_id = ?
+                        ");
+        $updateStock->bind_param("ii", $quantity, $shoe_id);
+        $updateStock->execute();
+    }
+} catch (Exception $e) {
+    error_log("Stock update error: " . $e->getMessage());
+}
+
+// ========== CREATE BUYER NOTIFICATION ==========
+try {
+    $buyerStmt = $conn->prepare("SELECT buyer_id FROM checkout WHERE checkout_id = ?");
+    $buyerStmt->bind_param("i", $checkout_id);
+    $buyerStmt->execute();
+    $buyerResult = $buyerStmt->get_result();
+    $buyerData = $buyerResult->fetch_assoc();
+
+    if ($buyerData) {
+        $checkBuyerNotif = $conn->prepare("
+                    SELECT notif_id FROM buyer_notifications 
+                    WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_received'
+                ");
+        $checkBuyerNotif->bind_param("ii", $buyerData['buyer_id'], $checkout_id);
+        $checkBuyerNotif->execute();
+        $checkResult = $checkBuyerNotif->get_result();
+
+        if ($checkResult->num_rows == 0) {
+            $buyerMessage = "Thank you for your order #{$checkout_id}! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
+            $insertBuyerNotif = $conn->prepare("
+                        INSERT INTO buyer_notifications 
+                        (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                        VALUES (?, ?, ?, 'order_received', 'unread', NOW())
+                    ");
+            $insertBuyerNotif->bind_param("iis", $buyerData['buyer_id'], $checkout_id, $buyerMessage);
+            $insertBuyerNotif->execute();
+        }
+    }
+} catch (Exception $e) {
+    error_log("Buyer notification creation error: " . $e->getMessage());
+}
+
+
+$conn->close();
