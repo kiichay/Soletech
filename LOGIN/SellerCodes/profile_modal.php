@@ -35,10 +35,6 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
                 <!-- Right side - Profile Information -->
                 <div class="profile-right">
                     <div class="profile-info-section">
-                        <div class="info-group">
-                            <label class="info-label">Username:</label>
-                            <div class="info-value" id="profileUsernameDisplay">Loading...</div>
-                        </div>
                         
                         <div class="info-group">
                             <label class="info-label">Full Name:</label>
@@ -48,11 +44,6 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
                         <div class="info-group">
                             <label class="info-label">Email address:</label>
                             <div class="info-value" id="profileEmail">Loading...</div>
-                        </div>
-                        
-                        <div class="info-group">
-                            <label class="info-label">Contact Number:</label>
-                            <div class="info-value" id="profileContactNumber">Loading...</div>
                         </div>
                         
                         <div class="info-group">

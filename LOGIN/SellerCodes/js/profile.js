@@ -201,10 +201,21 @@ function handleProfileUpdate(event) {
     event.preventDefault();
     console.log('Handling profile update...');
     
-    // Get password fields
-    const currentPassword = document.getElementById('editCurrentPassword').value;
-    const newPassword = document.getElementById('editNewPassword').value;
-    const confirmPassword = document.getElementById('editConfirmPassword').value;
+    // Get password field elements
+    const currentPasswordEl = document.getElementById('editCurrentPassword');
+    const newPasswordEl = document.getElementById('editNewPassword');
+    const confirmPasswordEl = document.getElementById('editConfirmPassword');
+    
+    // Get trimmed values, handle null/undefined
+    const currentPassword = currentPasswordEl ? currentPasswordEl.value.trim() : '';
+    const newPassword = newPasswordEl ? newPasswordEl.value.trim() : '';
+    const confirmPassword = confirmPasswordEl ? confirmPasswordEl.value.trim() : '';
+    
+    console.log('Password fields:', {
+        current: currentPassword ? '***filled***' : 'empty',
+        new: newPassword ? '***filled***' : 'empty',
+        confirm: confirmPassword ? '***filled***' : 'empty'
+    });
     
     // Validate password fields if any is filled
     if (currentPassword || newPassword || confirmPassword) {
@@ -226,19 +237,31 @@ function handleProfileUpdate(event) {
         }
     }
     
+    // Build form data object - FIXED: Only include passwords if they're filled
     const formData = {
-        username: document.getElementById('editUsername').value,
-        firstname: document.getElementById('editFirstName').value,
-        lastname: document.getElementById('editLastName').value,
-        middleInitial: document.getElementById('editMiddleInitial').value,
-        email: document.getElementById('editEmail').value,
-        contactNumber: document.getElementById('editContactNumber').value,
-        address: document.getElementById('editAddress').value,
-        currentPassword: currentPassword,
-        newPassword: newPassword
+        username: document.getElementById('editUsername').value.trim(),
+        firstname: document.getElementById('editFirstName').value.trim(),
+        lastname: document.getElementById('editLastName').value.trim(),
+        middleInitial: document.getElementById('editMiddleInitial').value.trim(),
+        email: document.getElementById('editEmail').value.trim(),
+        contactNumber: document.getElementById('editContactNumber').value.trim(),
+        address: document.getElementById('editAddress').value.trim()
     };
     
-    console.log('Submitting profile data:', formData);
+    // Only add password fields if BOTH are filled (not empty after trim)
+    if (currentPassword.length > 0 && newPassword.length > 0) {
+        formData.currentPassword = currentPassword;
+        formData.newPassword = newPassword;
+        console.log('Including password change in update');
+    } else {
+        console.log('NOT including password fields - updating profile only');
+    }
+    
+    console.log('Submitting profile data (passwords hidden):', {
+        ...formData,
+        currentPassword: formData.currentPassword ? '***hidden***' : undefined,
+        newPassword: formData.newPassword ? '***hidden***' : undefined
+    });
     
     // Show loading state
     const submitBtn = event.target.querySelector('button[type="submit"]');
