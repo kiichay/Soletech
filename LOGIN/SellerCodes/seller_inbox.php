@@ -8,6 +8,32 @@ if (!isset($_SESSION['user_id'])) {
 
 $seller_Id = $_SESSION["user_id"];
 
+// Database connection for profile
+$servername = "localhost";
+$username = "root";
+$password = "1234";
+$dbname = "capstone";
+
+try {
+    $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
+    $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+} catch (PDOException $e) {
+    die("Connection failed: " . $e->getMessage());
+}
+
+// Fetch seller profile data for header
+$profileStmt = $conn->prepare("SELECT seller_username, seller_profileImage FROM seller WHERE seller_id = ?");
+$profileStmt->execute([$seller_Id]);
+$sellerProfile = $profileStmt->fetch(PDO::FETCH_ASSOC);
+
+// Fix profile image path
+$profileImage = 'images/profile.jpg'; // default
+if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
+    $profileImage = $sellerProfile['seller_profileImage'];
+    if (strpos($profileImage, 'uploads/') === 0) {
+        $profileImage = '../' . $profileImage;
+    }
+}
 
 function canAccess($feature)
 {
@@ -31,8 +57,9 @@ $is_free = ($plan === 'Free');
 <html>
 
 <head>
-  <link rel="stylesheet" href="/LOGIN/SellerCodes/css/seller_inbox.css">
   <link rel="stylesheet" href="css/sidebar.css">
+  <link rel="stylesheet" href="css/profile.css">
+  <link rel="stylesheet" href="/LOGIN/SellerCodes/css/seller_inbox.css">
   <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -40,8 +67,12 @@ $is_free = ($plan === 'Free');
 
 <body>
   <div class="bar-home">
-    <h1>Messages</h1>
-    <i class="fa fa-user-circle-o"></i>
+  <h1>Messages</h1>
+    <div class="header-actions">
+      <div class="profile-circle" onclick="openProfileModal()">
+        <img src="<?php echo htmlspecialchars($profileImage); ?>" alt="Profile" class="profile-img">
+      </div>
+    </div>
   </div>
 
   <aside class="sidebar">
@@ -154,7 +185,7 @@ $is_free = ($plan === 'Free');
       <div class="send_feedback">
         <div id="userDetailPanel" class="user-detail-panel">
           <div class="user-container">
-            <img id="detail-image" src="/placeholder.svg" alt="Profile">
+            <img id="detail-image" src="./images/profile.jpg" alt="Profile">
             <h2 id="detail-firstname"></h2>
             <h2 id="detail-middleinit"></h2>
             <h2 id="detail-lastname"></h2>
@@ -173,6 +204,12 @@ $is_free = ($plan === 'Free');
       </div>
     </div>
   </div>
+
+<!-- Include Profile Modal -->
+<?php include 'profile_modal.php'; ?>
+
+<script src="js/profile.js"></script>
+
 </body>
 
 </html>
@@ -302,3 +339,4 @@ $is_free = ($plan === 'Free');
       });
   }
 </script>
+
