@@ -288,10 +288,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 // ✅ Update Order Status
                 $checkout_stmt = $conn->prepare("
-            UPDATE checkout 
-            SET status = 'Completed-order' 
-            WHERE checkout_id = ?
-        ");
+                    UPDATE checkout 
+                    SET status = 'Completed-order' 
+                    WHERE checkout_id = ?
+                ");
                 $checkout_stmt->bind_param("i", $checkout_id);
                 $checkout_stmt->execute();
                 $checkout_stmt->close();
@@ -299,17 +299,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 // ✅ Fetch ordered items (ensure correct seller)
                 $itemsQuery = $conn->prepare("
-            SELECT 
-                ci.product_id,
-                ci.quantity,
-                i.shoe_price,
-                c.buyer_id
-            FROM checkout_items ci
-            JOIN items i ON ci.product_id = i.shoe_id
-            JOIN checkout c ON ci.checkout_id = c.checkout_id
-            WHERE ci.checkout_id = ? 
-              AND i.seller_id = ?
-        ");
+                    SELECT 
+                        ci.product_id,
+                        ci.quantity,
+                        i.shoe_price,
+                        c.buyer_id
+                    FROM checkout_items ci
+                    JOIN items i ON ci.product_id = i.shoe_id
+                    JOIN checkout c ON ci.checkout_id = c.checkout_id
+                    WHERE ci.checkout_id = ? 
+                    AND i.seller_id = ?
+                ");
                 $itemsQuery->bind_param("ii", $checkout_id, $seller_id);
                 $itemsQuery->execute();
                 $itemsResult = $itemsQuery->get_result();
