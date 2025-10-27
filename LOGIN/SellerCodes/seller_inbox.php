@@ -11,15 +11,15 @@ $seller_Id = $_SESSION["user_id"];
 
 function canAccess($feature)
 {
-    $plan = $_SESSION['plan'] ?? 'Free'; // Default to Free
+  $plan = $_SESSION['plan'] ?? 'Free'; // Default to Free
 
-    $features = [
-        'Free' => ['inventory', 'orders', 'message', 'create_item'],
-        'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
-        'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
-    ];
+  $features = [
+    'Free' => ['inventory', 'orders', 'message', 'create_item'],
+    'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
+    'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
+  ];
 
-    return in_array($feature, $features[$plan]);
+  return in_array($feature, $features[$plan]);
 }
 // 
 //disabled tools
@@ -161,8 +161,8 @@ $is_free = ($plan === 'Free');
           </div>
           <div class="chat-thread" id="chatThread"></div>
           <div class="submit-message">
-            <form id="chatForm" style="display: flex; gap: 10px; width: 100%;">
-              <input type="text" id="chat-message" name="chat_message" placeholder="Type a message">
+            <form id="chatForm">
+              <textarea id="chat-message" name="chat_message" placeholder="Type a message"></textarea>
               <input type="hidden" id="chat_id" name="chat_id">
               <input type="hidden" id="sender_type" name="sender_type" value="seller">
               <input type="hidden" id="user_id" name="user_id" value="1">
@@ -301,4 +301,11 @@ $is_free = ($plan === 'Free');
         chatThread.scrollTop = chatThread.scrollHeight;
       });
   }
+
+  const textarea = document.getElementById('chat-message');
+
+  textarea.addEventListener('input', () => {
+    textarea.style.height = 'auto';
+    textarea.style.height = textarea.scrollHeight + 'px';
+  });
 </script>

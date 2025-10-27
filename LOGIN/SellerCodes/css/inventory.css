@@ -5,10 +5,10 @@
     padding: 25px;
     box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     overflow-y: auto;
-    max-height: 590px;
-    width: 104%;
+    max-height: 85vh;
+    width: 85vw;
     margin-top: -1%;
-    margin-left: -20px;
+    margin-left: 40px;
 }
 
 /* Hide the scrollbar */
@@ -589,6 +589,18 @@
 
 .alert i {
     font-size: 1.2em;
+}
+
+@media (max-width: 1400px){
+    .inventory-container{
+        margin-left: -20px;
+        max-height: 80vh;
+        max-width: 90vw;
+    }
+
+    .page-header{
+        max-width: 90vw;
+    }
 }
 
 /* Responsive Design */
