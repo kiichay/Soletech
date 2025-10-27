@@ -195,10 +195,10 @@ $currentCategoryName = $categoryNames[$activeCategory] ?? 'All Products';
     
 
     <!-- FOR PRDUCTS POP UP -->
-    <div id="productModal" class="modal">
-        <div class="modal-content">
+    <div id="productModal" class="modals">
+        <div class="modals-content">
             <button class="close-btn" onclick="closeProductModal()">&times;</button>
-            <div class="modal-body">
+            <div class="modal-bodys">
                 <div class="product-images">
                     <div class="main-image">
                         <img id="mainProductImage" src="" alt="Product Image">

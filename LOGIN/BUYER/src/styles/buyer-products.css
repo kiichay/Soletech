@@ -710,7 +710,7 @@ body::before {
 
 
 /* FOR THE POP UP */
-.modal {
+.modals {
   display: none;
   position: fixed;
   z-index: 99999;
@@ -728,13 +728,13 @@ body::before {
   box-sizing: border-box;
 }
 
-.modal.show,
-.modal[style*="display: block"] {
+.modals.show,
+.modals[style*="display: block"] {
   display: flex !important;
   opacity: 1;
 }
 
-.modal-content {
+.modal-contents {
   background: white;
   border-radius: 16px;
   max-width: 90vw;
@@ -748,8 +748,8 @@ body::before {
   margin: auto;
 }
 
-.modal.show .modal-content,
-.modal[style*="display: block"] .modal-content {
+.modals.show .modal-contents,
+.modals[style*="display: block"] .modal-contents {
   transform: scale(1);
 }
 
@@ -780,7 +780,7 @@ body::before {
   transform: scale(1.1);
 }
 
-.modal-body {
+.modal-bodys {
   display: flex;
   width: 100%;
   min-height: 600px;
@@ -1333,12 +1333,12 @@ body::before {
    RESPONSIVE DESIGN
    ======================================== */
 @media (max-width: 950px) {
-  .modal-content {
+  .modal-contents {
     width: 95vw;
     max-height: 95vh;
   }
 
-  .modal-body {
+  .modal-bodys {
     flex-direction: column;
     min-height: auto;
   }
@@ -1374,7 +1374,7 @@ body::before {
 }
 
 @media (max-width: 600px) {
-  .modal-content {
+  .modal-contents {
     width: 95vw;
     max-height: 95vh;
     border-radius: 12px;
