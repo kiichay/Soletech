@@ -270,6 +270,11 @@ function openCheckoutModal(orderId) {
                     <span class="detail-value">${orderData.pickup_location || 'N/A'}</span>
                 </div>
             ` : ''}
+            ${orderData.receipt_image ? `
+                <div class="product-detail-item">
+                   <button class="detail-label" style="background: #635942ff; padding= 30px; color: #f1edecff; width: 120px; border-radius: 5px;" onclick="payReceipt()">Show Receipt</button>
+                </div>
+            ` : ''}
             ${orderData.customization_fee && parseFloat(orderData.customization_fee) > 0 ? `
                 <div class="product-detail-item">
                      <span class="detail-label">Subtotal:</span>
@@ -316,7 +321,7 @@ function openCheckoutModal(orderId) {
         modalActions.innerHTML = '<div class="status-message" style="text-align: center; padding: 12px; background: #dac995ff; color: #856404; border-radius: 8px; font-weight: 600;">⏳ Processing your order...</div>';
     } else if (status === 'completed') {
         modalActions.innerHTML = `
-            <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Receipt</button>
+            <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Upload Receipt</button>
             <button class="btn btn-received" onclick="markAsReceived()">Received</button>`;
     } else if (status === 'completed-order') {
         modalActions.innerHTML = `
@@ -450,6 +455,190 @@ function markAsReceived() {
             showToast('Error updating order status. Please try again later.', 'error');
         });
 }
+
+// Open receipt modal for payment proof upload
+function payReceipt() {
+    if (!currentOrderId) {
+        showToast('No order selected', 'error');
+        return;
+    }
+
+    const orderData = ordersData[currentOrderId];
+    if (!orderData) {
+        showToast('Order data not found', 'error');
+        return;
+    }
+
+    closeCheckoutModal();
+    openReceiptModal(orderData);
+}
+
+// Open receipt upload modal
+function openReceiptModal(orderData) {
+    const modal = document.getElementById('receiptModal');
+    if (!modal) {
+        console.error('Receipt modal not found');
+        return;
+    }
+
+    // Populate order details
+    document.getElementById('receiptOrderId').textContent = '#' + orderData.checkout_id;
+    document.getElementById('receiptTotal').textContent = '₱' + parseFloat(orderData.total).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    document.getElementById('receiptPaymentMethod').textContent = orderData.payment_method.toUpperCase();
+
+    // Check if receipt already exists
+    if (orderData.receipt_image && orderData.receipt_image.trim() !== '') {
+        // Show existing receipt
+        showExistingReceipt(orderData.receipt_image);
+    } else {
+        // Show upload section
+        document.getElementById('receiptImagePreview').style.display = 'none';
+        document.getElementById('receiptImagePreview').src = '';
+        document.getElementById('receiptFileInput').value = '';
+        document.getElementById('receiptUploadSection').style.display = 'block';
+        document.getElementById('receiptImageContainer').style.display = 'none';
+        document.getElementById('receiptExistingContainer').style.display = 'none';
+        
+        const submitBtn = document.getElementById('btnSubmitReceipt');
+        if (submitBtn) {
+            submitBtn.style.display = 'block';
+            submitBtn.disabled = false;
+        }
+    }
+
+    modal.classList.add('show');
+    document.body.style.overflow = 'hidden';
+}
+
+// Show existing uploaded receipt
+function showExistingReceipt(receiptPath) {
+    document.getElementById('receiptUploadSection').style.display = 'none';
+    document.getElementById('receiptImageContainer').style.display = 'none';
+    
+    // Show existing receipt container
+    const existingContainer = document.getElementById('receiptExistingContainer');
+    if (existingContainer) {
+        existingContainer.style.display = 'block';
+        
+        const existingImage = document.getElementById('receiptExistingImage');
+        if (existingImage) {
+            // Fix image path
+            let imagePath = receiptPath;
+            if (!imagePath.startsWith('http') && !imagePath.startsWith('./') && !imagePath.startsWith('../')) {
+                imagePath = './' + imagePath;
+            }
+            existingImage.src = imagePath;
+        }
+    }
+    
+    // Hide submit button
+    const submitBtn = document.getElementById('btnSubmitReceipt');
+    if (submitBtn) {
+        submitBtn.style.display = 'none';
+    }
+    
+    // showToast('Payment proof already uploaded', 'info');
+}
+
+// Close receipt modal
+function closeReceiptModal() {
+    const modal = document.getElementById('receiptModal');
+    if (modal) {
+        modal.classList.remove('show');
+        document.body.style.overflow = 'auto';
+    }
+}
+
+// Handle receipt image selection
+function handleReceiptImageSelect(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    // Validate file type
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+    if (!validTypes.includes(file.type)) {
+        showToast('Please select a valid image file (JPG, PNG, or GIF)', 'error');
+        event.target.value = '';
+        return;
+    }
+
+    // Validate file size (max 5MB)
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    if (file.size > maxSize) {
+        showToast('Image size must be less than 5MB', 'error');
+        event.target.value = '';
+        return;
+    }
+
+    // Preview the image
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const preview = document.getElementById('receiptImagePreview');
+        preview.src = e.target.result;
+        preview.style.display = 'block';
+        document.getElementById('receiptUploadSection').style.display = 'none';
+        document.getElementById('receiptImageContainer').style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+}
+
+// Remove receipt image
+function removeReceiptImage() {
+    document.getElementById('receiptImagePreview').style.display = 'none';
+    document.getElementById('receiptImagePreview').src = '';
+    document.getElementById('receiptFileInput').value = '';
+    document.getElementById('receiptUploadSection').style.display = 'block';
+    document.getElementById('receiptImageContainer').style.display = 'none';
+}
+
+// Submit receipt with payment proof
+function submitReceipt() {
+    const fileInput = document.getElementById('receiptFileInput');
+    
+    if (!fileInput.files || fileInput.files.length === 0) {
+        showToast('Please upload a payment proof image', 'warning');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('checkout_id', currentOrderId);
+    formData.append('receipt_image', fileInput.files[0]);
+
+    const submitBtn = document.getElementById('btnSubmitReceipt');
+    const originalText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = '📤 Uploading...';
+
+    fetch('./Backend/upload-receipt.php', {
+        method: 'POST',
+        body: formData
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('Payment proof uploaded successfully!', 'success');
+                
+                // Update the order data with the receipt path
+                if (ordersData[currentOrderId]) {
+                    ordersData[currentOrderId].receipt_image = data.receipt_path;
+                }
+                
+                closeReceiptModal();
+                fetchOrders('toreceive');
+            } else {
+                throw new Error(data.message || 'Failed to upload receipt');
+            }
+        })
+        .catch(error => {
+            console.error('Error uploading receipt:', error);
+            showToast('❌ ' + error.message, 'error');
+        })
+        .finally(() => {
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalText;
+        });
+}
+
 
 // Open rating popup
 function openRatingModal() {

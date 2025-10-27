@@ -282,6 +282,46 @@
     background: #138496;
 }
 
+.clickable-row {
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.clickable-row:hover {
+    background-color: #f8f9fa;
+}
+
+.clickable-row:active {
+    background-color: #e9ecef;
+}
+
+/* Receipt View Modal Styles */
+#receiptViewModal .modal-body img {
+    transition: transform 0.2s ease;
+    max-height: 100%;
+}
+
+#receiptViewModal .modal-body img:hover {
+    transform: scale(1.02);
+}
+
+.receipt-info {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+    text-align: left;
+}
+
+.receipt-info p {
+    margin: 5px 0;
+    color: #555;
+}
+
+.receipt-info strong {
+    color: #333;
+}
+
 .more-btn {
     border: none;
     background: none;

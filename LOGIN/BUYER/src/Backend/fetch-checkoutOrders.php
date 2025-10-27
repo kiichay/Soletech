@@ -195,6 +195,7 @@ try {
             'payMethod_date' => $checkout['payMethod_date'],
             'decline_reason' => $checkout['decline_reason'] ?? null,
             'cancel_reason' => $checkout['cancel_reason'] ?? null,
+            'receipt_image' => $checkout['receipt_image'] ?? null,
             'items' => $items
         ];
     }

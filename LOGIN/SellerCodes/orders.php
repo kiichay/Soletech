@@ -313,8 +313,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $checkDelivery->execute([$checkout_id]);
                     $existingDelivery = $checkDelivery->fetch(PDO::FETCH_ASSOC);
 
-                    // Make sure your seller id variable name matches the rest of your code.
-                    // I use $seller_id here (lowercase). If your code uses $seller_Id or another name, update accordingly.
                     if (!isset($seller_id)) {
                         // fallback: if you have $seller_Id (camel), set $seller_id to it
                         if (isset($seller_Id)) $seller_id = $seller_Id;
@@ -507,7 +505,9 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
         // Get checkout details with buyer information
         $stmt = $conn->prepare("
             SELECT c.*, b.BUYER_ID as id, b.BUYER_FIRSTNAME as fname, b.BUYER_LASTNAME as lname, 
-                   b.BUYER_EMAIL as email, b.BUYER_CONTACTNUMBER as buyer_contact
+                   b.BUYER_EMAIL as email, b.BUYER_CONTACTNUMBER as buyer_contact,
+                   c.receipt_image,
+                   c.updated_at as receipt_upload_date
             FROM checkout c
             LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
             WHERE c.checkout_id = ?
@@ -739,7 +739,7 @@ $is_free = ($plan === 'Free');
                                     <th>Order Date</th>
                                     <th>Payment Method</th>
                                     <th>Total Price</th>
-                                    <th></th>
+                                    <!-- <th></th> -->
                                 </tr>
                             </thead>
                             <tbody>
@@ -752,7 +752,7 @@ $is_free = ($plan === 'Free');
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($pendingOrders as $order): ?>
-                                        <tr>
+                                        <tr class="clickable-row" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)" style="cursor: pointer;">
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
                                             <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
                                             <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
@@ -766,13 +766,13 @@ $is_free = ($plan === 'Free');
                                             <td><?= date('M d, Y', strtotime($order['created_at'])) ?></td>
                                             <td><?= strtoupper(htmlspecialchars($order['payment_method'])) ?></td>
                                             <td>₱<?= number_format($order['total'], 2) ?></td>
-                                            <td>
+                                            <!-- <td>
                                                 <div class="action-buttons">
                                                     <button class="action-btn more-btn" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)">
                                                         View
                                                     </button>
                                                 </div>
-                                            </td>
+                                            </td> -->
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -793,7 +793,7 @@ $is_free = ($plan === 'Free');
                                     <th>To Get</th>
                                     <th>Payment Method</th>
                                     <th>Total Price</th>
-                                    <th></th>
+                                    <!-- <th></th> -->
                                 </tr>
                             </thead>
                             <tbody>
@@ -806,7 +806,7 @@ $is_free = ($plan === 'Free');
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($processingOrders as $order): ?>
-                                        <tr>
+                                        <tr class="clickable-row" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)" style="cursor: pointer;">
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
                                             <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
                                             <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
@@ -820,13 +820,13 @@ $is_free = ($plan === 'Free');
                                             <td><?= date('M d, Y', strtotime($order['payMethod_date'])) ?></td>
                                             <td><?= strtoupper(htmlspecialchars($order['payment_method'])) ?></td>
                                             <td>₱<?= number_format($order['total'], 2) ?></td>
-                                            <td>
+                                            <!-- <td>
                                                 <div class="action-buttons">
                                                     <button class="action-btn more-btn" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)">
                                                         View
                                                     </button>
                                                 </div>
-                                            </td>
+                                            </td> -->
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -860,7 +860,7 @@ $is_free = ($plan === 'Free');
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($completedOrders as $order): ?>
-                                        <tr>
+                                        <tr class="clickable-row" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)" style="cursor: pointer;">
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
                                             <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
                                             <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
@@ -897,7 +897,7 @@ $is_free = ($plan === 'Free');
                                     <th>Payment Method</th>
                                     <th>Total Price</th>
                                     <th>Status</th>
-                                    <th></th>
+                                    <!-- <th></th> -->
                                 </tr>
                             </thead>
                             <tbody>
@@ -910,7 +910,7 @@ $is_free = ($plan === 'Free');
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($cancelledOrders as $order): ?>
-                                        <tr>
+                                        <tr class="clickable-row" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)" style="cursor: pointer;">
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
                                             <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
                                             <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
@@ -926,13 +926,13 @@ $is_free = ($plan === 'Free');
                                             <td>
                                                 <span class="status-badge status-declined">Cancelled</span>
                                             </td>
-                                            <td>
+                                            <!-- <td>
                                                 <div class="action-buttons">
                                                     <button class="action-btn more-btn" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)">
                                                         View
                                                     </button>
                                                 </div>
-                                            </td>
+                                            </td> -->
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>

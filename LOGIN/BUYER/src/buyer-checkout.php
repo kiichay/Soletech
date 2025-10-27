@@ -164,6 +164,86 @@ $current_buyer_id = isset($_SESSION['buyer_id']) ? $_SESSION['buyer_id'] :
     </div>
   </div>
 
+  <!-- Receipt Upload Modal -->
+  <div id="receiptModal" class="modal">
+    <div class="modal-content receipt-modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">
+          <span style="color: #28a745; margin-right: 8px;"></span>
+          Receipt & Proof of Order
+        </h3>
+        <button class="close-btn" onclick="closeReceiptModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="receipt-order-summary">
+          <div class="receipt-detail-row">
+            <span class="receipt-label">Order ID:</span>
+            <span class="receipt-value" id="receiptOrderId">#0</span>
+          </div>
+          <div class="receipt-detail-row">
+            <span class="receipt-label">Total Amount:</span>
+            <span class="receipt-value" id="receiptTotal">₱0.00</span>
+          </div>
+          <div class="receipt-detail-row">
+            <span class="receipt-label">Payment Method:</span>
+            <span class="receipt-value" id="receiptPaymentMethod">N/A</span>
+          </div>
+        </div>
+
+        <div class="receipt-upload-container">
+          <div class="receipt-upload-header">
+            <h4>Upload a Screenshot</h4>
+            <p>Please upload a clear screenshot of your receipt or proof for confirmation</p>
+          </div>
+
+          <div id="receiptUploadSection" class="receipt-upload-section">
+            <label for="receiptFileInput" class="receipt-upload-label">
+              <div class="receipt-upload-icon">📁</div>
+              <div class="receipt-upload-text">
+                <span class="receipt-upload-title">Click to upload image</span>
+                <span class="receipt-upload-subtitle">JPG, PNG or GIF (Max 5MB)</span>
+              </div>
+            </label>
+            <input 
+              type="file" 
+              id="receiptFileInput" 
+              accept="image/jpeg,image/jpg,image/png,image/gif" 
+              onchange="handleReceiptImageSelect(event)"
+              style="display: none;">
+          </div>
+
+          <div id="receiptImageContainer" class="receipt-image-container" style="display: none;">
+            <img id="receiptImagePreview" src="" alt="Receipt Preview" class="receipt-image-preview">
+            <button type="button" class="receipt-remove-btn" onclick="removeReceiptImage()">
+              Remove Image
+            </button>
+          </div>
+
+          <div id="receiptExistingContainer" class="receipt-existing-container" style="display: none;">
+          <div class="receipt-uploaded-badge">
+            <span style="color: #28a745; font-size: 20px; margin-right: 8px;">✓</span>
+            <span style="font-weight: 600; color: #28a745;">Proof Submitted</span>
+          </div>
+          <img id="receiptExistingImage" src="" alt="Uploaded Receipt" class="receipt-image-preview">
+          <p class="receipt-uploaded-text">
+            Your proof has been uploaded and is being reviewed by the seller.
+          </p>
+        </div>
+
+          <!-- <div class="receipt-notice">
+            <span style="color: #ff9800; margin-right: 6px;">ℹ️</span>
+            <span>Make sure your payment details are clearly visible in the screenshot</span>
+          </div> -->
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-submit-receipt" id="btnSubmitReceipt" onclick="submitReceipt()">
+          Submit
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Open reorder modal -->
     <div id="reorderProductModal" class="reorder-modal">
     <div class="reorder-modal-content">
