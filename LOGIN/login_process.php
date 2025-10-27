@@ -8,6 +8,8 @@ $db_pass = "1234";
 $db_name = "capstone";
 $conn = new mysqli($db_server, $db_user, $db_pass, $db_name);
 
+
+
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
@@ -44,8 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
     $stmt->close();
 
-    // 5. IF NOT ADMIN, CHECK SELLER TABLE
-    // 5. IF NOT ADMIN, CHECK SELLER TABLE
+    // 5. IF NOT ADMIN, CHECK SELLER TABLE  
     if (!$user_found) {
         $stmt = $conn->prepare("SELECT seller_id, seller_username, seller_password FROM seller WHERE seller_username = ?");
         $stmt->bind_param("s", $username);
@@ -72,6 +73,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     $_SESSION['user_id'] = $user['seller_id'];
                     $_SESSION['username'] = $user['seller_username'];
                     $_SESSION['role'] = 'seller';
+
+                    // ✅ Fetch seller's profile image
+                    $profile_stmt = $conn->prepare("SELECT seller_profileImage FROM seller WHERE seller_id = ?");
+                    $profile_stmt->bind_param("i", $user['seller_id']);
+                    $profile_stmt->execute();
+                    $profile_result = $profile_stmt->get_result();
+                    $profile_data = $profile_result->fetch_assoc();
+
+                    $_SESSION['profile_image'] = $profile_data['seller_profileImage'] ?? 'images/profile.jpg';
+                    $profile_stmt->close();
 
                     // Fetch seller plan
                     $plan_query = "

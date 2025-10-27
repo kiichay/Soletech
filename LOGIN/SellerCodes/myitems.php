@@ -6,6 +6,18 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+
+$profile_image = $_SESSION['profile_image'] ?? 'images/profile.jpg';
+
+if (strpos($profile_image, 'uploads/') === 0) {
+    $profile_img_src = '../' . $profile_image;
+} else {
+    $profile_img_src = $profile_image;
+}
+
+$profile_img_src = htmlspecialchars($profile_img_src);
+
+// Set the image source path
 $seller_Id = $_SESSION["user_id"];
 
 // Database connection
@@ -424,6 +436,7 @@ $is_free = ($plan === 'Free');
     <link rel="stylesheet" href="css/sidebar.css">
     <link rel="stylesheet" href="css/myitems.css">
     <link rel="stylesheet" href="css/inventory.css">
+    <link rel="stylesheet" href="css/profile.css">
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
@@ -465,9 +478,9 @@ $is_free = ($plan === 'Free');
                             <i class="fas fa-plus"></i>
                             ADD ITEM
                         </button>
-                        <div class="profile-circle">
-                            <img src="images/profile.jpg" alt="Profile" class="profile-img">
-                        </div>
+                        <button class="profile-circle" onclick="openProfileModal()"> 
+                            <img src="<?= $profile_img_src ?>" alt="Profile" class="profile-img">
+                        </button>
                     </div>
                 </header>
 
@@ -1077,7 +1090,39 @@ $is_free = ($plan === 'Free');
         </div>
     </div>
 
+    <?php include 'profile_modal.php'; ?>
+
+    <script src="js/profile.js"></script>
     <script src="js/myitems.js"></script>
+
+    <script>
+// Ensure functions are available
+if (typeof openProfileModal === 'undefined') {
+    console.error('profile.js not loaded! Loading functions inline...');
+    
+    function openProfileModal() {
+        console.log('openProfileModal called (inline)');
+        const modal = document.getElementById('profileModal');
+        if (!modal) {
+            console.error('Profile modal not found!');
+            alert('Profile modal element not found.');
+            return;
+        }
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        loadProfileData();
+    }
+    
+    function closeProfileModal() {
+        const modal = document.getElementById('profileModal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+}
+</script>
+    
+
 </body>
 
 </html>
