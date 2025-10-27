@@ -283,7 +283,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             // ✅ Start Transaction
             $conn->begin_transaction();
-
             try {
 
                 // ✅ Update Order Status
@@ -327,25 +326,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $total_items += $quantity;
                     $total_spent += ($quantity * $sale_price);
 
-                    // ✅ Stock OUT movement
-                    $insertStock = $conn->prepare("
-                INSERT INTO stock_in_out 
-                (shoe_id, seller_id, movement_type, restock_quantity, created_at, sale_price)
-                VALUES (?, ?, 'OUT', ?, NOW(), ?)
-            ");
-                    $insertStock->bind_param("iiid", $shoe_id, $seller_id, $quantity, $sale_price);
-                    $insertStock->execute();
-                    $insertStock->close();
-
-                    // ✅ Reduce Stock
-                    $updateStock = $conn->prepare("
-                UPDATE items 
-                SET shoe_stock = shoe_stock - ? 
-                WHERE shoe_id = ?
-            ");
-                    $updateStock->bind_param("ii", $quantity, $shoe_id);
-                    $updateStock->execute();
-                    $updateStock->close();
                 }
                 $itemsQuery->close();
 
@@ -358,14 +338,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     // ✅ Count Completed Orders for Seller
                     $countOrders = $conn->prepare("
-                SELECT COUNT(DISTINCT c.checkout_id) AS total_orders
-                FROM checkout c
-                JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
-                JOIN items i ON ci.product_id = i.shoe_id
-                WHERE c.buyer_id = ?
-                AND i.seller_id = ?
-                AND c.status = 'Completed-order'
-            ");
+                        SELECT COUNT(DISTINCT c.checkout_id) AS total_orders
+                        FROM checkout c
+                        JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
+                        JOIN items i ON ci.product_id = i.shoe_id
+                        WHERE c.buyer_id = ?
+                        AND i.seller_id = ?
+                        AND c.status = 'Completed-order'
+                    ");
                     $countOrders->bind_param("ii", $buyer_id, $seller_id);
                     $countOrders->execute();
                     $orderCount = (int)$countOrders->get_result()->fetch_assoc()['total_orders'];
@@ -387,10 +367,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     // ✅ Update or Insert loyalty data
                     $loyalQuery = $conn->prepare("
-                SELECT loyalty_id, points 
-                FROM loyal_customers 
-                WHERE seller_id = ? AND buyer_id = ?
-            ");
+                        SELECT loyalty_id, points 
+                        FROM loyal_customers 
+                        WHERE seller_id = ? AND buyer_id = ?
+                    ");
                     $loyalQuery->bind_param("ii", $seller_id, $buyer_id);
                     $loyalQuery->execute();
                     $result = $loyalQuery->get_result();
@@ -402,15 +382,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $loyalty_level = getLoyaltyLevel($new_points);
 
                         $updateLoyal = $conn->prepare("
-                    UPDATE loyal_customers
-                    SET total_orders = ?,
-                        total_items_bought = total_items_bought + ?,
-                        total_spent = total_spent + ?,
-                        points = ?,
-                        loyalty_level = ?,
-                        last_purchase_date = NOW()
-                    WHERE seller_id = ? AND buyer_id = ?
-                ");
+                            UPDATE loyal_customers
+                            SET total_orders = ?,
+                                total_items_bought = total_items_bought + ?,
+                                total_spent = total_spent + ?,
+                                points = ?,
+                                loyalty_level = ?,
+                                last_purchase_date = NOW()
+                            WHERE seller_id = ? AND buyer_id = ?
+                        ");
                         $updateLoyal->bind_param(
                             "iidisii",
                             $orderCount,
@@ -429,10 +409,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $totalOrders = $orderCount + 1;
 
                         $insertLoyal = $conn->prepare("
-                    INSERT INTO loyal_customers
-                    (seller_id, buyer_id, total_orders, total_items_bought, total_spent, points, first_purchase_date, last_purchase_date, loyalty_level)
-                    VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW(), ?)
-                ");
+                            INSERT INTO loyal_customers
+                            (seller_id, buyer_id, total_orders, total_items_bought, total_spent, points, first_purchase_date, last_purchase_date, loyalty_level)
+                            VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW(), ?)
+                        ");
                         $insertLoyal->bind_param(
                             "iiiidis",
                             $seller_id,

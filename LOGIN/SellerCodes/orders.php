@@ -173,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         ");
                     $update_checkout->execute([$subtotal, $final_total, $checkout_id]);
 
-                    // Update stock for each item and record stock out
+                    // //Update stock for each item and record stock out
                     // foreach ($orderItems as $item) {
                     //     // Reduce stock in items table
                     //     $updateStmt = $conn->prepare("
@@ -332,6 +332,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         if (isset($seller_Id)) $seller_id = $seller_Id;
                     }
 
+                    $itemQuery = $conn->prepare("
+                        SELECT ci.product_id, ci.quantity, i.seller_id
+                        FROM checkout_items ci
+                        INNER JOIN items i ON ci.product_id = i.shoe_id
+                        WHERE ci.checkout_id = ?
+                    ");
+                    $itemQuery->execute([$checkout_id]);
+                    $checkoutItems = $itemQuery->fetchAll(PDO::FETCH_ASSOC);
+
+                    if ($checkoutItems && count($checkoutItems) > 0) {
+                        foreach ($checkoutItems as $item) {
+                            $product_id = $item['product_id'];
+                            $quantity   = $item['quantity'];
+                            $seller_Id  = $item['seller_id'];
+
+                            // ✅ Reduce stock in items table
+                            $updateStmt = $conn->prepare("
+                                UPDATE items 
+                                SET shoe_stock = GREATEST(shoe_stock - ?, 0)
+                                WHERE shoe_id = ? AND seller_id = ?
+                            ");
+                            $updateStmt->execute([$quantity, $product_id, $seller_Id]);
+
+                            // ✅ Record stock-out in stock_in_out table
+                            $stockOutStmt = $conn->prepare("
+                                INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at) 
+                                VALUES (?, ?, 'OUT', ?, NOW())
+                            ");
+                            $stockOutStmt->execute([$product_id, $seller_Id, $quantity]);
+                        }
+                    }
+                    
                     if (!$existingDelivery) {
                         // decide initial delivery_status based on payment method
                         if (in_array($paymentMethod, ['gcash-pickup', 'cash-pickup'])) {
