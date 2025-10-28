@@ -2333,7 +2333,7 @@ function placeOrder() {
         return;
     }
 
-    const buyerId = window.currentBuyerId || window.currentUserId || window.buyerId || '1';
+    const buyerId = window.currentBuyerId || window.currentUserId || window.buyerId || 1;
     const isDelivery = finalPaymentMethod.includes('delivery');
     
     let fullName = '', phoneNumber = '', region = '', province = '';
@@ -2422,7 +2422,7 @@ function placeOrder() {
 
     const orderData = {
         action: 'place_order',
-        buyer_id: String(buyerId),
+        buyer_id: buyerId,
         full_name: isDelivery ? fullName : '',
         phone_number: isDelivery ? phoneNumber : '',
         region: isDelivery ? region : '',

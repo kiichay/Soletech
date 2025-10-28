@@ -333,7 +333,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     }
 
                     $itemQuery = $conn->prepare("
-                        SELECT ci.product_id, ci.quantity, i.seller_id
+                        SELECT ci.product_id, ci.quantity, i.seller_id, ci.product_price
                         FROM checkout_items ci
                         INNER JOIN items i ON ci.product_id = i.shoe_id
                         WHERE ci.checkout_id = ?
@@ -346,6 +346,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             $product_id = $item['product_id'];
                             $quantity   = $item['quantity'];
                             $seller_Id  = $item['seller_id'];
+                            $sale_price = $item['product_price'];
 
                             // ✅ Reduce stock in items table
                             $updateStmt = $conn->prepare("
@@ -357,10 +358,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                             // ✅ Record stock-out in stock_in_out table
                             $stockOutStmt = $conn->prepare("
-                                INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at) 
-                                VALUES (?, ?, 'OUT', ?, NOW())
+                                INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at, sale_price) 
+                                VALUES (?, ?, 'OUT', ?, NOW(), ?)
                             ");
-                            $stockOutStmt->execute([$product_id, $seller_Id, $quantity]);
+                            $stockOutStmt->execute([$product_id, $seller_Id, $quantity, $sale_price]);
                         }
                     }
                     

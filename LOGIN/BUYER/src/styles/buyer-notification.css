@@ -69,8 +69,9 @@
 }
 
 /* Additional notification type styles */
+
 .notif-card.notif-order_accepted {
-    border-left-color: #28a745;
+    border-left-color: #fff8e1;
 }
 
 .notif-card.notif-order_accepted .notif-icon {
@@ -79,7 +80,7 @@
 }
 
 .notif-card.notif-order_declined {
-    border-left-color: #dc3545;
+    border-left-color: #fff8e1;
 }
 
 .notif-card.notif-order_declined .notif-icon {
@@ -88,7 +89,7 @@
 }
 
 .notif-card.notif-order_in_transit {
-    border-left-color: #17a2b8;
+    border-left-color: #fff8e1;
 }
 
 .notif-card.notif-order_in_transit .notif-icon {
@@ -97,7 +98,7 @@
 }
 
 .notif-card.notif-order_ready_pickup {
-    border-left-color: #ffc107;
+    border-left-color: #fff8e1;
 }
 
 .notif-card.notif-order_ready_pickup .notif-icon {
@@ -106,7 +107,7 @@
 }
 
 .notif-card.notif-order_received {
-    border-left-color: #6f42c1;
+    border-left-color: #fff8e1;
 }
 
 .notif-card.notif-order_received .notif-icon {
@@ -225,7 +226,7 @@
 
 .notif-card.unread {
     font-weight: 600;
-    background: #fff8e1;
+    background: #f7edcc;
     border-left-color: #ffc107;
 }
 

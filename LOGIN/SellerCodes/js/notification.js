@@ -96,20 +96,28 @@ function initializeNotifications() {
 
 // Check for new notifications periodically
 function checkForNewNotifications() {
-    // Check every 2 minutes
+
+    checkNotifications();
+    
+    // Check every 1 minutes
     setInterval(() => {
-        fetch('checkInventory_notif.php')
-            .then(response => response.json())
-            .then(data => {
-                if (data.success && data.notifications_created > 0) {
-                    showNewNotificationAlert(data.notifications_created);
-                    updateNotificationBadge(data.notifications_created);
-                }
-            })
-            .catch(error => {
-                console.log('Error checking notifications:', error);
-            });
-    }, 120000); // 2 minutes
+        checkNotifications();
+    }, 60000); // 1 minutes
+}
+
+// Function to check both inventory and order notifications
+function checkNotifications() {
+    fetch('checkInventory_notif.php')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.notifications_created > 0) {
+                showNewNotificationAlert(data.notifications_created);
+                updateNotificationBadge(data.notifications_created);
+            }
+        })
+        .catch(error => {
+            console.log('Error checking notifications:', error);
+        });
 }
 
 // Show alert for new notifications
@@ -118,7 +126,7 @@ function showNewNotificationAlert(count) {
     alert.className = 'notification-alert';
     alert.innerHTML = `
         <i class="fas fa-bell"></i>
-        <span>${count} new notification${count > 1 ? 's' : ''}</span>
+        <span>Refresh ${count} new notification${count > 1 ? 's' : ''}</span>
         <button onclick="this.parentElement.remove()">
             <i class="fas fa-times"></i>
         </button>
@@ -255,7 +263,7 @@ setInterval(() => {
             }
         })
         .catch(error => console.log('Auto-refresh error:', error));
-}, 300000); // 5 minutes
+}, 5000); // 5 minutes
 
 // Export functions for global access
 window.updateNotificationBadge = updateNotificationBadge;

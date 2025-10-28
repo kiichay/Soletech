@@ -104,7 +104,7 @@ try {
             
             if ($checkStmt->rowCount() == 0) {
                 $pickupDate = $order['payMethod_date'] ? date('F j, Y', strtotime($order['payMethod_date'])) : 'the scheduled date';
-                $message = "Your order #" . $order['checkout_id'] . " is ready for pickup! Please collect it by " . $pickupDate . ". Don't forget to bring a proof for transaction.";
+                $message = "Your order #" . $order['checkout_id'] . " is ready for pickup! Please collect it by " . $pickupDate . ". Don't forget to bring a proof for identity";
                 
                 $insertStmt = $pdo->prepare("
                     INSERT INTO buyer_notifications 
@@ -151,10 +151,12 @@ try {
     
     // 4. Check for "Cancelled" orders
     $cancelledStmt = $pdo->prepare("
-        SELECT checkout_id, status, decline_reason, cancel_reason, created_at 
+        SELECT checkout_id, status, decline_reason, created_at 
         FROM checkout 
         WHERE buyer_id = ? 
         AND status = 'Cancelled'
+        AND decline_reason IS NOT NULL 
+        AND decline_reason != ''
         ORDER BY updated_at DESC
     ");
     $cancelledStmt->execute([$buyer_id]);
@@ -171,13 +173,14 @@ try {
         $checkStmt->execute([$buyer_id, $order['checkout_id']]);
         
         if ($checkStmt->rowCount() == 0) {
-            $reason = '';
-            if (!empty($order['decline_reason'])) {
-                $reason = " Reason: " . $order['decline_reason'];
-            } elseif (!empty($order['cancel_reason'])) {
-                $reason = " Reason: " . $order['cancel_reason'];
-            }
+            // $reason = '';
+            // if (!empty($order['decline_reason'])) {
+            //     $reason = " Reason: " . $order['decline_reason'];
+            // } elseif (!empty($order['cancel_reason'])) {
+            //     $reason = " Reason: " . $order['cancel_reason'];
+            // }
             
+            $reason = " Reason: " . $order['decline_reason'];
             $message = "We're sorry, but your order #" . $order['checkout_id'] . " has been cancelled." . $reason . " If you have any questions, please contact the seller.";
             
             $insertStmt = $pdo->prepare("

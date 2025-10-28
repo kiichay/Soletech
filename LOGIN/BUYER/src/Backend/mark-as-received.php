@@ -122,40 +122,137 @@ try {
     echo json_encode(['success' => false, 'message' => $e->getMessage()]);
 }
 
-try {
-    // Get ordered items from checkout_items table
-    $itemsQuery = $conn->prepare("
-                       SELECT ci.product_id, ci.quantity, i.shoe_stock, i.shoe_name, i.shoe_price
-                        FROM checkout_items ci
+// ✅ Fetch ordered items (ensure correct seller)
+$itemsQuery = $conn->prepare("
+                    SELECT 
+                        ci.product_id,
+                        ci.quantity,
+                        i.shoe_price,
+                        c.buyer_id
+                    FROM checkout_items ci
+                    JOIN items i ON ci.product_id = i.shoe_id
+                    JOIN checkout c ON ci.checkout_id = c.checkout_id
+                    WHERE ci.checkout_id = ? 
+                    AND i.seller_id = ?
+                ");
+$itemsQuery->bind_param("ii", $checkout_id, $seller_id);
+$itemsQuery->execute();
+$itemsResult = $itemsQuery->get_result();
+
+$total_items = 0;
+$total_spent = 0;
+$buyer_id = null;
+
+while ($row = $itemsResult->fetch_assoc()) {
+    $shoe_id = (int)$row['product_id'];
+    $quantity = (int)$row['quantity'];
+    $sale_price = (float)$row['shoe_price'];
+    $buyer_id = (int)$row['buyer_id'];
+
+    $total_items += $quantity;
+    $total_spent += ($quantity * $sale_price);
+}
+$itemsQuery->close();
+
+
+if ($buyer_id !== null) {
+
+    // ✅ Loyalty Points Earned
+    $earned_points = (int)$total_spent + 10;
+
+
+    // ✅ Count Completed Orders for Seller
+    $countOrders = $conn->prepare("
+                        SELECT COUNT(DISTINCT c.checkout_id) AS total_orders
+                        FROM checkout c
+                        JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
                         JOIN items i ON ci.product_id = i.shoe_id
-                        WHERE ci.checkout_id = ? AND i.seller_id = ?
+                        WHERE c.buyer_id = ?
+                        AND i.seller_id = ?
+                        AND c.status = 'Completed-order'
                     ");
-    $itemsQuery->bind_param("ii", $checkout_id, $seller_id);
-    $itemsQuery->execute();
-    $itemsResult = $itemsQuery->get_result();
+    $countOrders->bind_param("ii", $buyer_id, $seller_id);
+    $countOrders->execute();
+    $orderCount = (int)$countOrders->get_result()->fetch_assoc()['total_orders'];
+    $countOrders->close();
 
-    while ($row = $itemsResult->fetch_assoc()) {
-        $shoe_id = $row['product_id'];
-        $quantity = $row['quantity'];
-        $sale_price = $row['shoe_price'];
 
-        // 1️⃣ INSERT OUT movement in stock_in_out
-        $insertStock = $conn->prepare("
-                            INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at, sale_price)
-                            VALUES (?, ?, 'OUT', ?, NOW(), ?)
-                        ");
-        $insertStock->bind_param("iiid", $shoe_id, $seller_id, $quantity, $sale_price);
-        $insertStock->execute();
-
-        // 2️⃣ UPDATE shoe stock in items table
-        $updateStock = $conn->prepare("
-                            UPDATE items SET shoe_stock = shoe_stock - ? WHERE shoe_id = ?
-                        ");
-        $updateStock->bind_param("ii", $quantity, $shoe_id);
-        $updateStock->execute();
+    // ✅ Loyalty Level Function
+    function getLoyaltyLevel($points)
+    {
+        return match (true) {
+            $points >= 1500 => 'Platinum',
+            $points >= 700 => 'Gold',
+            $points >= 300 => 'Silver',
+            $points >= 100 => 'Bronze',
+            default => 'New',
+        };
     }
-} catch (Exception $e) {
-    error_log("Stock update error: " . $e->getMessage());
+
+
+    // ✅ Update or Insert loyalty data
+    $loyalQuery = $conn->prepare("
+                        SELECT loyalty_id, points 
+                        FROM loyal_customers 
+                        WHERE seller_id = ? AND buyer_id = ?
+                    ");
+    $loyalQuery->bind_param("ii", $seller_id, $buyer_id);
+    $loyalQuery->execute();
+    $result = $loyalQuery->get_result();
+
+    if ($result->num_rows > 0) {
+        // ✅ Update existing
+        $data = $result->fetch_assoc();
+        $new_points = $data['points'] + $earned_points;
+        $loyalty_level = getLoyaltyLevel($new_points);
+
+        $updateLoyal = $conn->prepare("
+                            UPDATE loyal_customers
+                            SET total_orders = ?,
+                                total_items_bought = total_items_bought + ?,
+                                total_spent = total_spent + ?,
+                                points = ?,
+                                loyalty_level = ?,
+                                last_purchase_date = NOW()
+                            WHERE seller_id = ? AND buyer_id = ?
+                        ");
+        $updateLoyal->bind_param(
+            "iidisii",
+            $orderCount,
+            $total_items,
+            $total_spent,
+            $new_points,
+            $loyalty_level,
+            $seller_id,
+            $buyer_id
+        );
+        $updateLoyal->execute();
+        $updateLoyal->close();
+    } else {
+        // ✅ Insert new loyalty record
+        $loyalty_level = getLoyaltyLevel($earned_points);
+        $totalOrders = $orderCount + 1;
+
+        $insertLoyal = $conn->prepare("
+                            INSERT INTO loyal_customers
+                            (seller_id, buyer_id, total_orders, total_items_bought, total_spent, points, first_purchase_date, last_purchase_date, loyalty_level)
+                            VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW(), ?)
+                        ");
+        $insertLoyal->bind_param(
+            "iiiidis",
+            $seller_id,
+            $buyer_id,
+            $totalOrders,
+            $total_items,
+            $total_spent,
+            $earned_points,
+            $loyalty_level
+        );
+        $insertLoyal->execute();
+        $insertLoyal->close();
+    }
+
+    $loyalQuery->close();
 }
 
 // ========== CREATE BUYER NOTIFICATION ==========
