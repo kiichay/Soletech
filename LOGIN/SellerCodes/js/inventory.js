@@ -202,50 +202,69 @@ document.addEventListener('keydown', function(e) {
 });
 
 // Show notification
-function showNotification(message, type = 'success') {
+function showNotification(message, type = 'info', duration = 5000) {
     // Remove existing notifications
-    const existingNotifications = document.querySelectorAll('.notification');
-    existingNotifications.forEach(notification => notification.remove());
+    const existingNotifications = document.querySelectorAll(`.notification-${type}`);
+    existingNotifications.forEach(notification => {
+        if (notification.parentElement) {
+            notification.remove();
+        }
+    });
 
-    // Create notification
     const notification = document.createElement('div');
-    notification.className = `alert alert-${type} notification`;
-    notification.style.cssText = `
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 1001;
-        min-width: 300px;
-        opacity: 0;
-        transform: translateX(100%);
-        transition: all 0.3s ease;
-    `;
-
-    const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+    notification.className = `notification notification-${type}`;
     notification.innerHTML = `
-        <i class="fas ${icon}"></i>
-        ${message}
-        <button onclick="this.parentElement.remove()" style="background: none; border: none; color: inherit; font-size: 1.2em; margin-left: 10px; cursor: pointer;">&times;</button>
+        <div class="notification-content">
+            <i class="fas fa-${getNotificationIcon(type)}"></i>
+            <span>${message}</span>
+        </div>
+        <button class="notification-close" onclick="closeNotification(this.parentElement)">
+            <i class="fas fa-times"></i>
+        </button>
     `;
-
+    
+    // Add progress bar
+    const progressBar = document.createElement('div');
+    progressBar.className = 'notification-progress';
+    notification.appendChild(progressBar);
+    
+    // Add to page
     document.body.appendChild(notification);
 
     // Animate in
     setTimeout(() => {
-        notification.style.opacity = '1';
-        notification.style.transform = 'translateX(0)';
+        notification.classList.add('show');
     }, 100);
 
-    // Auto remove after 5 seconds
+    // Auto remove after specified duration
     setTimeout(() => {
-        notification.style.opacity = '0';
-        notification.style.transform = 'translateX(100%)';
-        setTimeout(() => {
-            if (notification.parentElement) {
-                notification.remove();
-            }
-        }, 300);
-    }, 2000);
+        closeNotification(notification);
+    }, duration);
+    
+    console.log(`Notification: ${type} - ${message}`);
+    return notification;
+}
+
+function closeNotification(notification) {
+    if (!notification || !notification.parentElement) return;
+    
+    notification.classList.add('hiding');
+    
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.remove();
+        }
+    }, 300);
+}
+
+function getNotificationIcon(type) {
+    const icons = {
+        success: 'check-circle',
+        error: 'exclamation-circle',
+        warning: 'exclamation-triangle',
+        info: 'info-circle'
+    };
+    return icons[type] || 'info-circle';
 }
 
 // Add sorting functionality to table headers

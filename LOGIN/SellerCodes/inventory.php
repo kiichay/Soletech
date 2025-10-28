@@ -323,17 +323,19 @@ $is_free = ($plan === 'Free');
 
                 <!-- Alert Messages -->
                 <?php if (isset($success)): ?>
-                    <div class="alert alert-success">
-                        <i class="fas fa-check-circle"></i>
-                        <?php echo $success; ?>
-                    </div>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function() {
+                            showNotification('<?php echo addslashes($success); ?>', 'success', 5000);
+                        });
+                    </script>
                 <?php endif; ?>
 
                 <?php if (isset($error)): ?>
-                    <div class="alert alert-error">
-                        <i class="fas fa-exclamation-circle"></i>
-                        <?php echo $error; ?>
-                    </div>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function() {
+                            showNotification('<?php echo addslashes($error); ?>', 'error', 5000);
+                        });
+                    </script>
                 <?php endif; ?>
 
                 <!-- Inventory Overview -->

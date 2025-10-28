@@ -844,71 +844,72 @@ async function updateOrderStatus(checkoutId, action) {
 }
 
 // Show notification function
-function showNotification(message, type = 'info') {
+function showNotification(message, type = 'info', duration = 5000) {
     // Remove existing notifications
-    const existingNotification = document.querySelector('.notification');
-    if (existingNotification) {
-        existingNotification.remove();
-    }
-    
-    // Create notification element
+    const existingNotifications = document.querySelectorAll(`.notification-${type}`);
+    existingNotifications.forEach(notification => {
+        if (notification.parentElement) {
+            notification.remove();
+        }
+    });
+
     const notification = document.createElement('div');
     notification.className = `notification notification-${type}`;
     notification.innerHTML = `
         <div class="notification-content">
-            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+            <i class="fas fa-${getNotificationIcon(type)}"></i>
             <span>${message}</span>
         </div>
-        <button class="notification-close" onclick="closeNotification(this)">
+        <button class="notification-close" onclick="closeNotification(this.parentElement)">
             <i class="fas fa-times"></i>
         </button>
     `;
     
-    // Add notification styles
-    notification.style.cssText = `
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        background: ${type === 'success' ? '#d4edda' : type === 'error' ? '#f8d7da' : '#d1ecf1'};
-        color: ${type === 'success' ? '#155724' : type === 'error' ? '#721c24' : '#0c5460'};
-        padding: 15px 20px;
-        border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        z-index: 1000;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-width: 300px;
-        animation: slideIn 0.3s ease-out;
-        font-family: 'Poppins', sans-serif;
-        border: 1px solid ${type === 'success' ? '#c3e6cb' : type === 'error' ? '#f5c6cb' : '#bee5eb'};
-    `;
+    // Add progress bar
+    const progressBar = document.createElement('div');
+    progressBar.className = 'notification-progress';
+    notification.appendChild(progressBar);
     
-    // Add to document
+    // Add to page
     document.body.appendChild(notification);
-    
-    // Auto remove after 3 seconds
+
+    // Animate in
     setTimeout(() => {
-        if (notification.parentNode) {
-            notification.style.animation = 'slideOut 0.3s ease-out';
-            setTimeout(() => {
-                if (notification.parentNode) {
-                    notification.remove();
-                }
-            }, 5000);
-        }
-    }, 5000);
+        notification.classList.add('show');
+    }, 100);
+
+    // Auto remove after specified duration
+    setTimeout(() => {
+        closeNotification(notification);
+    }, duration);
+    
+    console.log(`Notification: ${type} - ${message}`);
+    return notification;
 }
 
-// Close notification function
-function closeNotification(button) {
-    const notification = button.parentNode;
-    notification.style.animation = 'slideOut 0.3s ease-out';
+function closeNotification(notification) {
+    if (!notification || !notification.parentElement) return;
+    
+    notification.classList.add('hiding');
+    
     setTimeout(() => {
-        if (notification.parentNode) {
+        if (notification.parentElement) {
             notification.remove();
         }
-    }, 5000);
+    }, 300);
+}
+
+/**
+ * Get icon for notification type
+ */
+function getNotificationIcon(type) {
+    const icons = {
+        success: 'check-circle',
+        error: 'exclamation-circle',
+        warning: 'exclamation-triangle',
+        info: 'info-circle'
+    };
+    return icons[type] || 'info-circle';
 }
 
 // Generate mini calendar (existing function)

@@ -244,9 +244,9 @@ include './Backend/shop-seller.php';
                             <?php endif; ?>
 
                             <?php if (!$isSoldOut && $productData['shoe_stock'] <= 5): ?>
-                                <div class="absolute top-2 right-2 bg-orange-500 text-white px-2 py-1 text-xs font-bold rounded z-10">
+                                <!-- <div class="absolute top-2 right-2 bg-orange-500 text-white px-2 py-1 text-xs font-bold rounded z-10">
                                     Low Stock
-                                </div>
+                                </div> -->
                             <?php endif; ?>
 
                             <img src="<?= htmlspecialchars($firstImage) ?>"

@@ -5,8 +5,9 @@ let currentModalImages = [];
 let currentImageIndex = 0;
 let currentModalItemId = null;
 let existingImagesToKeep = [];
+let uploadedFiles = [];
 
-// Color mapping object for JavaScript
+// Color mapping
 const colorMapping = {
     '#000000': 'Black',
     '#DCDCDC': 'Grey',
@@ -26,14 +27,14 @@ const colorMapping = {
     '#660B05': 'Maroon'
 };
 
-// Reverse mapping for converting names back to hex
+// Converting names back to hex
 const nameToHexMapping = Object.fromEntries(
     Object.entries(colorMapping).map(([hex, name]) => [name, hex])
 );
 
 // Pagination variables
 let currentPage = 1;
-let itemsPerPage = 5;
+let itemsPerPage = 5; // Number of items per page
 let allItems = [];
 let filteredItems = [];
 
@@ -53,7 +54,6 @@ let customColors = [];
 
 // Initialize custom colors functionality
 function initializeCustomColors() {
-    // Set up event listeners for color pickers
     const colorPicker = document.getElementById('customColorPicker');
     const editColorPicker = document.getElementById('editCustomColorPicker');
     
@@ -70,7 +70,7 @@ function initializeCustomColors() {
     }
 }
 
-// Add a custom color in the Add Item modal
+// Add a custom color
 function addCustomColor() {
     const colorPicker = document.getElementById('customColorPicker');
     const colorName = document.getElementById('customColorName');
@@ -98,11 +98,8 @@ function addCustomColor() {
         hex: hexColor,
         name: name
     });
-    
-    // Add to selected colors
     selectedColors.push(hexColor);
-    
-    // Create color element
+
     const colorElement = createCustomColorElement(hexColor, name, true);
     customColorsGrid.appendChild(colorElement);
     
@@ -113,7 +110,7 @@ function addCustomColor() {
     showNotification(`Custom color "${name}" added`, 'success');
 }
 
-// Add a custom color in the Edit Item modal
+// Add a custom color
 function addCustomColorEdit() {
     const colorPicker = document.getElementById('editCustomColorPicker');
     const colorName = document.getElementById('editCustomColorName');
@@ -135,8 +132,6 @@ function addCustomColorEdit() {
         showNotification('This color is already selected', 'warning');
         return;
     }
-    
-    // Add to custom colors array
     customColors.push({
         hex: hexColor,
         name: name
@@ -144,8 +139,6 @@ function addCustomColorEdit() {
     
     // Add to selected colors
     selectedColors.push(hexColor);
-    
-    // Create color element
     const colorElement = createCustomColorElement(hexColor, name, true);
     customColorsGrid.appendChild(colorElement);
     
@@ -191,11 +184,9 @@ function createCustomColorElement(hexColor, name, selected = false) {
 // Remove a custom color
 function removeCustomColor(hexColor, element) {
     // Remove from selectedColors array
-    selectedColors = selectedColors.filter(c => c !== hexColor);
-    
+    selectedColors = selectedColors.filter(c => c !== hexColor);   
     // Remove from customColors array
-    customColors = customColors.filter(c => c.hex !== hexColor);
-    
+    customColors = customColors.filter(c => c.hex !== hexColor);   
     // Remove element from DOM with animation
     element.style.transform = 'scale(0.5)';
     element.style.opacity = '0';
@@ -222,7 +213,7 @@ function toggleCustomColorSelection(element) {
     }
 }
 
-// Function to restore custom colors in edit mode
+// Restore custom colors in edit mode
 function restoreCustomColors(colorArray) {
     const editCustomColorsGrid = document.getElementById('editCustomColorsGrid');
     if (!editCustomColorsGrid) return;
@@ -233,13 +224,10 @@ function restoreCustomColors(colorArray) {
     
     // Add each custom color
     colorArray.forEach(color => {
-        // Add to custom colors array
         customColors.push({
             hex: color.hex,
             name: color.name
         });
-        
-        // Create color element
         const colorElement = createCustomColorElement(color.hex, color.name, selectedColors.includes(color.hex));
         editCustomColorsGrid.appendChild(colorElement);
     });
@@ -311,7 +299,7 @@ function enhanceEditFunction() {
     };
 }
 
-// Helper function to generate a hex color from a name (fallback)
+// Generate a hex color from a name (fallback)
 function generateHexFromName(name) {
     let hash = 0;
     for (let i = 0; i < name.length; i++) {
@@ -329,7 +317,6 @@ function generateHexFromName(name) {
  * Initialize pagination
  */
 function initializePagination() {
-    // Get all item cards
     allItems = Array.from(document.querySelectorAll('.item-card'));
     filteredItems = [...allItems];
     
@@ -352,7 +339,7 @@ function updatePagination() {
     const prevBtn = document.getElementById('prevPageBtn');
     const nextBtn = document.getElementById('nextPageBtn');
     
-    // Hide pagination if only one page or no items
+    // Hide pagination if only one page
     if (totalPages <= 1) {
         paginationContainer.classList.add('hidden');
         return;
@@ -376,7 +363,7 @@ function updatePagination() {
  */
 function generatePageNumbers(totalPages) {
     const paginationNumbers = document.getElementById('paginationNumbers');
-    const maxVisiblePages = 5;
+    const maxVisiblePages = 3;
     
     let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
     let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
@@ -386,25 +373,9 @@ function generatePageNumbers(totalPages) {
         startPage = Math.max(1, endPage - maxVisiblePages + 1);
     }
     
-    // Add first page and ellipsis if needed
-    if (startPage > 1) {
-        addPageButton(1);
-        if (startPage > 2) {
-            addEllipsis();
-        }
-    }
-    
-    // Add visible page numbers
+    // Add only the visible page numbers (no first/last page or ellipsis)
     for (let i = startPage; i <= endPage; i++) {
         addPageButton(i);
-    }
-    
-    // Add ellipsis and last page if needed
-    if (endPage < totalPages) {
-        if (endPage < totalPages - 1) {
-            addEllipsis();
-        }
-        addPageButton(totalPages);
     }
 }
 
@@ -423,13 +394,13 @@ function addPageButton(pageNum) {
 /**
  * Add ellipsis
  */
-function addEllipsis() {
-    const paginationNumbers = document.getElementById('paginationNumbers');
-    const ellipsis = document.createElement('span');
-    ellipsis.className = 'pagination-ellipsis';
-    ellipsis.textContent = '...';
-    paginationNumbers.appendChild(ellipsis);
-}
+// function addEllipsis() {
+//     const paginationNumbers = document.getElementById('paginationNumbers');
+//     const ellipsis = document.createElement('span');
+//     ellipsis.className = 'pagination-ellipsis';
+//     ellipsis.textContent = '...';
+//     paginationNumbers.appendChild(ellipsis);
+// }
 
 /**
  * Change to specific page
@@ -440,7 +411,7 @@ function changePage(pageNum) {
     if (pageNum < 1 || pageNum > totalPages || pageNum === currentPage) {
         return;
     }
-    
+   
     currentPage = pageNum;
     displayCurrentPage();
     updatePagination();
@@ -456,7 +427,6 @@ function changePage(pageNum) {
  * Display items for current page
  */
 function displayCurrentPage() {
-    // Hide all items first
     allItems.forEach(item => {
         item.style.display = 'none';
     });
@@ -470,8 +440,6 @@ function displayCurrentPage() {
     itemsToShow.forEach(item => {
         item.style.display = 'flex';
     });
-    
-    // Update items count display
     updateItemsCountDisplay();
 }
 
@@ -528,7 +496,6 @@ function performSearch(searchTerm) {
     const normalizedSearch = searchTerm.toLowerCase().trim();
     
     if (!normalizedSearch) {
-        // Show all items
         filteredItems = [...allItems];
     } else {
         // Filter items based on search term
@@ -623,7 +590,7 @@ function addTier() {
     let minQuantityValue = '';
     let minQuantityAttributes = 'min="1" class="tier-input"';
     
-    // If this is not the first tier, auto-populate minimum from previous tier's maximum
+    // If not the first tier, auto-populate minimum from previous tier's maximum
     if (tierCount > 0) {
         const lastTier = existingTiers[tierCount - 1];
         const lastMaxInput = lastTier.querySelector('input[name="max_quantity[]"]');
@@ -669,7 +636,7 @@ function addEditTier() {
     let minQuantityValue = '';
     let minQuantityAttributes = 'min="1" class="tier-input"';
     
-    // If this is not the first tier, auto-populate minimum from previous tier's maximum
+    // If not the first tier, auto-populate minimum from previous tier's maximum
     if (tierCount > 0) {
         const lastTier = existingTiers[tierCount - 1];
         const lastMaxInput = lastTier.querySelector('input[name="max_quantity[]"]');
@@ -858,7 +825,7 @@ function populateItemDetailsModal(item) {
         document.getElementById('modalImageThumbnails').innerHTML = '<p>Error loading images</p>';
     }
     
-    // Handle colors - convert color names back to hex for display
+    // Convert color names back to hex for display
     const colorsContainer = document.getElementById('modalColors');
 try {
     let colorNames = [];
@@ -1033,18 +1000,269 @@ function initializeSizeSelection() {
  */
 function initializeImageUpload() {
     const imageInput = document.getElementById('imageInput');
-    if (!imageInput) return;
-    
-    imageInput.addEventListener('change', function(e) {
-        handleImageUpload(e, 'imagePreview', 'imageInput');
-    });
-    
-    // Initialize edit form image upload
+    if (imageInput) {
+        imageInput.addEventListener('change', function(e) {
+            addImagesToPreview('imageInput', 'imagePreview', false);
+        });
+    }    
     const editImageInput = document.getElementById('editImageInput');
     if (editImageInput) {
         editImageInput.addEventListener('change', function(e) {
-            handleImageUpload(e, 'editImagePreview', 'editImageInput', true);
+            addImagesToPreview('editImageInput', 'editImagePreview', true);
         });
+    }
+}
+
+/**
+ * Add images to preview
+ */
+function addImagesToPreview(inputId, previewId, isEdit = false) {
+    const input = document.getElementById(inputId);
+    const preview = document.getElementById(previewId);
+    
+    if (!input || !preview || !input.files || input.files.length === 0) {
+        return;
+    }
+    
+    const newlySelectedFiles = Array.from(input.files);
+    
+    // Count existing previews differently for edit mode
+    let currentCount = 0;
+    let existingKeptCount = 0;
+    
+    if (isEdit) {
+        // In edit mode, count existing images that are kept
+        existingKeptCount = existingImagesToKeep.length;
+
+        const newPreviews = preview.querySelectorAll('.new-image');
+        currentCount = newPreviews.length;
+    } else {
+        // In add mode, count all previews
+        const allPreviews = preview.querySelectorAll('.image-preview-item');
+        currentCount = allPreviews.length;
+    }
+    
+    // Calculate how many we can add
+    const totalExisting = existingKeptCount + currentCount;
+    const remainingSlots = 9 - totalExisting;
+    
+    console.log(`Edit mode: ${isEdit}, Existing kept: ${existingKeptCount}, Current new: ${currentCount}, Total: ${totalExisting}, Remaining: ${remainingSlots}`);
+    
+    if (remainingSlots <= 0) {
+        showNotification('Maximum 9 images reached', 'warning');
+        input.value = ''; // Clear the input
+        return;
+    }
+    
+    // Limit new files to remaining slots
+    let filesToAdd = newlySelectedFiles.slice(0, remainingSlots);
+    
+    if (filesToAdd.length < newlySelectedFiles.length) {
+        showNotification(`Only ${remainingSlots} more image(s) can be added`, 'warning');
+    }
+    
+    // Validate and filter files
+    let validFiles = [];
+    for (let file of filesToAdd) {
+        // Validate file type
+        if (!file.type.match('image.*')) {
+            showNotification('Only image files are allowed', 'error');
+            continue;
+        }
+        
+        // Validate file size (5MB max)
+        if (file.size > 5 * 1024 * 1024) {
+            showNotification('Image size should be less than 5MB', 'error');
+            continue;
+        }
+        
+        validFiles.push(file);
+    }
+    
+    if (validFiles.length === 0) {
+        input.value = ''; // Clear the input
+        return;
+    }
+    
+    // Store files globally
+    if (!window.uploadedFilesList) {
+        window.uploadedFilesList = [];
+    }
+    if (!window.uploadedFilesListEdit) {
+        window.uploadedFilesListEdit = [];
+    }
+    
+    const fileList = isEdit ? window.uploadedFilesListEdit : window.uploadedFilesList;
+    
+    // Add valid files to our storage
+    const startStorageIndex = fileList.length;
+    validFiles.forEach(file => {
+        fileList.push(file);
+    });
+    
+    // Create previews for ONLY the newly added files
+    validFiles.forEach((file, idx) => {
+        const storageIndex = startStorageIndex + idx;
+        const displayIndex = totalExisting + idx + 1; // Display position (1-based)
+        
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            const div = document.createElement('div');
+            div.className = isEdit ? 'image-preview-item new-image' : 'image-preview-item';
+            div.dataset.fileIndex = storageIndex;
+            
+            div.innerHTML = `
+                <img src="${e.target.result}" alt="Image ${displayIndex}">
+                <div class="image-index">#${displayIndex}</div>
+                ${isEdit ? '<span class="image-label">New</span>' : ''}
+                <button type="button" onclick="${isEdit ? 'removeEditImageNew' : 'removeImageNew'}(${storageIndex})" title="Remove image">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+            preview.appendChild(div);
+            
+            console.log(`Created preview for image #${displayIndex} at storage index ${storageIndex}`);
+        };
+        
+        reader.readAsDataURL(file);
+    });
+    
+    // Update the file input with ALL accumulated files
+    updateFileInput(inputId, fileList);
+    
+    // Update counter
+    const newTotal = totalExisting + validFiles.length;
+    updateImageCounter(
+        isEdit ? 'editImageCount' : null, 
+        isEdit ? 'editUploadSlots' : null, 
+        newTotal
+    );
+    
+    console.log(`Added ${validFiles.length} new images. New total: ${newTotal}`);
+    
+    // Clear the input value (but we've stored the files)
+    input.value = '';
+}
+
+/**
+ * Update file input with accumulated files
+ */
+function updateFileInput(inputId, fileList) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    
+    const dt = new DataTransfer();
+    fileList.forEach(file => {
+        dt.items.add(file);
+    });
+    
+    input.files = dt.files;
+}
+
+/**
+ * Remove image
+ */
+function removeImageNew(fileIndex) {
+    const preview = document.getElementById('imagePreview');
+    if (!preview || !window.uploadedFilesList) return;
+    
+    // Remove from file list
+    window.uploadedFilesList.splice(fileIndex, 1);
+    
+    // Clear and rebuild preview
+    preview.innerHTML = '';
+    
+    window.uploadedFilesList.forEach((file, idx) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const div = document.createElement('div');
+            div.className = 'image-preview-item';
+            div.dataset.fileIndex = idx;
+            
+            div.innerHTML = `
+                <img src="${e.target.result}" alt="Image ${idx + 1}">
+                <div class="image-index">#${idx + 1}</div>
+                <button type="button" onclick="removeImageNew(${idx})" title="Remove image">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+            preview.appendChild(div);
+        };
+        reader.readAsDataURL(file);
+    });
+    
+    // Update file input
+    updateFileInput('imageInput', window.uploadedFilesList);
+    
+    // Update counter
+    updateImageCounter(null, null, window.uploadedFilesList.length);
+}
+
+/**
+ * Remove image in edit mode
+ */
+function removeEditImageNew(fileIndex) {
+    const preview = document.getElementById('editImagePreview');
+    if (!preview || !window.uploadedFilesListEdit) return;
+    
+    console.log(`Removing image at index ${fileIndex}`);
+    
+    const existingKeptCount = existingImagesToKeep.length;
+
+    window.uploadedFilesListEdit.splice(fileIndex, 1);
+    
+    // Clear all new images
+    const newImages = preview.querySelectorAll('.new-image');
+    newImages.forEach(img => img.remove());
+    
+    // Rebuild all new image previews
+    window.uploadedFilesListEdit.forEach((file, idx) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const div = document.createElement('div');
+            div.className = 'image-preview-item new-image';
+            div.dataset.fileIndex = idx;
+            
+            const displayIndex = existingKeptCount + idx + 1;
+            
+            div.innerHTML = `
+                <img src="${e.target.result}" alt="New Image ${displayIndex}">
+                <div class="image-index">#${displayIndex}</div>
+                <span class="image-label">New</span>
+                <button type="button" onclick="removeEditImageNew(${idx})" title="Remove image">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+            preview.appendChild(div);
+        };
+        reader.readAsDataURL(file);
+    });
+    
+    // Update file input
+    updateFileInput('editImageInput', window.uploadedFilesListEdit);
+    
+    // Update counter
+    const newTotal = existingKeptCount + window.uploadedFilesListEdit.length;
+    updateImageCounter('editImageCount', 'editUploadSlots', newTotal);
+    
+    console.log(`After removal, ${window.uploadedFilesListEdit.length} new images remain. Total: ${newTotal}`);
+}
+/**
+ * Update upload area text to show accumulated count
+ */
+function updateUploadAreaText(inputId, isEdit = false) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    
+    const fileCount = input.files.length;
+    const uploadArea = input.closest('.upload-area') || document.querySelector('.upload-area');
+    
+    if (uploadArea && fileCount > 0) {
+        const textElement = uploadArea.querySelector('p');
+        if (textElement) {
+            textElement.textContent = `${fileCount} image(s) selected - Click to add more`;
+        }
     }
 }
 
@@ -1057,52 +1275,64 @@ function handleImageUpload(event, previewId, inputId, isEdit = false) {
     
     if (!input || !preview) return;
     
-    // Get current files
-    let files = Array.from(event.target.files);
+    // Get currently accumulated files (if any)
+    const currentFiles = Array.from(input.files || []);
+    
+    // Get new files from this selection
+    let newFiles = Array.from(event.target.files);
     
     // Get existing images count if in edit mode
     let existingCount = 0;
     if (isEdit) {
         existingCount = existingImagesToKeep.length;
-
-        // Clear only new image previews, keep existing ones
-        const newImagePreviews = preview.querySelectorAll('.new-image');
-        newImagePreviews.forEach(el => el.remove());
-    } else {
-        // If not in edit mode, clear preview completely
-        preview.innerHTML = '';
     }
     
-    // Calculate total images (existing + new)
-    const totalImages = existingCount + files.length;
+    // Calculate total: existing kept images + current accumulated + new files
+    const currentAccumulatedCount = isEdit ? currentFiles.length : currentFiles.length;
+    const totalImages = existingCount + currentAccumulatedCount + newFiles.length;
     
     // Check if exceeding limit
     if (totalImages > 9) {
-        showNotification(`You can upload a maximum of 9 images. You have ${existingCount} existing images.`, 'warning');
-        // Trim file list to fit limit
-        const allowedNew = 9 - existingCount;
-        files = files.slice(0, allowedNew);
+        const maxNew = 9 - existingCount - currentAccumulatedCount;
+        showNotification(`You can upload a maximum of 9 images. You already have ${existingCount + currentAccumulatedCount} image(s). Adding only ${maxNew} more.`, 'warning');
+        newFiles = newFiles.slice(0, maxNew);
     }
-    
     // If there are no new files after checking limits, return
-    if (files.length === 0) {
+    if (newFiles.length === 0 && currentAccumulatedCount === 0) {
         return;
-    }
+    }  
+    // Merge current files + new using DataTransfer
+    const dt = new DataTransfer();
+    currentFiles.forEach(file => dt.items.add(file));
     
-    // Process files
-    files.forEach((file, index) => {
-        // Validate file type
+    // Add all new files
+    newFiles.forEach(file => {
         if (!file.type.match('image.*')) {
             showNotification('Please select only image files', 'error');
             return;
-        }
-        
+        }       
         // Validate file size (5MB max)
         if (file.size > 5 * 1024 * 1024) {
             showNotification('Image size should be less than 5MB', 'error');
             return;
-        }
-        
+        }       
+        dt.items.add(file);
+    });
+    
+    // Update input with merged files and Get all files to display
+    input.files = dt.files;
+    const allFiles = Array.from(dt.files);
+    
+    if (isEdit) {
+        // In edit mode, clear only new image previews
+        const newImagePreviews = preview.querySelectorAll('.new-image');
+        newImagePreviews.forEach(el => el.remove());
+    } else {
+        preview.innerHTML = '';
+    }
+    
+    // Display all files
+    allFiles.forEach((file, index) => {
         const reader = new FileReader();
         reader.onload = function(e) {
             const div = document.createElement('div');
@@ -1114,7 +1344,7 @@ function handleImageUpload(event, previewId, inputId, isEdit = false) {
                 <img src="${e.target.result}" alt="Image ${actualIndex}">
                 <div class="image-index">#${actualIndex}</div>
                 ${isEdit ? '<span class="image-label">New</span>' : ''}
-                <button type="button" onclick="${isEdit ? 'removeNewEditImage' : 'removeImage'}(${index})" title="Remove image">
+                <button type="button" onclick="${isEdit ? 'removeEditImage' : 'removeImage'}(${index})" title="Remove image">
                     <i class="fas fa-times"></i>
                 </button>
             `;
@@ -1124,14 +1354,13 @@ function handleImageUpload(event, previewId, inputId, isEdit = false) {
     });
     
     // Update slots and counter
-    updateImageCounter(isEdit ? 'editImageCount' : null, isEdit ? 'editUploadSlots' : null, existingCount + files.length);
+    updateImageCounter(isEdit ? 'editImageCount' : null, isEdit ? 'editUploadSlots' : null, existingCount + allFiles.length);
 }
 
 /**
  * Update the image counter and slots display
  */
 function updateImageCounter(counterId = null, slotsId = null, count = 0) {
-    // Update count text
     const counterElem = document.querySelector(counterId ? `#${counterId}` : '.image-count');
     if (counterElem) {
         counterElem.textContent = `(${count}/9)`;
@@ -1173,17 +1402,14 @@ function removeImage(index) {
     const dt = new DataTransfer();
     const files = Array.from(input.files);
     
-    // Remove the file at the specified index
+    // Remove the file at the specified index and Re-add remaining files to input
     files.splice(index, 1);
-    
-    // Re-add remaining files to input
     files.forEach(file => dt.items.add(file));
     input.files = dt.files;
     
-    // Update preview
+    // Update preview - regenerate all
     const preview = document.getElementById('imagePreview');
     if (preview) {
-        // Remove all previews
         preview.innerHTML = '';
         
         // Regenerate previews for remaining files
@@ -1207,6 +1433,19 @@ function removeImage(index) {
     
     // Update counter and slots
     updateImageCounter(null, null, files.length);
+    
+    // Update upload area text
+    const uploadArea = document.querySelector('.upload-area');
+    if (uploadArea) {
+        const textElement = uploadArea.querySelector('p');
+        if (textElement) {
+            if (files.length === 0) {
+                textElement.textContent = 'Click to upload images';
+            } else {
+                textElement.textContent = `${files.length} image(s) selected - Click to add more`;
+            }
+        }
+    }
 }
 
 /**
@@ -1219,10 +1458,8 @@ function removeEditImage(index) {
     const dt = new DataTransfer();
     const files = Array.from(input.files);
     
-    // Remove the file
+    // Remove the file and Re-add remaining files to input
     files.splice(index, 1);
-    
-    // Re-add remaining files
     files.forEach(file => dt.items.add(file));
     input.files = dt.files;
     
@@ -1267,6 +1504,19 @@ function initializeFormSubmission() {
     if (!addItemForm) return;
     
     addItemForm.addEventListener('submit', function(e) {
+        // Ensure file input has all accumulated files
+        const imageInput = document.getElementById('imageInput');
+        if (imageInput && window.uploadedFilesList && window.uploadedFilesList.length > 0) {
+            const dt = new DataTransfer();
+            window.uploadedFilesList.forEach(file => {
+                dt.items.add(file);
+            });
+            imageInput.files = dt.files;
+            
+            console.log(`Add form submission: ${imageInput.files.length} files attached`);
+        } else {
+            console.log('Add form submission: No files to upload');
+        }
         // Validate form
         if (!validateForm()) {
             e.preventDefault();
@@ -1287,6 +1537,7 @@ function initializeFormSubmission() {
             colors: selectedColors,
             sizes: selectedSizes
         });
+        this.submit();
     });
 }
 
@@ -1407,6 +1658,19 @@ function initializeEditFormSubmission() {
         }
         keepExistingImagesInput.value = JSON.stringify(existingImagesToKeep);
         
+        // Ensure file input has all accumulated files
+        const editImageInput = document.getElementById('editImageInput');
+        if (editImageInput && window.uploadedFilesListEdit && window.uploadedFilesListEdit.length > 0) {
+            const dt = new DataTransfer();
+            window.uploadedFilesListEdit.forEach(file => {
+                dt.items.add(file);
+            });
+            editImageInput.files = dt.files;
+        } else {
+            console.log('Form submission: No new files to upload');
+        }
+        
+
         // Validate form
         if (!validateEditForm()) {
             e.preventDefault();
@@ -1545,6 +1809,8 @@ function openAddItemModal() {
     const modal = document.getElementById('addItemModal');
     if (!modal) return;
     
+    window.uploadedFilesList = [];
+    
     modal.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     
@@ -1639,6 +1905,9 @@ function resetForm() {
     selectedColors = [];
     selectedSizes = [];
     
+    // Clear file storage
+    window.uploadedFilesList = [];
+    
     // Remove selected classes
     document.querySelectorAll('.color-option.selected').forEach(el => {
         el.classList.remove('selected');
@@ -1653,6 +1922,14 @@ function resetForm() {
     if (preview) {
         preview.innerHTML = '';
     }
+    
+    // Reset file input
+    const imageInput = document.getElementById('imageInput');
+    if (imageInput) {
+        imageInput.value = '';
+    } 
+    // Reset counter
+    updateImageCounter(null, null, 0);
     
     // Clear field errors
     form.querySelectorAll('.error').forEach(field => {
@@ -1671,8 +1948,7 @@ function resetForm() {
     const customColorsGrid = document.getElementById('customColorsGrid');
     if (customColorsGrid) {
         customColorsGrid.innerHTML = '';
-    }
-    
+    }  
     console.log('Form reset');
 }
 
@@ -1680,6 +1956,8 @@ function resetForm() {
  * Item management functions EDIT - STATUS
  */
 function editItem(itemId) {
+    window.uploadedFilesListEdit = [];
+    
     const itemCard = document.querySelector(`.item-card[data-id="${itemId}"]`);
     if (!itemCard) return;
 
@@ -1838,8 +2116,11 @@ function editItem(itemId) {
                             `;
                             imagePreview.appendChild(div);
                         });
+
+                        updateImageCounter('editImageCount', 'editUploadSlots', images.length);
                     } else {
                         imagePreview.innerHTML = '<p class="no-images">No images available</p>';
+                        updateImageCounter('editImageCount', 'editUploadSlots', 0);
                     }
                 } catch (e) {
                     console.error("Error parsing image data:", e);
@@ -1869,6 +2150,10 @@ function removeExistingImage(imagePath, buttonElement) {
         setTimeout(() => {
             imageItem.remove();
             updateExistingImagesDisplay();
+            // Update counter
+            const newImageCount = window.uploadedFilesListEdit ? window.uploadedFilesListEdit.length : 0;
+            const totalCount = existingImagesToKeep.length + newImageCount;
+            updateImageCounter('editImageCount', 'editUploadSlots', totalCount);
         }, 300);
     }
     
@@ -1954,8 +2239,8 @@ function closeAlert(alertId) {
 /**
  * Show notification to user
  */
-function showNotification(message, type = 'info', duration = 3000) {
-    // Remove existing notifications of the same type to prevent stacking
+function showNotification(message, type = 'info', duration = 5000) {
+    // Remove existing notifications
     const existingNotifications = document.querySelectorAll(`.notification-${type}`);
     existingNotifications.forEach(notification => {
         if (notification.parentElement) {

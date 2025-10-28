@@ -149,11 +149,11 @@ function buildProductQuery($type, $searchTerm = '') {
         $sql .= " HAVING total_sales_quantity > 0 ";
         // Sort by most sold first
         $sql .= " ORDER BY total_sales_quantity DESC, s.created_at DESC ";
-        $sql .= " LIMIT 10 ";
+        $sql .= " LIMIT 100 ";
     } else {
         // For latest products, sort by newest first
         $sql .= " ORDER BY s.created_at DESC ";
-        $sql .= " LIMIT 20 ";
+        $sql .= " LIMIT 100 ";
     }
     
     return $sql;
