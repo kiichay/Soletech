@@ -4,6 +4,9 @@
     border-radius: 15px;
     padding: 20px;
     margin-top: 20px;
+    margin-left: 60px;
+    width: 83vw;
+    height: 85vh;
 }
 
 .orders-header {
@@ -185,7 +188,7 @@
     overflow-x: auto;
     width: 100%;
     margin-left: 0;
-    max-height: 540px;
+    max-height: 75vh;
     overflow-y: auto;
 }
 /* Hide the scrollbar */
@@ -413,6 +416,12 @@
 
 .text-muted {
     color: #6c757d;
+}
+
+@media (max-width: 1400px){
+    .orders-container{
+        margin-left: 0px;   
+    }
 }
 
 /* Responsive Design */

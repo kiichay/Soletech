@@ -3,9 +3,9 @@
     background: #f3e0c7;
     padding: 30px;
     border-radius: 9px;
-    width: 100%;
-    margin-left: 0;
-    max-height: 580px;
+    width: 83vw;
+    margin-left: 60px;
+    max-height: 80vh;
     overflow-y: auto;
 }
 
@@ -389,6 +389,12 @@
 .notification-alert button:hover {
     background: #f0f0f0;
     color: #333;
+}
+
+@media (max-width: 1400px){
+    .notifications{
+        margin-left: 0px;
+    }
 }
 
 /* Responsive design */

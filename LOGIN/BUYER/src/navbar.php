@@ -1,14 +1,22 @@
 <?php
 // navbar.php
-require __DIR__ . '/db-connect.php'; // expects $conn = new mysqli(...)
+if (session_status() === PHP_SESSION_NONE) {
+  session_start();
+}
 
-// TEMP buyer for testing (you can replace with $_SESSION later)
-$buyer_id = 'BY000001';
+// === Database connection ===
+$baseDir = __DIR__;
+require_once $baseDir . '/db-connect.php'; // make sure this file sets up $conn (MySQLi)
 
-// Fetch buyer
+// === Buyer Identification ===
+// Use session if available; otherwise fallback for testing
+$buyer_id = $_SESSION['user_id'];
+
+// === Fetch buyer info ===
 $sql = "SELECT buyer_id, buyer_username, buyer_firstname, buyer_lastname, buyer_contactnumber,
                buyer_address, buyer_profileimage, buyer_email
         FROM BUYER WHERE buyer_id = ? LIMIT 1";
+
 $stmt = $conn->prepare($sql);
 $stmt->bind_param("s", $buyer_id);
 $stmt->execute();
@@ -16,18 +24,29 @@ $res = $stmt->get_result();
 $buyer = $res->fetch_assoc();
 $stmt->close();
 
-// Fallbacks if something's missing (kept minimal)
-// REMOVED  
-function e($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
-$imgPath  = !empty($buyer['buyer_profileimage']) ? $buyer['buyer_profileimage'] : './img/profile.png';
-$handle   = !empty($buyer['buyer_username']) ? '@'.$buyer['buyer_username'] : '@user';
-$phone    = !empty($buyer['buyer_contactnumber']) ? $buyer['buyer_contactnumber'] : '';
-$fullName = trim(($buyer['buyer_firstname'] ?? '').' '.($buyer['buyer_lastname'] ?? ''));
-$email    = $buyer['buyer_email'] ?? '';
-$address  = $buyer['buyer_address'] ?? '';
+function e($s)
+{
+  return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+}
+
+// === Fallbacks ===
+$imgPaths  = !empty($buyer['buyer_profileimage']) ? e($buyer['buyer_profileimage']) : './img/profile.png';
+$handle   = !empty($buyer['buyer_username']) ? '@' . e($buyer['buyer_username']) : '@user';
+$phone    = e($buyer['buyer_contactnumber'] ?? '');
+$fullName = trim(($buyer['buyer_firstname'] ?? '') . ' ' . ($buyer['buyer_lastname'] ?? ''));
+$email    = e($buyer['buyer_email'] ?? '');
+$address  = e($buyer['buyer_address'] ?? '');
+
+
+$imgPath = '/LOGIN/' . $imgPaths;
+
+// === Compute relative URL paths ===
+$stylePath  = './styles/navbar.css';
+$scriptPath = './scripts/navbar.js';
 ?>
 
-<link rel="stylesheet" href="./styles/navbar.css">
+<!-- ============ NAVBAR HTML ============ -->
+<link rel="stylesheet" href="<?php echo $stylePath; ?>">
 
 <header class="navbar">
   <div class="left-section">
@@ -41,8 +60,7 @@ $address  = $buyer['buyer_address'] ?? '';
         id="searchInput"
         name="search"
         placeholder="Search"
-        class="search-input"
-      />
+        class="search-input" />
       <input type="hidden" name="from" value="search_page">
     </form>
   </div>
@@ -50,41 +68,34 @@ $address  = $buyer['buyer_address'] ?? '';
   <div class="right-section">
     <!-- cart with badge -->
     <div class="cart-icon-wrapper" style="position: relative; display: inline-block;" onclick="openCartModal()">
-       <span class="cart-badge" id="cartBadge" style="display: none;">0</span>
-       <img src="./img/carrt.png" alt="Cart" class="cart-icon cursor-pointer" id="cartIcon" style="cursor: pointer;">
-       <!-- <span class="cart-badge" id="cartBadge" style="display: none;">0</span> -->
+      <span class="cart-badge" id="cartBadge" style="display: none;">0</span>
+      <img src="./img/carrt.png" alt="Cart" class="cart-icon cursor-pointer" id="cartIcon" style="cursor: pointer;">
     </div>
-    <img src="<?php echo e($imgPath); ?>" alt="Profile" class="profile-icon" id="profileIcon">
-</div>
-
-
-  <!-- <div class="right-section">
-    <img src="./img/carrt.png" alt="Cart" class="cart-icon" id="cartIcon">
-    <img src="<?php echo e($imgPath); ?>" alt="Profile" class="profile-icon" id="profileIcon">
-  </div> -->
+    <img src="<?php echo $imgPath; ?>" alt="Profile" class="profile-icon" id="profileIcon">
+  </div>
 </header>
 
 <!-- ============ Account Settings Modal ============ -->
-<div id="profileModal" class="modal" aria-hidden="true">
+<div id="profileModal" class="modal" aria-hidden="true" inert>
   <div class="modal-content settings-card">
     <button class="close" id="closeProfileModal" aria-label="Close">×</button>
 
-    <div class="modal-header"><h2>Account Settings</h2></div>
+    <div class="modal-header">
+      <h2>Account Settings</h2>
+    </div>
 
     <div class="modal-body">
-      <!-- Left -->
       <div class="profile-info">
-        <img id="profileImg" src="<?php echo e($imgPath); ?>" alt="Profile photo" class="avatar">
-        <div class="handle"><?php echo e($handle); ?></div>
-        <?php if($phone): ?><div class="phone"><?php echo e($phone); ?></div><?php endif; ?>
+        <img id="profileImg" src="<?php echo $imgPath; ?>" alt="Profile photo" class="avatar">
+        <div class="handle"><?php echo $handle; ?></div>
+        <?php if ($phone): ?><div class="phone"><?php echo $phone; ?></div><?php endif; ?>
       </div>
 
       <div class="line-divider"></div>
 
-      <!-- Right -->
       <div class="account-details">
-        <p><strong>Full Name:</strong> <?php echo e($fullName ?: '—'); ?></p>
-        <p class="email-line"><strong>Email Address:</strong> <?php echo e($email ?: '—'); ?></p>
+        <p><strong>Full Name:</strong> <?php echo $fullName ?: '—'; ?></p>
+        <p class="email-line"><strong>Email Address:</strong> <?php echo $email ?: '—'; ?></p>
       </div>
     </div>
 
@@ -94,19 +105,14 @@ $address  = $buyer['buyer_address'] ?? '';
   </div>
 </div>
 
-
-
-
-<!-- ============ Edit Account Modal (with avatar preview) ============ -->
-<div id="editAccountModal" class="modal" aria-hidden="true">
+<!-- ============ Edit Account Modal ============ -->
+<div id="editAccountModal" class="modal" aria-hidden="true" inert>
   <div class="modal-content edit-card">
     <button class="close" id="closeEditModal" aria-label="Close">×</button>
 
     <div class="edit-avatar-wrap">
-      <img id="avatarPreview" src="<?php echo e($imgPath); ?>" alt="Avatar" class="profile-avatar">
+      <img id="avatarPreview" src="<?php echo $imgPath; ?>" alt="Avatar" class="profile-avatar">
       <button type="button" class="change-avatar-btn" id="changeAvatarBtn">Change Avatar</button>
-
-      <!-- Hidden file input; belongs to the form below -->
       <input type="file" id="avatarInput" name="avatar" accept="image/*" class="file-input-hidden" form="editAccountForm">
     </div>
 
@@ -114,7 +120,7 @@ $address  = $buyer['buyer_address'] ?? '';
 
     <form action="./Backend/update_account.php" method="POST" id="editAccountForm" enctype="multipart/form-data">
       <input type="hidden" name="buyer_id" value="<?php echo e($buyer['buyer_id']); ?>">
-      <input type="hidden" name="current_avatar" value="<?php echo e($imgPath); ?>">
+      <input type="hidden" name="current_avatar" value="<?php echo $imgPath; ?>">
 
       <div class="form-field">
         <label for="username">Username</label>
@@ -134,17 +140,17 @@ $address  = $buyer['buyer_address'] ?? '';
 
       <div class="form-field">
         <label for="address">Address</label>
-        <input id="address" name="address" type="text" required value="<?php echo e($address); ?>">
+        <input id="address" name="address" type="text" required value="<?php echo $address; ?>">
       </div>
 
       <div class="form-row">
         <div class="form-field">
           <label for="contactnumber">Contact Number</label>
-          <input id="contactnumber" name="contactnumber" type="text" required value="<?php echo e($phone); ?>">
+          <input id="contactnumber" name="contactnumber" type="text" required value="<?php echo $phone; ?>">
         </div>
         <div class="form-field">
           <label for="email">Email</label>
-          <input id="email" name="email" type="email" required value="<?php echo e($email); ?>">
+          <input id="email" name="email" type="email" required value="<?php echo $email; ?>">
         </div>
       </div>
 
@@ -161,12 +167,9 @@ $address  = $buyer['buyer_address'] ?? '';
   </div>
 </div>
 
-<!-- Alert Banner (Initially hidden) -->
+<!-- ============ Alert Banner ============ -->
 <div id="alertBanner" class="alert-banner" style="display: none;">
-    <span id="alertMessage"></span> 
-    <!-- <button onclick="closeAlert()">×</button> -->
+  <span id="alertMessage"></span>
 </div>
 
-
-
-<script src="./scripts/navbar.js"></script>
+<script src="<?php echo $scriptPath; ?>"></script>

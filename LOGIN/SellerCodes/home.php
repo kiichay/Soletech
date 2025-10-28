@@ -133,7 +133,6 @@ $is_free = ($plan === 'Free');
                         $stock_in = $stock_in ?? ['item_quantity' => 0];
                         $out_delivery = $out_delivery ?? ['out_delivery' => 0];
                         $out_pickup = $out_pickup ?? ['out_pickup' => 0];
-                        $stockout_items = $stockout_items ?? [];
                         ?>
 
                         <div id="inventoryTable" class="tab-content inventory inventory-section">
@@ -215,27 +214,6 @@ $is_free = ($plan === 'Free');
                                         <span id="dead-stock-value" class="value-dead">
                                             ₱<?= number_format($inventory_stats['total_value'] * 0.05, 2) ?>
                                         </span>
-                                    </div>
-                                </div>
-
-                                <div class="inventory-block stockout-block">
-                                    <h3>Stockouts</h3>
-                                    <div id="stockouts-list" class="stockouts-list">
-                                        <?php if (empty($stockout_items)): ?>
-                                            <div class="stockouts-empty">No items out of stock</div>
-                                        <?php else: ?>
-                                            <?php foreach ($stockout_items as $index => $item): ?>
-                                                <div class="stockout-row <?= $index < count($stockout_items) - 1 ? 'stockout-border' : ''; ?>">
-                                                    <div>
-                                                        <div class="stockout-name"><?= htmlspecialchars($item['shoe_name']) ?></div>
-                                                        <div class="stockout-sku">SKU: <?= htmlspecialchars($item['sku'] ?? 'N/A') ?></div>
-                                                    </div>
-                                                    <div class="stockout-date">
-                                                        <?= !empty($item['created_at']) ? date('M j', strtotime($item['created_at'])) : '' ?>
-                                                    </div>
-                                                </div>
-                                            <?php endforeach; ?>
-                                        <?php endif; ?>
                                     </div>
                                 </div>
                             </div>

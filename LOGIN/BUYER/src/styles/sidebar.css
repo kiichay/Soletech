@@ -6,6 +6,26 @@ body {
   min-height: 100vh;
 }
 
+::-webkit-scrollbar {
+  width: 10px;
+  border-radius: 10px;
+}
+
+/* Track */
+::-webkit-scrollbar-track {
+  background: burlywood;
+}
+
+/* Handle */
+::-webkit-scrollbar-thumb {
+  background: #bf9261;
+}
+
+/* Handle on hover */
+::-webkit-scrollbar-thumb:hover {
+  background: #7e644898;
+}
+
 body::before {
   content: "";
   position: fixed;
@@ -70,7 +90,7 @@ body::before {
 }
 
 /* 3. Logo */
-.logo {
+/* .logo {
   margin-bottom: 2.5rem;
 }
 
@@ -78,7 +98,7 @@ body::before {
   display: block;
   margin: -3rem auto 2.5rem;
   max-width: 100%;
-}
+} */
 
 /* 4. Nav Links */
 nav {
@@ -97,11 +117,16 @@ nav {
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
   transition: background-color 0.2s ease;
+  /* Add explicit width and box-sizing to prevent layout shifts */
+  width: 100%;
+  box-sizing: border-box;
+  font-weight: 500;
 }
 
 .nav-link .icon {
   width: 1.25rem;
   height: auto;
+  flex-shrink: 0;
 }
 
 .nav-link:hover {
@@ -111,6 +136,24 @@ nav {
 .nav-link.active {
   background-color: #e7c9a9;
   color: #4b341e;
+  /* Ensure active state doesn't change font weight or size */
+  font-weight: 500;
+}
+
+.logo {
+  margin-bottom: 2.5rem;
+  /* Add explicit width to prevent logo from expanding */
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.logo img {
+  display: block;
+  margin: -3rem auto 2.5rem;
+  max-width: 100%;
+  /* Add max-width constraint to prevent logo from growing */
+  width: 100%;
+  max-width: 150px;
 }
 
 /* Hamburger Menu Button */
@@ -170,6 +213,14 @@ nav {
   padding-top: 80px;
   transition: margin-left 0.3s ease;
   min-height: 100vh;
+}
+
+.inbox_messages{
+  margin-left: 20%;
+  padding: 2rem;
+  padding-top: 80px;
+  transition: margin-left 0.3s ease;
+  min-height: 85vh;
 }
 
 /* 5. Mobile/Tablet Responsiveness */

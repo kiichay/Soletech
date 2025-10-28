@@ -26,8 +26,8 @@
     align-items: center;
     background: white;
     padding: 20px 30px;
-    width: 104.5%;
-    margin-left: -2%;
+    width: 83vw;
+    margin-left: 60px;
     margin-bottom: 15px;
     margin-top: -20px;
     box-shadow: 0 4px 15px rgba(0,0,0,0.05);
@@ -315,10 +315,10 @@
     padding: 25px;
     box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     overflow-y: auto;
-    max-height: 570px;
-    width: 100%;
+    max-height: 80vh;
+    width: 83vw;
     /* margin-top: -1%;*/
-    margin-left: 4px; 
+    margin-left: 60px; 
     display: flex;
     flex-direction: column;
 }
@@ -1811,6 +1811,17 @@ textarea:focus {
 /* Hide pagination when there's only one page or no items */
 .pagination-container.hidden {
     display: none;
+}
+@media (max-width: 1400px){
+    .page-header{
+        margin-left: 0px;
+        max-width: 100%;
+    }
+
+    .items-section{
+        margin-left: 0px;
+        width: 100%;
+    }
 }
 
 /* Mobile responsive pagination */

@@ -37,13 +37,16 @@ if (isset($_FILES['avatar']) && is_uploaded_file($_FILES['avatar']['tmp_name']))
   $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
   if (isset($allowed[$mime])) {
     $ext = $allowed[$mime];
-    $uploadDirFs = __DIR__ . '/../uploads/avatars/';
-    if (!is_dir($uploadDirFs)) { @mkdir($uploadDirFs, 0775, true); }
-    $filename = 'buyer_'.$buyer_id.'_'.date('Ymd_His').'_'.bin2hex(random_bytes(4)).'.'.$ext;
-    $destFs   = $uploadDirFs . $filename;
+    // Save to LOGIN/uploads folder
+    $uploadDirFs = __DIR__ . '/../../../uploads/';
+    if (!is_dir($uploadDirFs)) {
+      @mkdir($uploadDirFs, 0775, true);
+    }
+    $filename = 'buyer_' . $buyer_id . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+    $destFs = $uploadDirFs . $filename;
     if (move_uploaded_file($_FILES['avatar']['tmp_name'], $destFs)) {
-      // Path as seen by the browser from /src/ pages
-      $avatarPathForDB = './uploads/avatars/' . $filename;
+      // Path for browser (DB)
+      $avatarPathForDB = 'uploads/' . $filename;
     }
   }
 }
