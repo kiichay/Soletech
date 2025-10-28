@@ -134,14 +134,16 @@
 }
 
 #salesTable{
-    max-width: 450px;
+    max-width: 500px;
     width: fit-content;
     border-radius: 8px;
     background: #fbe9d0;
-    overflow-x: auto;
+    overflow: auto;
     border: 1px solid #deb887;
     border-collapse: separate;
     border-spacing: 0 5px;
+    height: fit-content;
+    max-height: 55vh;
 }
 #latest-Order td {
     white-space: nowrap;

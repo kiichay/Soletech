@@ -98,7 +98,7 @@ $pickup_location = null;
 // Fetch buyer's full name from database for ALL orders (pickup and delivery)
 if (!empty($buyer_id)) {
     $buyer_query = $conn->prepare("SELECT BUYER_FIRSTNAME, BUYER_LASTNAME FROM buyer WHERE BUYER_ID = ? LIMIT 1");
-    $buyer_query->bind_param("s", $buyer_id);
+    $buyer_query->bind_param("i", $buyer_id);
     $buyer_query->execute();
     $buyer_result = $buyer_query->get_result();
     
@@ -189,7 +189,7 @@ $conn->begin_transaction();
 try {
     // Get or create cart_id for this buyer
     $cart_id_query = $conn->prepare("SELECT cart_id FROM cart WHERE buyer_id = ? AND cart_status = 'Active' LIMIT 1");
-    $cart_id_query->bind_param("s", $buyer_id);
+    $cart_id_query->bind_param("i", $buyer_id);
     $cart_id_query->execute();
     $cart_result = $cart_id_query->get_result();
     
@@ -198,7 +198,7 @@ try {
         $cart_id = $cart_row['cart_id'];
     } else {
         $create_cart = $conn->prepare("INSERT INTO cart (buyer_id, cart_status, cart_created_at) VALUES (?, 'Active', NOW())");
-        $create_cart->bind_param("s", $buyer_id);
+        $create_cart->bind_param("i", $buyer_id);
         $create_cart->execute();
         $cart_id = $conn->insert_id;
         $create_cart->close();
@@ -266,7 +266,7 @@ try {
             cart_id, buyer_id, full_name, pickup_location, payment_method, subtotal, total, status
         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending')");
         
-        $stmt_checkout->bind_param("issssdd",
+        $stmt_checkout->bind_param("iisssdd",
             $cart_id, $buyer_id, $full_name, $pickup_location, $payment_method, $subtotal, $total
         );
     } else {
@@ -276,7 +276,7 @@ try {
         street_address, payment_method, subtotal, total, status
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')");
 
-    $stmt_checkout->bind_param("isssssssssdd",
+    $stmt_checkout->bind_param("iissssssssdd",
         $cart_id, $buyer_id, $full_name, $phone_number, $region, $province, $city, $barangay,
         $street_address, $payment_method, $subtotal, $total
     );
