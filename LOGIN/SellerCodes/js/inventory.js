@@ -52,7 +52,21 @@ function filterInventoryTable() {
         const itemStatus = row.dataset.status;
         
         const matchesSearch = itemName.includes(searchTerm);
-        const matchesStatus = statusFilter === 'all' || itemStatus === statusFilter;
+        // const matchesStatus = statusFilter === 'all' || itemStatus === statusFilter;
+
+        // -----new added
+        let matchesStatus = false;
+        if (searchTerm.trim() !== '') {
+            matchesStatus = true;
+        } else {
+            if (statusFilter === 'all') {
+                matchesStatus = itemStatus === 'in-stock' || itemStatus === 'out-of-stock';
+            } else if (statusFilter === 'inactive') {
+                matchesStatus = itemStatus === 'inactive';
+            } else {
+                matchesStatus = itemStatus === statusFilter;
+            }
+        }
 
         if (matchesSearch && matchesStatus) {
             row.style.display = '';

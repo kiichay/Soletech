@@ -30,6 +30,10 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
                     </div>
                     <h3 class="profile-username" id="profileUsername"><?= $_SESSION['username'] ?></h3>
                     <p class="profile-contact" id="profileContact">Loading...</p>
+
+                    <button class="btn btn-danger deactivate-account-btn" onclick="openDeactivateAccountModal()">
+                        <i class="fas fa-user-slash"></i> Deactivate Account
+                    </button>
                 </div>
 
                 <!-- Right side - Profile Information -->
@@ -155,5 +159,28 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
                 <button type="submit" class="btn btn-primary">Save Changes</button>
             </div>
         </form>
+    </div>
+</div>
+
+<!-- Deactivate Account Confirmation Modal -->
+<div id="deactivateAccountModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Deactivate Account</h2>
+            <button class="modal-close" onclick="closeDeactivateAccountModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <div class="modal-body">
+            <p style="margin-bottom: 20px;">Are you sure you want to deactivate your account? This action may be irreversible.</p>
+            
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeDeactivateAccountModal()">Cancel</button>
+                <button type="button" class="btn btn-danger" onclick="confirmDeactivateAccount()">
+                    <i class="fas fa-user-slash"></i> Deactivate
+                </button>
+            </div>
+        </div>
     </div>
 </div>

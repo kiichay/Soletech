@@ -1,5 +1,5 @@
 <?php
-// seller-shop-.php - AREA
+// shop-seller.php - connected to seller-shop.php
 
 session_start();
 
@@ -93,29 +93,27 @@ try {
         default => 'ORDER BY i.shoe_id DESC'
     };
     
-    // ===== EXCLUDE SOLD OUT WITH ZERO SALES - SIMPLIFIED =====
-    // Get all products first with sales data
+    // ===== GET ALL ACTIVE PRODUCTS (NO FILTERING) =====
     $base_sql = "
         SELECT i.shoe_id,
+               i.shoe_name,
                i.shoe_stock,
                COALESCE(SUM(CASE WHEN c.status = 'Completed-Order' THEN ci.quantity ELSE 0 END), 0) AS total_sales_quantity
         FROM items i
         LEFT JOIN checkout_items ci ON i.shoe_id = ci.product_id
         LEFT JOIN checkout c ON ci.checkout_id = c.checkout_id
         $where_clause
-        GROUP BY i.shoe_id
+        GROUP BY i.shoe_id, i.shoe_name, i.shoe_stock
     ";
     
     $base_stmt = $pdo->prepare($base_sql);
     $base_stmt->execute($params);
     $all_items = $base_stmt->fetchAll(PDO::FETCH_ASSOC);
     
-    // Filter out: stock = 0 AND sales = 0
+    // ===== NO FILTERING - INCLUDE ALL ITEMS =====
     $valid_shoe_ids = [];
     foreach ($all_items as $item) {
-        if ($item['shoe_stock'] > 0 || $item['total_sales_quantity'] > 0) {
-            $valid_shoe_ids[] = $item['shoe_id'];
-        }
+        $valid_shoe_ids[] = $item['shoe_id'];
     }
     
     // Calculate total valid products
@@ -182,7 +180,7 @@ try {
     $categories_stmt->execute([$seller_id]);
     $categories = $categories_stmt->fetchAll(PDO::FETCH_COLUMN);
     
-    // Count total products by this seller
+    // Count total products by this seller (ALL active items)
     $total_seller_products_stmt = $pdo->prepare("
         SELECT COUNT(*) 
         FROM items 

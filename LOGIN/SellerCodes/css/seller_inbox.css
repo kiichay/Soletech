@@ -561,3 +561,302 @@ body {
         padding: 7px 10px;
     }
 }
+
+/* ==================== PROFILE MODAL FIX - FORCE OVERRIDE ==================== */
+
+/* Base modal overlay */
+.modal-overlay {
+    display: none !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background-color: rgba(0, 0, 0, 0.6) !important;
+    z-index: 9999 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    backdrop-filter: blur(2px) !important;
+    -webkit-backdrop-filter: blur(2px) !important;
+    animation: fadeIn 0.3s ease-out !important;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* Show modal when not hidden */
+.modal-overlay:not(.hidden) {
+    display: flex !important;
+}
+
+/* Modal content container */
+.modal-overlay .modal-content {
+    background-color: white !important;
+    border-radius: 15px !important;
+    max-width: 900px !important;
+    width: 90% !important;
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2) !important;
+    position: relative !important;
+    z-index: 10000 !important;
+    animation: slideUp 0.3s ease-out !important;
+    padding: 0 !important;
+}
+
+@keyframes slideUp {
+    from { 
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to { 
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Profile specific modals */
+#profileModal,
+#editProfileModal {
+    z-index: 9999 !important;
+}
+
+#profileModal .modal-content,
+#editProfileModal .modal-content {
+    z-index: 10000 !important;
+}
+
+/* Close button - improved styling */
+.modal-overlay .modal-close {
+    position: absolute !important;
+    top: 15px !important;
+    right: 15px !important;
+    background: rgba(139, 69, 19, 0.1) !important;
+    border: none !important;
+    font-size: 18px !important;
+    color: #8B4513 !important;
+    cursor: pointer !important;
+    padding: 8px !important;
+    border-radius: 50% !important;
+    width: 36px !important;
+    height: 36px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 10001 !important;
+    transition: all 0.2s ease !important;
+}
+
+.modal-overlay .modal-close:hover {
+    background: rgba(139, 69, 19, 0.2) !important;
+    transform: scale(1.1) !important;
+}
+
+/* Modal header */
+.modal-overlay .modal-header {
+    padding: 25px 30px 0 30px !important;
+    border-bottom: 1px solid #f0f0f0 !important;
+    position: relative !important;
+    margin-bottom: 5px !important;
+    padding-bottom: 20px !important;
+}
+
+.modal-overlay .modal-header h2,
+.modal-overlay .modal-header h3 {
+    margin: 0 !important;
+    font-size: 20px !important;
+    font-weight: 600 !important;
+    color: #333 !important;
+}
+
+/* Modal body */
+.modal-overlay .modal-body {
+    padding: 0 30px 20px !important;
+}
+
+/* Form styles - IMPROVED to match myitems.css */
+.modal-overlay .form-group {
+    margin-bottom: 20px !important;
+}
+
+.modal-overlay .form-label {
+    display: block !important;
+    margin-bottom: 8px !important;
+    font-weight: 600 !important;
+    color: #333 !important;
+    font-size: 13px !important;
+    text-transform: uppercase !important;
+}
+
+.modal-overlay .form-input,
+.modal-overlay .item-form input[type="text"],
+.modal-overlay .item-form input[type="email"],
+.modal-overlay .item-form input[type="password"],
+.modal-overlay .item-form textarea {
+    width: 100% !important;
+    padding: 12px 16px !important;
+    border: 2px solid #f0f0f0 !important;
+    border-radius: 10px !important;
+    background: #fafafa !important;
+    font-size: 14px !important;
+    font-family: 'Poppins', sans-serif !important;
+    transition: all 0.3s ease !important;
+    box-sizing: border-box !important;
+}
+
+.modal-overlay .form-input:focus,
+.modal-overlay .item-form input:focus,
+.modal-overlay .item-form textarea:focus {
+    outline: none !important;
+    border-color: #8B4513 !important;
+    background: white !important;
+    box-shadow: 0 0 0 3px rgba(139, 69, 19, 0.1) !important;
+}
+
+.modal-overlay textarea.form-input,
+.modal-overlay .item-form textarea {
+    resize: vertical !important;
+    min-height: 80px !important;
+}
+
+/* Form row for side-by-side inputs */
+.modal-overlay .form-row {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 20px !important;
+}
+
+/* Form hints */
+.modal-overlay .form-hint {
+    display: block !important;
+    font-size: 12px !important;
+    color: #6b7280 !important;
+    margin-top: 5px !important;
+}
+
+/* Form section divider */
+.modal-overlay .form-section-divider {
+    margin: 30px 0 20px 0 !important;
+    padding-top: 20px !important;
+    border-top: 2px solid #e5e7eb !important;
+}
+
+.modal-overlay .section-title {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    color: #1f2937 !important;
+    margin-bottom: 5px !important;
+}
+
+.modal-overlay .section-description {
+    font-size: 13px !important;
+    color: #6b7280 !important;
+    margin: 0 !important;
+}
+
+/* Password input wrapper */
+.modal-overlay .password-input-wrapper {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.modal-overlay .password-input-wrapper input {
+    padding-right: 45px !important;
+}
+
+.modal-overlay .toggle-password {
+    position: absolute !important;
+    right: 10px !important;
+    background: none !important;
+    border: none !important;
+    cursor: pointer !important;
+    color: #666 !important;
+    padding: 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.modal-overlay .toggle-password:hover {
+    color: #333 !important;
+}
+
+/* Form actions */
+.modal-overlay .form-actions {
+    padding: 20px 30px 30px !important;
+    border-top: 1px solid #f0f0f0 !important;
+    margin-top: 30px !important;
+    display: flex !important;
+    gap: 15px !important;
+    justify-content: flex-end !important;
+}
+
+/* Buttons - IMPROVED styling */
+.modal-overlay .btn {
+    padding: 10px 20px !important;
+    border: none !important;
+    border-radius: 8px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.3s ease !important;
+    font-family: 'Poppins', sans-serif !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+}
+
+.modal-overlay .btn-primary {
+    background: linear-gradient(135deg, #8B4513, #A0522D) !important;
+    color: white !important;
+    padding: 12px 24px !important;
+}
+
+.modal-overlay .btn-primary:hover {
+    background: linear-gradient(135deg, #A0522D, #8B4513) !important;
+    transform: translateY(-1px) !important;
+}
+
+.modal-overlay .btn-secondary {
+    background: #f5f5f5 !important;
+    color: #666 !important;
+    padding: 12px 24px !important;
+}
+
+.modal-overlay .btn-secondary:hover {
+    background: #e0e0e0 !important;
+}
+
+/* Responsive adjustments for modal on mobile */
+@media (max-width: 768px) {
+    .modal-overlay .modal-content {
+        width: 95% !important;
+        max-height: 95vh !important;
+    }
+    
+    .modal-overlay .modal-body {
+        padding: 0 20px 15px !important;
+    }
+    
+    .modal-overlay .modal-header {
+        padding: 20px !important;
+    }
+    
+    .modal-overlay .form-actions {
+        padding: 15px 20px 20px !important;
+        flex-direction: column !important;
+    }
+    
+    .modal-overlay .form-row {
+        grid-template-columns: 1fr !important;
+    }
+    
+    .modal-overlay .btn-primary,
+    .modal-overlay .btn-secondary {
+        width: 100% !important;
+        justify-content: center !important;
+    }
+}

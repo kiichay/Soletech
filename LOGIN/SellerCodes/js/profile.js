@@ -367,3 +367,53 @@ document.addEventListener('DOMContentLoaded', function() {
     console.log('Profile modal element exists:', !!document.getElementById('profileModal'));
     console.log('Edit profile modal element exists:', !!document.getElementById('editProfileModal'));
 });
+
+function openDeactivateAccountModal() {
+    // Add your deactivation confirmation modal logic here
+    if (confirm('Are you sure you want to deactivate your account? This action may be irreversible.')) {
+        // Proceed with account deactivation
+        // You can implement your deactivation logic here
+        console.log('Account deactivation confirmed');
+    }
+}
+
+function openDeactivateAccountModal() {
+    const modal = document.getElementById('deactivateAccountModal');
+    if (modal) {
+        modal.classList.remove('hidden');
+    }
+}
+
+function closeDeactivateAccountModal() {
+    const modal = document.getElementById('deactivateAccountModal');
+    if (modal) {
+        modal.classList.add('hidden');
+    }
+}
+
+function confirmDeactivateAccount() {
+    // TODO: Add your account deactivation logic here
+    // Example AJAX call to backend:
+    /*
+    fetch('deactivate_account.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'deactivate' })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Account deactivated successfully');
+            window.location.href = '/LOGIN/logout.php';
+        } else {
+            alert('Failed to deactivate account');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred');
+    });
+    */
+    
+    closeDeactivateAccountModal();
+}

@@ -377,7 +377,8 @@ $is_free = ($plan === 'Free');
                             <h2>Items</h2>
                             <div class="table-filters">
                                 <select id="statusFilter" class="filter-select">
-                                    <option value="all">All Items</option>
+                                    <option value="all">Active Items</option>
+                                    <option value="inactive">Inactive Items</option>
                                     <option value="in-stock">In Stock</option>
                                     <option value="out-of-stock">Out of Stock</option>
                                 </select>
@@ -450,6 +451,48 @@ $is_free = ($plan === 'Free');
                                             </td>
                                         </tr>
                                     <?php endif; ?>
+                                    <!-- Inactive items for filter -->
+                                    <?php 
+                                    $inactiveItems = array_filter($allItems, function ($item) {
+                                        return strtolower($item['shoe_status']) === 'inactive';
+                                    });
+                                    ?>
+                                    <?php foreach ($inactiveItems as $item): ?>
+                                        <?php
+                                        $images = json_decode($item['shoe_image'], true) ?: [];
+                                        $firstImage = !empty($images) ? $images[0] : 'images/placeholder.jpg';
+                                        ?>
+                                        <tr class="inventory-row"
+                                            data-status="inactive"
+                                            data-stock="<?php echo $item['shoe_stock']; ?>"
+                                            data-name="<?php echo strtolower($item['shoe_name']); ?>"
+                                            style="display: none;">
+                                            <td>
+                                                <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['shoe_name']); ?>" class="item-thumbnail">
+                                            </td>
+                                            <td class="item-name"><?php echo htmlspecialchars($item['shoe_name']); ?></td>
+                                            <td>#<?php echo str_pad($item['shoe_id'], 4, '0', STR_PAD_LEFT); ?></td>
+                                            <td><?php echo ucfirst($item['shoe_category']); ?></td>
+                                            <td>₱<?php echo number_format($item['shoe_price'], 2); ?></td>
+                                            <td>
+                                                <span class="stock-quantity">
+                                                    <?php echo $item['shoe_stock']; ?> pcs
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="sold-quantity">
+                                                    <?php echo $item['shoe_sold']; ?> pcs
+                                                </span>
+                                            </td>
+                                            <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td>
+                                            <td>
+                                                <span class="status-badge inactive">Inactive</span>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted" style="font-size: 0.9em;">Inactive</span>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
                                 </tbody>
                             </table>
                         </div>
