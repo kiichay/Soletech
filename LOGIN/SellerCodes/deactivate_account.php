@@ -35,7 +35,7 @@ $seller_id = $_SESSION['user_id'];
 $passwordInput = $input['password'];
 
 try {
-    // Verify password (plain text comparison)
+    // Verify password
     $stmt = $pdo->prepare("SELECT seller_password FROM seller WHERE seller_id = ?");
     $stmt->execute([$seller_id]);
     $seller = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -51,41 +51,41 @@ try {
         exit;
     }
     
-    // Check if seller already has an active deactivation record
-    $checkStmt = $pdo->prepare("
-        SELECT account_status_id 
-        FROM status_account 
-        WHERE seller_id = ? AND status = 'Inactive' 
-        ORDER BY status_date DESC 
-        LIMIT 1
-    ");
-    $checkStmt->execute([$seller_id]);
-    $existingRecord = $checkStmt->fetch(PDO::FETCH_ASSOC);
+    // Begin transaction
+    $pdo->beginTransaction();
     
-    if ($existingRecord) {
-        echo json_encode(['success' => false, 'error' => 'Account is already deactivated']);
-        exit;
+    try {
+        // Update seller account_status to 'Inactive'
+        $updateStmt = $pdo->prepare("UPDATE seller SET account_status = 'Inactive' WHERE seller_id = ?");
+        $updateStmt->execute([$seller_id]);
+        
+        // Insert deactivation record into status_account for tracking
+        $trackStmt = $pdo->prepare("
+            INSERT INTO status_account (status, status_date, seller_id, buyer_id) 
+            VALUES ('Inactive', NOW(), ?, NULL)
+        ");
+        $trackStmt->execute([$seller_id]);
+        
+        // Commit transaction
+        $pdo->commit();
+        
+        // Get the inserted account_status_id
+        $account_status_id = $pdo->lastInsertId();
+        
+        // Clear session
+        session_destroy();
+        
+        echo json_encode([
+            'success' => true,
+            'message' => 'Your account has been deactivated successfully. You can reactivate it by logging in again.',
+            'account_status_id' => $account_status_id
+        ]);
+        
+    } catch (Exception $e) {
+        // Rollback on error
+        $pdo->rollback();
+        throw $e;
     }
-    
-    // Insert deactivation record into status_account table
-    // Use NULL for buyer_id since this is a seller deactivation
-    $stmt = $pdo->prepare("
-        INSERT INTO status_account (status, status_date, seller_id, buyer_id) 
-        VALUES ('Inactive', NOW(), ?, NULL)
-    ");
-    $stmt->execute([$seller_id]);
-    
-    // Get the inserted account_status_id
-    $account_status_id = $pdo->lastInsertId();
-    
-    // Clear session
-    session_destroy();
-    
-    echo json_encode([
-        'success' => true,
-        'message' => 'Your account has been deactivated successfully. You can reactivate it by logging in again.',
-        'account_status_id' => $account_status_id
-    ]);
     
 } catch (Exception $e) {
     error_log("Deactivation error: " . $e->getMessage());
