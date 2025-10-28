@@ -45,6 +45,8 @@ $is_free = ($plan === 'Free');
 </head>
 
 <body>
+    <?php include 'welcome_back_notification.php'; ?>
+    
     <div class="app-container">
 
         <?php include $_SERVER['DOCUMENT_ROOT'] . '/LOGIN/chatbot_widget.php'; ?>

@@ -2418,6 +2418,91 @@ textarea:focus {
     }
 }
 
+/* Welcome Back Notification Styles */
+.welcome-back-notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 10000;
+    animation: slideInRight 0.3s ease-out;
+}
+
+.welcome-back-content {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 20px 25px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    min-width: 350px;
+    max-width: 500px;
+}
+
+.welcome-back-content i.fa-check-circle {
+    font-size: 32px;
+    color: #4ade80;
+    flex-shrink: 0;
+}
+
+.welcome-back-text {
+    flex: 1;
+}
+
+.welcome-back-text h3 {
+    margin: 0 0 5px 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.welcome-back-text p {
+    margin: 0;
+    font-size: 14px;
+    opacity: 0.9;
+}
+
+.welcome-back-close {
+    background: rgba(255, 255, 255, 0.2);
+    border: none;
+    color: white;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+    flex-shrink: 0;
+}
+
+.welcome-back-close:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateX(400px);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@media (max-width: 768px) {
+    .welcome-back-notification {
+        top: 10px;
+        right: 10px;
+        left: 10px;
+    }
+    
+    .welcome-back-content {
+        min-width: auto;
+    }
+}
 
 
 

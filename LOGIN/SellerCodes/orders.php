@@ -308,7 +308,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $stmt->execute([$checkout_id]);
 
                     // 2) Fetch checkout row (payment method, paymethod_date, buyer_id)
-                    $checkPayment = $conn->prepare("SELECT payment_method, paymethod_date, buyer_id FROM checkout WHERE checkout_id = ?");
+                    $checkPayment = $conn->prepare("SELECT payment_method, paymethod_date, buyer_id \ checkout WHERE checkout_id = ?");
                     $checkPayment->execute([$checkout_id]);
                     $checkoutRow = $checkPayment->fetch(PDO::FETCH_ASSOC);
 

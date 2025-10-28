@@ -3,16 +3,13 @@
     max-width: 800px !important;
     width: 90% !important;
 }
-
 .profile-body {
     padding: 30px;
 }
-
 .profile-container {
     display: flex;
     gap: 40px;
 }
-
 .profile-left {
     flex: 0 0 280px;
     display: flex;
@@ -20,14 +17,12 @@
     align-items: center;
     text-align: center;
 }
-
 .profile-image-container {
     position: relative;
     width: 180px;
     height: 180px;
     margin-bottom: 20px;
 }
-
 .profile-image-large {
     width: 100%;
     height: 100%;
@@ -36,7 +31,6 @@
     border: 4px solid #8B4513;
     box-shadow: 0 4px 15px rgba(0,0,0,0.2);
 }
-
 .change-photo-btn {
     position: absolute;
     bottom: 10px;
@@ -54,22 +48,37 @@
     transition: all 0.3s ease;
     box-shadow: 0 2px 8px rgba(0,0,0,0.2);
 }
-
 .change-photo-btn:hover {
     background: #A0522D;
     transform: scale(1.1);
 }
-
 .profile-username {
     font-size: 24px;
     font-weight: 600;
     color: #333;
     margin: 10px 0 5px 0;
 }
-
 .profile-contact {
     color: #666;
     font-size: 14px;
+    margin-bottom: 20px;
+}
+
+/* Deactivate Account Button */
+.deactivate-account-btn {
+    margin-top: 20px;
+    width: 100%;
+    padding: 12px 24px;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+}
+
+.deactivate-account-btn:hover {
+    background: #c82333;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
 }
 
 .profile-right {
@@ -77,17 +86,14 @@
     display: flex;
     flex-direction: column;
 }
-
 .profile-info-section {
     background: #f8f9fa;
     border-radius: 12px;
     padding: 25px;
 }
-
 .info-group {
     margin-bottom: 20px;
 }
-
 .info-label {
     display: block;
     font-size: 14px;
@@ -95,7 +101,6 @@
     color: #555;
     margin-bottom: 8px;
 }
-
 .info-value {
     font-size: 16px;
     color: #333;
@@ -104,12 +109,58 @@
     border-radius: 8px;
     border: 1px solid #e0e0e0;
 }
-
 .edit-profile-btn {
     margin-top: 20px;
     width: 100%;
     padding: 12px 24px;
     font-size: 16px;
+}
+
+/* Deactivate Modal Styles */
+#deactivateAccountModal .modal-body {
+    padding: 20px 30px;
+}
+
+#deactivateAccountModal .modal-body p {
+    font-size: 16px;
+    color: #555;
+    line-height: 1.6;
+}
+
+#deactivateAccountModal .form-actions {
+    margin-top: 30px;
+    display: flex;
+    gap: 15px;
+    justify-content: flex-end;
+}
+
+#deactivateAccountModal .btn {
+    padding: 10px 24px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+#deactivateAccountModal .btn-secondary {
+    background: #6c757d;
+    color: white;
+    border: none;
+}
+
+#deactivateAccountModal .btn-secondary:hover {
+    background: #5a6268;
+}
+
+#deactivateAccountModal .btn-danger {
+    background: #dc3545;
+    color: white;
+    border: none;
+}
+
+#deactivateAccountModal .btn-danger:hover {
+    background: #c82333;
 }
 
 /* Responsive Design */
@@ -127,7 +178,6 @@
         width: 95% !important;
     }
 }
-
 @media (max-width: 480px) {
     .profile-image-container {
         width: 150px;
@@ -142,18 +192,15 @@
         padding: 20px;
     }
 }
-
 /* Password input wrapper */
 .password-input-wrapper {
     position: relative;
     display: flex;
     align-items: center;
 }
-
 .password-input-wrapper input {
     padding-right: 45px;
 }
-
 .toggle-password {
     position: absolute;
     right: 10px;
@@ -166,31 +213,26 @@
     align-items: center;
     justify-content: center;
 }
-
 .toggle-password:hover {
     color: #333;
 }
-
 /* Form section divider */
 .form-section-divider {
     margin: 30px 0 20px 0;
     padding-top: 20px;
     border-top: 2px solid #e5e7eb;
 }
-
 .section-title {
     font-size: 16px;
     font-weight: 600;
     color: #1f2937;
     margin-bottom: 5px;
 }
-
 .section-description {
     font-size: 13px;
     color: #6b7280;
     margin: 0;
 }
-
 /* Form hints */
 .form-hint {
     display: block;
@@ -198,14 +240,12 @@
     color: #6b7280;
     margin-top: 5px;
 }
-
 /* Form row for side-by-side inputs */
 .form-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 15px;
 }
-
 @media (max-width: 768px) {
     .form-row {
         grid-template-columns: 1fr;

@@ -368,52 +368,104 @@ document.addEventListener('DOMContentLoaded', function() {
     console.log('Edit profile modal element exists:', !!document.getElementById('editProfileModal'));
 });
 
+// Deactivate Account Functions
 function openDeactivateAccountModal() {
-    // Add your deactivation confirmation modal logic here
-    if (confirm('Are you sure you want to deactivate your account? This action may be irreversible.')) {
-        // Proceed with account deactivation
-        // You can implement your deactivation logic here
-        console.log('Account deactivation confirmed');
-    }
-}
-
-function openDeactivateAccountModal() {
+    console.log('Opening deactivate account modal');
+    
+    // Close profile modal first
+    closeProfileModal();
+    
     const modal = document.getElementById('deactivateAccountModal');
     if (modal) {
         modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        
+        // Clear password field
+        const passwordField = document.getElementById('deactivatePassword');
+        if (passwordField) {
+            passwordField.value = '';
+        }
     }
 }
 
 function closeDeactivateAccountModal() {
+    console.log('Closing deactivate account modal');
+    
     const modal = document.getElementById('deactivateAccountModal');
     if (modal) {
         modal.classList.add('hidden');
+        document.body.style.overflow = '';
+        
+        // Clear password field
+        const passwordField = document.getElementById('deactivatePassword');
+        if (passwordField) {
+            passwordField.value = '';
+        }
     }
 }
 
-function confirmDeactivateAccount() {
-    // TODO: Add your account deactivation logic here
-    // Example AJAX call to backend:
-    /*
+function confirmDeactivateAccount(event) {
+    event.preventDefault();
+    console.log('Confirming account deactivation...');
+    
+    const passwordField = document.getElementById('deactivatePassword');
+    const password = passwordField ? passwordField.value.trim() : '';
+    
+    if (!password) {
+        showNotification('Please enter your password', 'error');
+        return;
+    }
+    
+    // Get submit button
+    const form = event.target;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalBtnText = submitBtn.innerHTML;
+    
+    // Disable button and show loading
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Deactivating...';
+    
+    // Send deactivation request
     fetch('deactivate_account.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'deactivate' })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('Account deactivated successfully');
-            window.location.href = '/LOGIN/logout.php';
-        } else {
-            alert('Failed to deactivate account');
+        body: JSON.stringify({ password: password })
+        })
+        .then(response => {
+        console.log('Deactivation response status:', response.status);
+        return response.text(); // Change from .json() to .text() to see the raw response
+        })
+        .then(result => {
+        console.log('Deactivation raw result:', result); // Log raw response
+        try {
+            const jsonResult = JSON.parse(result); // Try parsing the response as JSON
+            console.log('Deactivation result:', jsonResult);
+            if (jsonResult.success) {
+            alert(jsonResult.message || 'Your account has been deactivated. You can reactivate it by logging in at any time.');
+            window.location.href = '/LOGIN/login.php';
+            } else {
+            showNotification(jsonResult.error || 'Failed to deactivate account', 'error');
+            }
+        } catch (error) {
+            console.error('Error parsing JSON:', error);
+            showNotification('Failed to parse server response. Please check the server or try again later.', 'error');
         }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred');
+        })
+        .catch(error => {
+        console.error('Error deactivating account:', error);
+        showNotification('Error deactivating account. Please try again.', 'error');
     });
-    */
+
+}
+
+// Add notification helper if not exists
+function showNotification(message, type = 'info') {
+    // Check if notification function exists
+    if (typeof window.showNotification === 'function') {
+        window.showNotification(message, type);
+        return;
+    }
     
-    closeDeactivateAccountModal();
+    // Fallback to alert
+    alert(message);
 }
