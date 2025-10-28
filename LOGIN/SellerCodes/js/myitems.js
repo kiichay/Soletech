@@ -2239,8 +2239,8 @@ function closeAlert(alertId) {
 /**
  * Show notification to user
  */
-function showNotification(message, type = 'info', duration = 3000) {
-    // Remove existing notifications of the same type to prevent stacking
+function showNotification(message, type = 'info', duration = 5000) {
+    // Remove existing notifications
     const existingNotifications = document.querySelectorAll(`.notification-${type}`);
     existingNotifications.forEach(notification => {
         if (notification.parentElement) {

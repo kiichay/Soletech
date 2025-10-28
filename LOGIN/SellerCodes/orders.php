@@ -244,7 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         error_log("Buyer notification creation error: " . $e->getMessage());
                     }
 
-                    echo json_encode(['success' => true, 'message' => 'Order accepted and inventory updated']);
+                    echo json_encode(['success' => true, 'message' => 'Order accepted']);
                 } catch (Exception $e) {
                     // Rollback transaction on error
                     $conn->rollback();

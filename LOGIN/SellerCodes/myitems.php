@@ -488,27 +488,19 @@ $is_free = ($plan === 'Free');
 
                 <!-- Alert Messages -->
                 <?php if (isset($success)): ?>
-                    <div class="alert alert-success" id="successAlert">
-                        <div class="alert-content">
-                            <i class="fas fa-check-circle"></i>
-                            <span><?php echo $success; ?></span>
-                        </div>
-                        <button class="alert-close" onclick="closeAlert('successAlert')">
-                            <i class="fas fa-times"></i>
-                        </button>
-                    </div>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function() {
+                            showNotification('<?php echo addslashes($success); ?>', 'success', 5000);
+                        });
+                    </script>
                 <?php endif; ?>
 
                 <?php if (isset($error)): ?>
-                    <div class="alert alert-error" id="errorAlert">
-                        <div class="alert-content">
-                            <i class="fas fa-exclamation-circle"></i>
-                            <span><?php echo $error; ?></span>
-                        </div>
-                        <button class="alert-close" onclick="closeAlert('errorAlert')">
-                            <i class="fas fa-times"></i>
-                        </button>
-                    </div>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function() {
+                            showNotification('<?php echo addslashes($error); ?>', 'error', 5000);
+                        });
+                    </script>
                 <?php endif; ?>
 
                 <!-- Items List -->
