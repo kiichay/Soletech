@@ -1733,10 +1733,10 @@ textarea:focus {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 10px;
+    width: 20px;
+    height: 20px;
     border: none;
-    border-radius: 50%;
+    border-radius: 10%;
     background: transparent;
     color: #666;
     cursor: pointer;
@@ -2418,135 +2418,3 @@ textarea:focus {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-/* Additional styles for My Items page
-
-/* Custom scrollbar for modal */
-/* .max-h-\[90vh\]::-webkit-scrollbar {
-    width: 6px;
-}
-
-.max-h-\[90vh\]::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 3px;
-}
-
-.max-h-\[90vh\]::-webkit-scrollbar-thumb {
-    background: #c1c1c1;
-    border-radius: 3px;
-}
-
-.max-h-\[90vh\]::-webkit-scrollbar-thumb:hover {
-    background: #a1a1a1;
-} */
-
-/* Animation for modal */
-/* .modal-overlay {
-    animation: fadeIn 0.3s ease-out;
-}
-
-@keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-.card-hover {
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.card-hover:hover {
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
-} */
-
-/* Color option hover effects */
-/* .color-option:hover {
-    transform: scale(1.1);
-    transition: transform 0.2s ease;
-}
-
-.size-option {
-    transition: all 0.2s ease;
-    transform: scale(1);
-}
-
-.size-option:hover {
-    transform: scale(1.05);
-    border-color: #8B4513;
-}
-
-.size-option.selected {
-    transform: scale(1.05);
-    box-shadow: 0 2px 4px rgba(139, 69, 19, 0.3);
-}
-
-.image-preview {
-    transition: opacity 0.2s ease;
-}
-
-.image-preview:hover {
-    opacity: 0.8;
-}
-
-button {
-    transition: all 0.2s ease;
-}
-
-button:hover {
-    transform: translateY(-1px);
-}
-
-button:active {
-    transform: translateY(0);
-} */
-
-/* Form input focus states */
-/* input:focus, select:focus, textarea:focus {
-    box-shadow: 0 0 0 3px rgba(255, 193, 7, 0.1);
-} */
-
-/* Empty state animation */
-/* .fa-box-open {
-    animation: float 3s ease-in-out infinite;
-} */
-
-/* @keyframes float {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-10px); }
-} */
-
-/* Loading states */
-/* .loading {
-    opacity: 0.6;
-    pointer-events: none;
-} */
-
-/* Responsive adjustments */
-/* @media (max-width: 768px) {
-    .grid-cols-3 {
-        grid-template-columns: repeat(2, 1fr);
-    }
-    
-    .max-w-md {
-        max-width: 95%;
-        margin: 0 auto;
-    }
-} */
-
-/* Print styles */
-/* @media print {
-    .modal-overlay,
-    button,
-    .search-container {
-        display: none !important;
-    }
-}  */

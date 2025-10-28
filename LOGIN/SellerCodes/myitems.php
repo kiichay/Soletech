@@ -191,7 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// Handle update with wholesale tiers
+// Handle update
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_item') {
     try {
         // Convert hex colors to color names
@@ -254,6 +254,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0777, true);
             }
+            //new added
+            $fileCount = count($_FILES['images']['name']);
 
             for ($i = 0; $i < count($_FILES['images']['name']) && $i < 9; $i++) {
                 if ($_FILES['images']['error'][$i] === UPLOAD_ERR_OK) {
