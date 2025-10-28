@@ -653,6 +653,235 @@ background-color: #9b724c;
       box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
     }
 
+    /* Receipt Modal Styles */
+.receipt-modal-content {
+    max-width: 600px;
+    width: 90%;
+}
+
+.receipt-order-summary {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 24px;
+    border: 1px solid #e9ecef;
+}
+
+.receipt-detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.receipt-detail-row:last-child {
+    border-bottom: none;
+}
+
+.receipt-label {
+    font-weight: 600;
+    color: #495057;
+    font-size: 14px;
+}
+
+.receipt-value {
+    font-weight: 700;
+    color: #212529;
+    font-size: 15px;
+}
+
+.receipt-upload-container {
+    background: #fff;
+    border-radius: 8px;
+    padding: 20px;
+}
+
+.receipt-upload-header {
+    text-align: center;
+    margin-bottom: 24px;
+}
+
+.receipt-upload-header h4 {
+    color: #28a745;
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0 0 8px 0;
+}
+
+.receipt-upload-header p {
+    color: #6c757d;
+    font-size: 13px;
+    margin: 0;
+}
+
+.receipt-upload-section {
+    border: 2px dashed #28a745;
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    background: #f8fff9;
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.receipt-upload-section:hover {
+    background: #e8f8ea;
+    border-color: #1e7e34;
+}
+
+.receipt-upload-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+}
+
+.receipt-upload-icon {
+    font-size: 48px;
+    color: #28a745;
+}
+
+.receipt-upload-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.receipt-upload-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #28a745;
+}
+
+.receipt-upload-subtitle {
+    font-size: 12px;
+    color: #6c757d;
+}
+
+.receipt-image-container {
+    position: relative;
+    border: 2px solid #28a745;
+    border-radius: 12px;
+    padding: 16px;
+    background: #fff;
+}
+
+.receipt-image-preview {
+    width: 100%;
+    max-height: 200px;
+    object-fit: contain;
+    border-radius: 8px;
+    display: block;
+    margin: 0 auto;
+}
+
+.receipt-remove-btn {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px;
+    background: #dc3545;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+
+.receipt-remove-btn:hover {
+    background: #c82333;
+}
+
+.receipt-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 16px;
+    padding: 12px;
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #856404;
+}
+
+/* Existing Receipt Display Styles */
+.receipt-existing-container {
+    border: 2px solid #28a745;
+    border-radius: 12px;
+    padding: 16px;
+    background: #f8fff9;
+}
+
+.receipt-uploaded-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: #d4edda;
+    border: 1px solid #c3e6cb;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 16px;
+}
+
+.receipt-uploaded-text {
+    text-align: center;
+    color: #155724;
+    font-size: 13px;
+    margin-top: 12px;
+    padding: 10px;
+    background: #d4edda;
+    border-radius: 6px;
+    line-height: 1.5;
+}
+
+.btn-submit-receipt[style*="display: none"] {
+    display: none !important;
+}
+
+.btn-submit-receipt {
+    width: 100%;
+    padding: 14px;
+    background: #28a745;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+
+.btn-submit-receipt:hover {
+    background: #218838;
+}
+
+.btn-submit-receipt:disabled {
+    background: #6c757d;
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .receipt-modal-content {
+        width: 95%;
+        max-width: none;
+    }
+
+    .receipt-upload-section {
+        padding: 30px 15px;
+    }
+
+    .receipt-image-preview {
+        max-height: 300px;
+    }
+}
+
     /* Rating stars */
     .rating-container {
       margin: 15px 0;

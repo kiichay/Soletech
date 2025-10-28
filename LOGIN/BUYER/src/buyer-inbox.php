@@ -14,7 +14,6 @@ $buyer_Id = $_SESSION["user_id"];
 
 <head>
     <link rel="stylesheet" href="styles/buyer_inbox.css">
-    <link rel="stylesheet" href="styles/sidebar.css">
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -22,116 +21,111 @@ $buyer_Id = $_SESSION["user_id"];
 
 <body>
     <?php include './sidebar.php'; ?>
-    <div class="bar-home">
-        <h1>Messages</h1>
-        <i class="fa fa-user-circle-o"></i>
-    </div>
+        <div class="inbox_messages">
+            <div class="search-box">
+                <input type="text" placeholder="Search">
+                <i class="fa fa-search"></i>
+            </div>
+            <div class="content">
+                <div class="received_messages">
+                    <div class="chat-list" id="chatList">
+                        <?php
 
-    <div class="inbox_messages">
-        <div class="search-box">
-            <input type="text" placeholder="Search">
-            <i class="fa fa-search"></i>
-        </div>
-        <div style="display: flex; gap: 20px; flex-wrap: wrap; width: 100%;">
-            <div class="received_messages">
-                <div class="chat-list" id="chatList">
-                    <?php
+                        $servername = "localhost";
+                        $username = "root";
+                        $password = "1234";
+                        $dbname = "capstone";
 
-                    $servername = "localhost";
-                    $username = "root";
-                    $password = "1234";
-                    $dbname = "capstone";
-
-                    $conn = new mysqli($servername, $username, $password, $dbname);
-                    if ($conn->connect_error) {
-                        die("Connection failed: " . $conn->connect_error);
-                    }
-
-                    $sql = "
-          SELECT 
-              c.chat_id,
-              MAX(m.sent_at) AS last_sent,
-              -- last message text
-              SUBSTRING_INDEX(
-                  GROUP_CONCAT(m.message ORDER BY m.sent_at DESC SEPARATOR '||'),
-                  '||',
-                  1
-              ) AS last_message,
-              -- last sender type
-              SUBSTRING_INDEX(
-                  GROUP_CONCAT(m.sender_type ORDER BY m.sent_at DESC SEPARATOR '||'),
-                  '||',
-                  1
-              ) AS last_sender,
-              s.seller_firstname AS firstname,
-              s.seller_middleinitial AS middleinitial,
-              s.seller_lastname AS lastname,
-              s.seller_profileimage AS profileimage
-          FROM chats c
-          LEFT JOIN messages m ON c.chat_id = m.chat_id
-          LEFT JOIN seller s ON (c.seller_id = s.seller_id)
-          WHERE c.buyer_id = $buyer_Id
-          GROUP BY c.chat_id
-          ORDER BY last_sent DESC;
-          ";
-
-                    $result = $conn->query($sql);
-
-                    if ($result->num_rows > 0) {
-                        while ($row = $result->fetch_assoc()) {
-
-                            $chatData = htmlspecialchars(json_encode([
-                                'chat_id'   => $row['chat_id'],
-                                'firstname' => $row['firstname'],
-                                'middle'    => $row['middleinitial'],
-                                'lastname'  => $row['lastname'],
-                                'image'     => $row['profileimage']
-                            ]));
-                            $lastMessage = $row['last_message'] ?? '';
-                            if (!$lastMessage || trim($lastMessage) === '') {
-                                $lastMessage = "No messages yet.";
-                            } elseif ($row['last_sender'] === 'buyer') {
-                                $lastMessage = "You: " . $lastMessage;
-                            }
-
-                            echo "<div class='chats' data-chat-id='{$row['chat_id']}' data-chat='$chatData' onclick='openChat(this)'>";
-                            echo "<img class='chat-image' src='../../" . htmlspecialchars($row['profileimage']) . "' alt='Image'>";
-                            echo "<div>";
-                            echo "<h1 class='names'>" . htmlspecialchars($row['firstname']) . " " . htmlspecialchars($row['lastname']) . "</h1>";
-                            echo "<p class='preview-msg'>" . htmlspecialchars($lastMessage) . "</p>";
-                            echo "</div>";
-                            echo "</div>";
+                        $conn = new mysqli($servername, $username, $password, $dbname);
+                        if ($conn->connect_error) {
+                            die("Connection failed: " . $conn->connect_error);
                         }
-                    } else {
-                        echo "<p style='color: white; margin-left: 20px; font-size: 20px;'>No available chats.</p>";
-                    }
 
-                    $conn->close();
-                    ?>
-                </div>
-            </div>
-            <div class="send_feedback">
-                <div id="userDetailPanel" class="user-detail-panel">
-                    <div class="user-container">
-                        <img id="detail-image" src="img/profile.png" alt="Profile">
-                        <h2 id="detail-firstname"></h2>
-                        <h2 id="detail-middleinit"></h2>
-                        <h2 id="detail-lastname"></h2>
+                        $sql = "
+                        SELECT 
+                            c.chat_id,
+                            MAX(m.sent_at) AS last_sent,
+                            -- last message text
+                            SUBSTRING_INDEX(
+                                GROUP_CONCAT(m.message ORDER BY m.sent_at DESC SEPARATOR '||'),
+                                '||',
+                                1
+                            ) AS last_message,
+                            -- last sender type
+                            SUBSTRING_INDEX(
+                                GROUP_CONCAT(m.sender_type ORDER BY m.sent_at DESC SEPARATOR '||'),
+                                '||',
+                                1
+                            ) AS last_sender,
+                            s.seller_firstname AS firstname,
+                            s.seller_middleinitial AS middleinitial,
+                            s.seller_lastname AS lastname,
+                            s.seller_profileimage AS profileimage
+                        FROM chats c
+                        LEFT JOIN messages m ON c.chat_id = m.chat_id
+                        LEFT JOIN seller s ON (c.seller_id = s.seller_id)
+                        WHERE c.buyer_id = $buyer_Id
+                        GROUP BY c.chat_id
+                        ORDER BY last_sent DESC;
+                        ";
+
+                        $result = $conn->query($sql);
+
+                        if ($result->num_rows > 0) {
+                            while ($row = $result->fetch_assoc()) {
+
+                                $chatData = htmlspecialchars(json_encode([
+                                    'chat_id'   => $row['chat_id'],
+                                    'firstname' => $row['firstname'],
+                                    'middle'    => $row['middleinitial'],
+                                    'lastname'  => $row['lastname'],
+                                    'image'     => $row['profileimage']
+                                ]));
+                                $lastMessage = $row['last_message'] ?? '';
+                                if (!$lastMessage || trim($lastMessage) === '') {
+                                    $lastMessage = "No messages yet.";
+                                } elseif ($row['last_sender'] === 'buyer') {
+                                    $lastMessage = "You: " . $lastMessage;
+                                }
+
+                                echo "<div class='chats' data-chat-id='{$row['chat_id']}' data-chat='$chatData' onclick='openChat(this)'>";
+                                echo "<img class='chat-image' src='../../" . htmlspecialchars($row['profileimage']) . "' alt='Image'>";
+                                echo "<div>";
+                                echo "<h1 class='names'>" . htmlspecialchars($row['firstname']) . " " . htmlspecialchars($row['lastname']) . "</h1>";
+                                echo "<p class='preview-msg'>" . htmlspecialchars($lastMessage) . "</p>";
+                                echo "</div>";
+                                echo "</div>";
+                            }
+                        } else {
+                            echo "<p style='color: white; margin-left: 20px; font-size: 20px;'>No available chats.</p>";
+                        }
+
+                        $conn->close();
+                        ?>
                     </div>
-                    <div class="chat-thread" id="chatThread"></div>
-                    <div class="submit-message">
-                        <form id="chatForm" style="display: flex; gap: 10px; width: 100%;">
-                            <input type="text" id="chat-message" name="chat_message" placeholder="Type a message">
-                            <input type="hidden" id="chat_id" name="chat_id">
-                            <input type="hidden" id="sender_type" name="sender_type" value="buyer">
-                            <input type="hidden" id="user_id" name="user_id" value="1">
-                            <button type="submit" class="fa fa-send"></button>
-                        </form>
+                </div>
+                <div class="send_feedback">
+                    <div id="userDetailPanel" class="user-detail-panel">
+                        <div class="user-container">
+                            <img id="detail-image" src="img/profile.png" alt="Profile">
+                            <h2 id="detail-firstname"></h2>
+                            <h2 id="detail-middleinit"></h2>
+                            <h2 id="detail-lastname"></h2>
+                        </div>
+                        <div class="chat-thread" id="chatThread"></div>
+                        <div class="submit-message">
+                            <form id="chatForm">
+                                <textarea id="chat-message" name="chat_message" placeholder="Type a message"></textarea>
+                                <input type="hidden" id="chat_id" name="chat_id">
+                                <input type="hidden" id="sender_type" name="sender_type" value="seller">
+                                <input type="hidden" id="user_id" name="user_id" value="1">
+                                <button type="submit" class="fa fa-send"></button>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
 </body>
 
 </html>
@@ -262,4 +256,12 @@ $buyer_Id = $_SESSION["user_id"];
                 chatThread.scrollTop = chatThread.scrollHeight;
             });
     }
+
+
+    const textarea = document.getElementById('chat-message');
+
+    textarea.addEventListener('input', () => {
+        textarea.style.height = 'auto';
+        textarea.style.height = textarea.scrollHeight + 'px';
+    });
 </script>

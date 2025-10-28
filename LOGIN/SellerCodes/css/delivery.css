@@ -34,6 +34,8 @@
     overflow-x: auto;
     width: 103%;
     margin-left: -16px;
+    overflow-y: scroll;
+    max-height: 75vh;
 }
 
 /* Table */

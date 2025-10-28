@@ -329,7 +329,7 @@ function renderOrderModal(order) {
                                     </button>
                                 </span>
                             </div>
-                        ` : customizationFee > 0 ? `<p class="item-custom-fee">+ ₱${customizationFee.toLocaleString(undefined, {minimumFractionDigits: 2})} customization fee</p>` : ''}
+                        ` : customizationFee > 0 ? `<p class="item-custom-fee" style="background: #e2ca93ff;">+ ₱${customizationFee.toLocaleString(undefined, {minimumFractionDigits: 2})} customization fee</p>` : ''}
                     </div>
                     <div class="item-price">
                         <span class="price">₱${parseFloat(item.product_price || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
@@ -397,6 +397,20 @@ function renderOrderModal(order) {
                  Decline
             </button>
         `;
+    } else if (status === 'completed-order') {
+        if (order.receipt_image && order.receipt_image.trim() !== '') {
+            actionButtons = `
+                <button class="btn btn-primary" onclick="viewReceipt('${order.checkout_id}')">
+                    <i class="fas fa-receipt"></i> Receipt
+                </button>
+            `;
+        } else {
+            actionButtons = `
+                <button class="btn btn-secondary" disabled style="opacity: 0.6;">
+                    <i class="fas fa-receipt"></i> No Receipt Uploaded
+                </button>
+            `;
+        }
     } else if (status === 'to receive') {
         actionButtons = `
             <button class="btn btn-primary" onclick="updateOrderStatus('${order.checkout_id}', 'complete')">
@@ -468,6 +482,78 @@ async function confirmDeclineOrder() {
     } catch (error) {
         console.error('Error:', error);
         showNotification('Error declining order', 'error');
+    }
+}
+
+// View receipt image uploaded by buyer
+function viewReceipt(checkoutId) {
+    if (!checkoutId) {
+        showNotification('Invalid order ID', 'error');
+        return;
+    }
+
+    // Get order data
+    const order = currentOrderData;
+    
+    if (!order || !order.receipt_image) {
+        showNotification('No receipt image found for this order', 'error');
+        return;
+    }
+
+    // Create receipt modal
+    const receiptModal = document.createElement('div');
+    receiptModal.className = 'modal';
+    receiptModal.id = 'receiptViewModal';
+    receiptModal.style.display = 'block';
+    
+    // Fix image path
+    let imagePath = order.receipt_image;
+    imagePath = imagePath.replace(/^\.\.?\//g, '');
+    
+    if (!imagePath.startsWith('http')) {
+        imagePath = '../BUYER/src/' + imagePath;
+    }
+
+    
+    receiptModal.innerHTML = `
+        <div class="modal-content" style="max-width: 800px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Receipt</h3>
+            </div>
+            <div class="modal-body" style="text-align: center; padding: 20px;">
+                <div style="margin-bottom: 15px;">
+                    <p style="color: #666; font-size: 14px;">
+                        <strong>Buyer:</strong> ${order.full_name || 'N/A'}<br>
+                        <strong>Upload Date:</strong> ${order.updated_at ? new Date(order.updated_at).toLocaleString() : 'N/A'}
+                    </p>
+                </div>
+                <div style="max-height: 43vh; overflow-y: auto; border: 2px solid #ddd; border-radius: 8px; padding: 10px; background: #f9f9f9;">
+                    <p style="margin-top: 10px; font-size: 12px; color: #999; font-style: italic;">
+                        Click image to view full size
+                    </p>
+                    <img src="${imagePath}" 
+                         alt="Payment Receipt" 
+                         style="max-width: 50%; height: 50%; border-radius: 4px; cursor: zoom-in;"
+                         onclick="window.open('${imagePath}', '_blank')"
+                         onerror="this.onerror=null; this.src='./images/placeholder.jpg'; this.style.cursor='not-allowed';">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeReceiptViewModal()">Close</button>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(receiptModal);
+    document.body.style.overflow = 'hidden';
+}
+
+// Close receipt view modal
+function closeReceiptViewModal() {
+    const modal = document.getElementById('receiptViewModal');
+    if (modal) {
+        modal.remove();
+        document.body.style.overflow = 'auto';
     }
 }
 

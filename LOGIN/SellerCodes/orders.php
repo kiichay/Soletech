@@ -146,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     }
 
                     // **RECALCULATE TOTALS W/ customfee BEFORE ACCEPTING**
-                        $recalc_stmt = $conn->prepare("
+                    $recalc_stmt = $conn->prepare("
                             SELECT 
                                 SUM(COALESCE(ci.product_price, i.shoe_price) * ci.quantity) as items_total,
                                 SUM(COALESCE(ci.customization_fee, 0)) as custom_total
@@ -154,26 +154,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             LEFT JOIN items i ON ci.product_id = i.shoe_id
                             WHERE ci.checkout_id = ?
                         ");
-                        $recalc_stmt->execute([$checkout_id]);
-                        $totals = $recalc_stmt->fetch(PDO::FETCH_ASSOC);
-                
-                        if (!$totals) {
-                            throw new Exception('Failed to calculate totals');
-                        }
+                    $recalc_stmt->execute([$checkout_id]);
+                    $totals = $recalc_stmt->fetch(PDO::FETCH_ASSOC);
 
-                        $subtotal = floatval($totals['items_total']) ?? 0;
-                        $customization_total = floatval($totals['custom_total']) ?? 0;
-                        $final_total = $subtotal + $customization_total;
+                    if (!$totals) {
+                        throw new Exception('Failed to calculate totals');
+                    }
 
-                        // Update checkout with correct totals
-                        $update_checkout = $conn->prepare("
+                    $subtotal = floatval($totals['items_total']) ?? 0;
+                    $customization_total = floatval($totals['custom_total']) ?? 0;
+                    $final_total = $subtotal + $customization_total;
+
+                    // Update checkout with correct totals
+                    $update_checkout = $conn->prepare("
                             UPDATE checkout 
                             SET subtotal = ?, total = ? 
                             WHERE checkout_id = ?
                         ");
-                        $update_checkout->execute([$subtotal, $final_total, $checkout_id]);
+                    $update_checkout->execute([$subtotal, $final_total, $checkout_id]);
 
-                    // Update stock for each item and record stock out
+                    // //Update stock for each item and record stock out
                     // foreach ($orderItems as $item) {
                     //     // Reduce stock in items table
                     //     $updateStmt = $conn->prepare("
@@ -327,13 +327,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $checkDelivery->execute([$checkout_id]);
                     $existingDelivery = $checkDelivery->fetch(PDO::FETCH_ASSOC);
 
-                    // Make sure your seller id variable name matches the rest of your code.
-                    // I use $seller_id here (lowercase). If your code uses $seller_Id or another name, update accordingly.
                     if (!isset($seller_id)) {
                         // fallback: if you have $seller_Id (camel), set $seller_id to it
                         if (isset($seller_Id)) $seller_id = $seller_Id;
                     }
 
+                    $itemQuery = $conn->prepare("
+                        SELECT ci.product_id, ci.quantity, i.seller_id
+                        FROM checkout_items ci
+                        INNER JOIN items i ON ci.product_id = i.shoe_id
+                        WHERE ci.checkout_id = ?
+                    ");
+                    $itemQuery->execute([$checkout_id]);
+                    $checkoutItems = $itemQuery->fetchAll(PDO::FETCH_ASSOC);
+
+                    if ($checkoutItems && count($checkoutItems) > 0) {
+                        foreach ($checkoutItems as $item) {
+                            $product_id = $item['product_id'];
+                            $quantity   = $item['quantity'];
+                            $seller_Id  = $item['seller_id'];
+
+                            // ✅ Reduce stock in items table
+                            $updateStmt = $conn->prepare("
+                                UPDATE items 
+                                SET shoe_stock = GREATEST(shoe_stock - ?, 0)
+                                WHERE shoe_id = ? AND seller_id = ?
+                            ");
+                            $updateStmt->execute([$quantity, $product_id, $seller_Id]);
+
+                            // ✅ Record stock-out in stock_in_out table
+                            $stockOutStmt = $conn->prepare("
+                                INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at) 
+                                VALUES (?, ?, 'OUT', ?, NOW())
+                            ");
+                            $stockOutStmt->execute([$product_id, $seller_Id, $quantity]);
+                        }
+                    }
+                    
                     if (!$existingDelivery) {
                         // decide initial delivery_status based on payment method
                         if (in_array($paymentMethod, ['gcash-pickup', 'cash-pickup'])) {
@@ -418,11 +448,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $stmt->execute([$payMethod_date, $checkout_id]);
                 echo json_encode(['success' => true, 'message' => 'Date updated successfully']);
                 break;
-            
+
             case 'update_customization_fee':
                 $checkout_item_id = $_POST['checkout_item_id'] ?? '';
                 $customization_fee = $_POST['customization_fee'] ?? 0;
-    
+
                 if (empty($checkout_item_id)) {
                     echo json_encode(['success' => false, 'message' => 'Item ID is required']);
                     break;
@@ -439,13 +469,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     ");
                     $verify_stmt->execute([$checkout_item_id, $seller_Id]);
                     $verify_result = $verify_stmt->fetch(PDO::FETCH_ASSOC);
-        
+
                     if (!$verify_result) {
-                         echo json_encode(['success' => false, 'message' => 'Item not found or order is not pending']);
-                         break;
+                        echo json_encode(['success' => false, 'message' => 'Item not found or order is not pending']);
+                        break;
                     }
                     $checkout_id = $verify_result['checkout_id'];
-        
+
                     // Update the customization fee
                     $update_stmt = $conn->prepare("
                         UPDATE checkout_items 
@@ -453,7 +483,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         WHERE checkout_item_id = ?
                     ");
                     $update_stmt->execute([$customization_fee, $checkout_item_id]);
-        
+
                     // Recalculate the checkout total
                     $recalc_stmt = $conn->prepare("
                         SELECT 
@@ -463,34 +493,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         LEFT JOIN items i ON ci.product_id = i.shoe_id
                         WHERE ci.checkout_id = ?
                     ");
-                       $recalc_stmt->execute([$checkout_id]);
-                       $totals = $recalc_stmt->fetch(PDO::FETCH_ASSOC);
-        
+                    $recalc_stmt->execute([$checkout_id]);
+                    $totals = $recalc_stmt->fetch(PDO::FETCH_ASSOC);
+
                     if (!$totals) {
                         throw new Exception('Failed to calculate totals');
                     }
-                        $subtotal = floatval($totals['items_total']) ?? 0;
-                        $customization_total = floatval($totals['custom_total']) ?? 0;
-                        $total = $subtotal + $customization_total;
-            
-                        // Update checkout with correct subtotal and total
-                        $update_checkout = $conn->prepare("
+                    $subtotal = floatval($totals['items_total']) ?? 0;
+                    $customization_total = floatval($totals['custom_total']) ?? 0;
+                    $total = $subtotal + $customization_total;
+
+                    // Update checkout with correct subtotal and total
+                    $update_checkout = $conn->prepare("
                             UPDATE checkout 
                             SET subtotal = ?, total = ? 
                             WHERE checkout_id = ?
                         ");
-                        $result = $update_checkout->execute([$subtotal, $total, $checkout_id]);
-                        if (!$result) {
-                             throw new Exception('Failed to update checkout totals');
-                        }
+                    $result = $update_checkout->execute([$subtotal, $total, $checkout_id]);
+                    if (!$result) {
+                        throw new Exception('Failed to update checkout totals');
+                    }
 
-                        //Verify the update by fetching the new total
-                         $verify_update_stmt = $conn->prepare("SELECT total FROM checkout WHERE checkout_id = ?");
-                         $verify_update_stmt->execute([$checkout_id]);
-                         $updated_checkout = $verify_update_stmt->fetch(PDO::FETCH_ASSOC);                        
-        
+                    //Verify the update by fetching the new total
+                    $verify_update_stmt = $conn->prepare("SELECT total FROM checkout WHERE checkout_id = ?");
+                    $verify_update_stmt->execute([$checkout_id]);
+                    $updated_checkout = $verify_update_stmt->fetch(PDO::FETCH_ASSOC);
+
                     echo json_encode([
-                        'success' => true, 
+                        'success' => true,
                         'message' => 'Customization fee updated successfully',
                         'new_fee' => number_format($customization_fee, 2),
                         'new_subtotal' => number_format($subtotal, 2),
@@ -503,7 +533,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     echo json_encode(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
                 }
                 break;
-                
         }
     } catch (Exception $e) {
         echo json_encode(['success' => false, 'message' => 'Error updating order: ' . $e->getMessage()]);
@@ -521,7 +550,9 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
         // Get checkout details with buyer information
         $stmt = $conn->prepare("
             SELECT c.*, b.BUYER_ID as id, b.BUYER_FIRSTNAME as fname, b.BUYER_LASTNAME as lname, 
-                   b.BUYER_EMAIL as email, b.BUYER_CONTACTNUMBER as buyer_contact
+                   b.BUYER_EMAIL as email, b.BUYER_CONTACTNUMBER as buyer_contact,
+                   c.receipt_image,
+                   c.updated_at as receipt_upload_date
             FROM checkout c
             LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
             WHERE c.checkout_id = ?
@@ -558,7 +589,7 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
         // Process items and calculate total customization fee
         $item_subtotal = 0;
         $total_customization_fee = 0;
-        
+
         foreach ($items as &$item) {
             $image = null;
             if (!empty($item['shoe_image'])) {
@@ -573,14 +604,14 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
             $item_price = floatval($item['product_price']);
             $item_quantity = intval($item['quantity'] ?? 1);
             $item_subtotal += ($item_price * $item_quantity);
-            
+
             $total_customization_fee += floatval($item['customization_fee']);
         }
-            // Calculate totals correctly
-            $checkout['subtotal'] = $item_subtotal;
-            $checkout['customization_fee'] = $total_customization_fee;
-            $checkout['total'] = $item_subtotal;
-            $checkout['total_with_customization'] = $item_subtotal + $total_customization_fee;
+        // Calculate totals correctly
+        $checkout['subtotal'] = $item_subtotal;
+        $checkout['customization_fee'] = $total_customization_fee;
+        $checkout['total'] = $item_subtotal;
+        $checkout['total_with_customization'] = $item_subtotal + $total_customization_fee;
 
         // Calculate payMethod date if not set (1 week from order date)
         if (empty($checkout['payMethod_date'])) {
@@ -625,7 +656,7 @@ function getOrdersByStatus($conn, $status, $seller_id)
         ");
         $stmt->execute([$status, $seller_id]);
         $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        
+
         // Calculate total with customization fee
         foreach ($orders as &$order) {
             $customization_fee = floatval($order['total_customization_fee'] ?? 0);
@@ -636,7 +667,7 @@ function getOrdersByStatus($conn, $status, $seller_id)
             // $order['total'] = $subtotal;
             $order['total_with_customization'] = $subtotal + $customization_fee;
         }
-        
+
         return $orders;
     } catch (Exception $e) {
         error_log("Error in getOrdersByStatus: " . $e->getMessage());
@@ -733,7 +764,7 @@ $is_free = ($plan === 'Free');
             </header>
 
             <!-- Orders Content -->
-            <div class="">
+            <div class="orders-container">
                 <!-- Tabs -->
                 <div class="orders-tabs">
                     <button class="tab-btn active" data-tab="pending">Pending Orders</button>
@@ -754,7 +785,7 @@ $is_free = ($plan === 'Free');
                                     <th>Order Date</th>
                                     <th>Payment Method</th>
                                     <th>Total Price</th>
-                                    <th></th>
+                                    <!-- <th></th> -->
                                 </tr>
                             </thead>
                             <tbody>
@@ -767,7 +798,7 @@ $is_free = ($plan === 'Free');
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($pendingOrders as $order): ?>
-                                        <tr>
+                                        <tr class="clickable-row" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)" style="cursor: pointer;">
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
                                             <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
                                             <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
@@ -781,13 +812,13 @@ $is_free = ($plan === 'Free');
                                             <td><?= date('M d, Y', strtotime($order['created_at'])) ?></td>
                                             <td><?= strtoupper(htmlspecialchars($order['payment_method'])) ?></td>
                                             <td>₱<?= number_format($order['total'], 2) ?></td>
-                                            <td>
+                                            <!-- <td>
                                                 <div class="action-buttons">
                                                     <button class="action-btn more-btn" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)">
                                                         View
                                                     </button>
                                                 </div>
-                                            </td>
+                                            </td> -->
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -808,7 +839,7 @@ $is_free = ($plan === 'Free');
                                     <th>To Get</th>
                                     <th>Payment Method</th>
                                     <th>Total Price</th>
-                                    <th></th>
+                                    <!-- <th></th> -->
                                 </tr>
                             </thead>
                             <tbody>
@@ -821,7 +852,7 @@ $is_free = ($plan === 'Free');
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($processingOrders as $order): ?>
-                                        <tr>
+                                        <tr class="clickable-row" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)" style="cursor: pointer;">
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
                                             <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
                                             <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
@@ -835,13 +866,13 @@ $is_free = ($plan === 'Free');
                                             <td><?= date('M d, Y', strtotime($order['payMethod_date'])) ?></td>
                                             <td><?= strtoupper(htmlspecialchars($order['payment_method'])) ?></td>
                                             <td>₱<?= number_format($order['total'], 2) ?></td>
-                                            <td>
+                                            <!-- <td>
                                                 <div class="action-buttons">
                                                     <button class="action-btn more-btn" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)">
                                                         View
                                                     </button>
                                                 </div>
-                                            </td>
+                                            </td> -->
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -875,7 +906,7 @@ $is_free = ($plan === 'Free');
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($completedOrders as $order): ?>
-                                        <tr>
+                                        <tr class="clickable-row" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)" style="cursor: pointer;">
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
                                             <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
                                             <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
@@ -912,7 +943,7 @@ $is_free = ($plan === 'Free');
                                     <th>Payment Method</th>
                                     <th>Total Price</th>
                                     <th>Status</th>
-                                    <th></th>
+                                    <!-- <th></th> -->
                                 </tr>
                             </thead>
                             <tbody>
@@ -925,7 +956,7 @@ $is_free = ($plan === 'Free');
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($cancelledOrders as $order): ?>
-                                        <tr>
+                                        <tr class="clickable-row" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)" style="cursor: pointer;">
                                             <td>#<?= htmlspecialchars($order['checkout_id']) ?></td>
                                             <td><?= htmlspecialchars(($order['full_name'] ?? '')) ?></td>
                                             <!-- <td><?= htmlspecialchars(($order['fname'] ?? '') . ' ' . ($order['lname'] ?? '')) ?></td> -->
@@ -941,13 +972,13 @@ $is_free = ($plan === 'Free');
                                             <td>
                                                 <span class="status-badge status-declined">Cancelled</span>
                                             </td>
-                                            <td>
+                                            <!-- <td>
                                                 <div class="action-buttons">
                                                     <button class="action-btn more-btn" onclick="viewOrderDetails(<?= $order['checkout_id'] ?>)">
                                                         View
                                                     </button>
                                                 </div>
-                                            </td>
+                                            </td> -->
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -1001,14 +1032,13 @@ $is_free = ($plan === 'Free');
                 <!-- <p style="margin-bottom: 15px;">Enter the customization fee for this item:</p> -->
                 <div class="fee-input-group">
                     <span class="fee-prefix">₱</span>
-                    <input 
-                        type="number" 
-                        id="custom-fee-input" 
+                    <input
+                        type="number"
+                        id="custom-fee-input"
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; font-family: 'Poppins', sans-serif;"
-                    />
+                        style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; font-family: 'Poppins', sans-serif;" />
                 </div>
             </div>
             <div class="modal-actions">

@@ -173,12 +173,25 @@
 })();
 
 // ------- Helpers to open/close modals -------
+// ------- Helpers to open/close modals with accessibility -------
 function openModal(el) {
-  if (el) el.style.display = 'flex';
+  if (!el) return;
+
+  el.style.display = 'flex';
+  el.removeAttribute('aria-hidden'); // ✅ Modal visible for screen readers
+  el.removeAttribute('inert');      // ✅ Interactive again
+
+  // ✅ Focus on the first interactive element in the modal
+  const focusable = el.querySelector('[autofocus], button, input, select, textarea, a[href]');
+  focusable?.focus();
 }
 
 function closeModal(el) {
-  if (el) el.style.display = 'none';
+  if (!el) return;
+
+  el.style.display = 'none';
+  el.setAttribute('aria-hidden', 'true'); // ✅ Hide from assistive tech
+  el.setAttribute('inert', '');          // ✅ Prevent focus & interaction
 }
 
 // ------- Account Settings modal (view) -------
@@ -270,14 +283,17 @@ function showAlert(message) {
     const password = document.getElementById('password');
 
     // Validate phone number format
-    phone?.addEventListener('input', () => {
-        phone.value = phone.value.replace(/\D/g, '').slice(0, 13); // Keep only digits and limit length to 13
-        if (phone.value.startsWith('9') && phone.value.length === 11) {
-            phone.value = '+63' + phone.value.slice(1); // Format as +63
-        } else if (phone.value.startsWith('0') && phone.value.length === 11) {
-            phone.value = '0' + phone.value.slice(1); // Local version (starts with 0)
-        }
-    });
+    phone.addEventListener('input', () => {
+    let digits = phone.value.replace(/\D/g, '');
+
+    // Ensure starts with 09
+    if (!digits.startsWith('0')) digits = '0' + digits;
+
+    // Limit to PH full number
+    digits = digits.slice(0, 11);
+
+    phone.value = digits;
+});
 
     // Validate on form submission
     form?.addEventListener('submit', (e) => {

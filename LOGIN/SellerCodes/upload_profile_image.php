@@ -1,16 +1,9 @@
 <?php
-// Start output buffering
 ob_start();
-
 session_start();
-
-// Clear any output
 ob_end_clean();
 
-// Set JSON header
 header('Content-Type: application/json');
-
-// Error handling
 error_reporting(0);
 ini_set('display_errors', 0);
 
@@ -35,63 +28,67 @@ try {
     exit;
 }
 
-// Check if file was uploaded
+// Validate file upload
 if (!isset($_FILES['profile_image']) || $_FILES['profile_image']['error'] !== UPLOAD_ERR_OK) {
     echo json_encode(['success' => false, 'error' => 'No file uploaded or upload error']);
     exit;
 }
 
 $file = $_FILES['profile_image'];
-
-// Validate file type
 $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+
 if (!in_array($file['type'], $allowedTypes)) {
     echo json_encode(['success' => false, 'error' => 'Invalid file type. Only images are allowed']);
     exit;
 }
 
-// Validate file size (5MB max)
 if ($file['size'] > 5 * 1024 * 1024) {
     echo json_encode(['success' => false, 'error' => 'File size must be less than 5MB']);
     exit;
 }
 
 try {
-    // Create upload directory if it doesn't exist
-    $uploadDir = 'uploads/profile/';
+    // Folder setup (from SellerCodes → ../uploads/)
+    $uploadDir = __DIR__ . '/../uploads/';
+
     if (!is_dir($uploadDir)) {
         mkdir($uploadDir, 0777, true);
     }
 
-    // Get old profile image to delete it later
+    // Get old image path
     $stmt = $pdo->prepare("SELECT seller_profileImage FROM seller WHERE seller_id = ?");
     $stmt->execute([$seller_Id]);
     $oldImage = $stmt->fetchColumn();
 
-    // Generate unique filename
+    // Generate new filename
     $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
     $filename = 'profile_' . $seller_Id . '_' . time() . '.' . $extension;
-    $targetPath = $uploadDir . $filename;
+
+    // Physical and DB paths
+    $targetPath = $uploadDir . $filename;         // Full path for saving
+    $dbPath = 'uploads/' . $filename;             // Relative path for DB
 
     // Move uploaded file
     if (move_uploaded_file($file['tmp_name'], $targetPath)) {
-        // Update database
+        // Update seller table with new image path
         $stmt = $pdo->prepare("UPDATE seller SET seller_profileImage = ? WHERE seller_id = ?");
-        $result = $stmt->execute([$targetPath, $seller_Id]);
+        $result = $stmt->execute([$dbPath, $seller_Id]);
 
         if ($result) {
-            // Delete old image if it exists and is not the default
-            if ($oldImage && $oldImage !== 'images/profile.jpg' && file_exists($oldImage)) {
-                unlink($oldImage);
+            // Delete old image if not default and exists
+            if ($oldImage && $oldImage !== 'images/profile.jpg') {
+                $oldPath = __DIR__ . '/../' . $oldImage;
+                if (file_exists($oldPath)) {
+                    unlink($oldPath);
+                }
             }
 
-            // Update session
-            $_SESSION['profile_image'] = $targetPath;
+            $_SESSION['profile_image'] = $dbPath;
 
             echo json_encode([
                 'success' => true,
                 'message' => 'Profile image updated successfully',
-                'image_path' => $targetPath
+                'image_path' => $dbPath
             ]);
         } else {
             echo json_encode(['success' => false, 'error' => 'Failed to update database']);
@@ -100,6 +97,5 @@ try {
         echo json_encode(['success' => false, 'error' => 'Failed to move uploaded file']);
     }
 } catch (Exception $e) {
-    echo json_encode(['success' => false, 'error' => 'An error occurred: ' . $e->getMessage()]);
+    echo json_encode(['success' => false, 'error' => 'Error: ' . $e->getMessage()]);
 }
-?>
