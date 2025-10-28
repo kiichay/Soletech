@@ -10,7 +10,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Initialize notifications
 function initializeNotifications() {
-    // Add click handlers for notification cards
     const notifCards = document.querySelectorAll('.notif-card');
     notifCards.forEach(card => {
         card.addEventListener('click', function(e) {
@@ -18,6 +17,37 @@ function initializeNotifications() {
             if (!e.target.closest('button') && !e.target.closest('a')) {
                 handleNotificationClick(this);
             }
+        });
+    });
+    // Add collapsible section headers
+    const sectionHeaders = document.querySelectorAll('.notif-section-header');
+    sectionHeaders.forEach(header => {
+        header.style.cursor = 'pointer';
+        header.addEventListener('click', function() {
+            this.classList.toggle('collapsed');
+            const cards = [];
+            let sibling = this.nextElementSibling;
+            
+            while (sibling && !sibling.classList.contains('notif-section-header')) {
+                if (sibling.classList.contains('notif-card')) {
+                    cards.push(sibling);
+                }
+                sibling = sibling.nextElementSibling;
+            }
+            
+            cards.forEach(card => {
+                if (card.style.display === 'none') {
+                    card.style.display = 'flex';
+                    setTimeout(() => {
+                        card.style.opacity = '1';
+                    }, 10);
+                } else {
+                    card.style.opacity = '0';
+                    setTimeout(() => {
+                        card.style.display = 'none';
+                    }, 300);
+                }
+            });
         });
     });
     
@@ -47,8 +77,8 @@ function handleNotificationClick(card) {
 
 // Start polling for new notifications
 function startNotificationPolling() {
-    // Check every 30 seconds for new notifications
-    checkInterval = setInterval(checkForNewNotifications, 30000);
+    // Check every 1 minute for new notifications
+    checkInterval = setInterval(checkForNewNotifications, 60000);
     
     // Also check immediately when page loads
     checkForNewNotifications();

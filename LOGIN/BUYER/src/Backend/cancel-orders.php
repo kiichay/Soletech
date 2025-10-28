@@ -1,5 +1,5 @@
 <?php
-// cancel_order.php - Updated to handle cancel reasons
+// cancel_order.php - connected to buyer_checkout 
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 error_reporting(E_ALL);
@@ -12,7 +12,6 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-// Get the buyer ID
 $buyer_id = $_SESSION['user_id'];
 
 // Database connection

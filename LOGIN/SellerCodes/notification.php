@@ -171,7 +171,7 @@ $is_free = ($plan === 'Free');
                             $date = date("Y-m-d", strtotime($notif['created_at']));
                             if ($date >= $today) {
                                 $todayNotifs[] = $notif;
-                            } elseif ($date >= $weekAgo && $date < $today) {
+                            } elseif ($date >= $thisWeek && $date < $today) {
                                 $weekNotifs[] = $notif;
                             } else {
                                 $olderNotifs[] = $notif;
@@ -182,9 +182,47 @@ $is_free = ($plan === 'Free');
                         if (!empty($todayNotifs)) {
                             echo '<div class="notif-section-header"><i class="fas fa-calendar-day"></i><span>Today</span></div>';
 
+                            // foreach ($todayNotifs as $notif) {
+                            //     $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 
+                            //             ($notif['notif_type'] == 'new_order' ? 'fa-shopping-cart' : 'fa-exclamation-circle');
+                                
+                            //     // Extract order ID from notification message
+                            //     $orderId = null;
+                            //     if ($notif['notif_type'] == 'new_order') {
+                            //         preg_match('/#(\d+)/', $notif['notif_message'], $matches);
+                            //         if (isset($matches[1])) {
+                            //             $orderId = $matches[1];
+                            //         }
+                            //     }
                             foreach ($todayNotifs as $notif) {
-                                $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
-                    ?>
+                                $icon = 'fa-bell';
+                                switch ($notif['notif_type']) {
+                                    case 'out_of_stock':
+                                        $icon = 'fa-exclamation-triangle';
+                                        break;
+                                    case 'low_stock':
+                                        $icon = 'fa-exclamation-circle';
+                                        break;
+                                    case 'new_order':
+                                        $icon = 'fa-shopping-cart';
+                                        break;
+                                    case 'buyer_cancelled':
+                                        $icon = 'fa-times-circle';
+                                        break;
+                                    case 'order_received':
+                                        $icon = 'fa-check-circle';
+                                        break;
+                                }
+    
+                                // Extract order ID from notification message
+                                $orderId = null;
+                                if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
+                                    preg_match('/#(\d+)/', $notif['notif_message'], $matches);
+                                    if (isset($matches[1])) {
+                                        $orderId = $matches[1];
+                                    }
+                                }
+                            ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">
                                         <div class="notif-icon">
@@ -208,6 +246,10 @@ $is_free = ($plan === 'Free');
                                             <a href="inventory.php" class="view-item-btn" title="View in inventory">
                                                 <i class="fas fa-eye"></i>
                                             </a>
+                                        <?php elseif (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received']) && $orderId): ?>
+                                            <a href="orders.php" class="view-item-btn" title="View order">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -220,7 +262,33 @@ $is_free = ($plan === 'Free');
                             echo '<div class="notif-section-header"><i class="fas fa-calendar-week"></i><span>This Week</span></div>';
 
                             foreach ($weekNotifs as $notif) {
-                                $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
+                                $icon = 'fa-bell';
+                                switch ($notif['notif_type']) {
+                                    case 'out_of_stock':
+                                        $icon = 'fa-exclamation-triangle';
+                                        break;
+                                    case 'low_stock':
+                                        $icon = 'fa-exclamation-circle';
+                                        break;
+                                    case 'new_order':
+                                        $icon = 'fa-shopping-cart';
+                                        break;
+                                    case 'buyer_cancelled':
+                                        $icon = 'fa-times-circle';
+                                        break;
+                                    case 'order_received':
+                                        $icon = 'fa-check-circle';
+                                        break;
+                                }
+    
+                                // Extract order ID from notification message
+                                $orderId = null;
+                                if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
+                                    preg_match('/#(\d+)/', $notif['notif_message'], $matches);
+                                    if (isset($matches[1])) {
+                                        $orderId = $matches[1];
+                                    }
+                                }
                             ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">
@@ -245,6 +313,10 @@ $is_free = ($plan === 'Free');
                                             <a href="inventory.php" class="view-item-btn" title="View in inventory">
                                                 <i class="fas fa-eye"></i>
                                             </a>
+                                        <?php elseif (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received']) && $orderId): ?>
+                                            <a href="orders.php" class="view-item-btn" title="View order">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -257,7 +329,33 @@ $is_free = ($plan === 'Free');
                             echo '<div class="notif-section-header"><i class="fas fa-history"></i><span>Older</span></div>';
 
                             foreach ($olderNotifs as $notif) {
-                                $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
+                                $icon = 'fa-bell';
+                                switch ($notif['notif_type']) {
+                                    case 'out_of_stock':
+                                        $icon = 'fa-exclamation-triangle';
+                                        break;
+                                    case 'low_stock':
+                                        $icon = 'fa-exclamation-circle';
+                                        break;
+                                    case 'new_order':
+                                        $icon = 'fa-shopping-cart';
+                                        break;
+                                    case 'buyer_cancelled':
+                                        $icon = 'fa-times-circle';
+                                        break;
+                                    case 'order_received':
+                                        $icon = 'fa-check-circle';
+                                        break;
+                                }
+    
+                                // Extract order ID from notification message
+                                $orderId = null;
+                                if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
+                                    preg_match('/#(\d+)/', $notif['notif_message'], $matches);
+                                    if (isset($matches[1])) {
+                                        $orderId = $matches[1];
+                                    }
+                                }
                             ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">
@@ -280,6 +378,10 @@ $is_free = ($plan === 'Free');
                                         <?php endif; ?>
                                         <?php if ($notif['shoe_id']): ?>
                                             <a href="inventory.php" class="view-item-btn" title="View in inventory">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                        <?php elseif (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received']) && $orderId): ?>
+                                            <a href="orders.php" class="view-item-btn" title="View order">
                                                 <i class="fas fa-eye"></i>
                                             </a>
                                         <?php endif; ?>

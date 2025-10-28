@@ -599,9 +599,9 @@ $is_free = ($plan === 'Free');
                                 <th>Delivery Date</th>
                                 <th>Payment</th>
                                 <th>Buyer</th>
-                                <th>Address</th>
+                                <!-- <th>Address</th> -->
                                 <th>Total Price</th>
-                                <th>Action</th>
+                                <!-- <th>Action</th> -->
                             </tr>
                         </thead>
                         <tbody>
@@ -621,7 +621,7 @@ $is_free = ($plan === 'Free');
                                         echo '<td>' . htmlspecialchars($row['buyer']) . '</td>';
                                         echo '<td>—</td>';
                                         echo '<td>₱' . number_format($row['total_price'], 2) . '</td>';
-                                        echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
+                                        // echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
                                         echo '</tr>';
                                     }
                                 } else {
@@ -639,9 +639,9 @@ $is_free = ($plan === 'Free');
                                         echo '<td>' . htmlspecialchars($row['payment']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['buyer']) . '</td>';
                                         // Address intentionally omitted for pickup rows
-                                        echo '<td>—</td>';
+                                        // echo '<td>—</td>';
                                         echo '<td>₱' . number_format($row['total_price'], 2) . '</td>';
-                                        echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
+                                        // echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
                                         echo '</tr>';
                                     }
                                 } else {
@@ -658,9 +658,9 @@ $is_free = ($plan === 'Free');
                                         echo '<td>' . htmlspecialchars($row['delivery_date']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['payment']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['buyer']) . '</td>';
-                                        echo '<td>' . htmlspecialchars($row['address']) . '</td>';
+                                        // echo '<td>' . htmlspecialchars($row['address']) . '</td>';
                                         echo '<td>₱' . number_format($row['total_price'], 2) . '</td>';
-                                        echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
+                                        // echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
                                         echo '</tr>';
                                     }
                                 } else {
