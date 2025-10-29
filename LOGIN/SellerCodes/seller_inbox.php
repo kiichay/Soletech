@@ -15,10 +15,10 @@ $password = "1234";
 $dbname = "capstone";
 
 try {
-    $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
-    $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+  $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
+  $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
-    die("Connection failed: " . $e->getMessage());
+  die("Connection failed: " . $e->getMessage());
 }
 
 // Fetch seller profile data for header
@@ -29,10 +29,10 @@ $sellerProfile = $profileStmt->fetch(PDO::FETCH_ASSOC);
 // Fix profile image path
 $profileImage = 'images/profile.jpg'; // default
 if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
-    $profileImage = $sellerProfile['seller_profileImage'];
-    if (strpos($profileImage, 'uploads/') === 0) {
-        $profileImage = '../' . $profileImage;
-    }
+  $profileImage = $sellerProfile['seller_profileImage'];
+  if (strpos($profileImage, 'uploads/') === 0) {
+    $profileImage = '../' . $profileImage;
+  }
 }
 
 function canAccess($feature)
@@ -67,7 +67,7 @@ $is_free = ($plan === 'Free');
 
 <body>
   <div class="bar-home">
-  <h1>Messages</h1>
+    <h1>Messages</h1>
     <div class="header-actions">
       <div class="profile-circle" onclick="openProfileModal()">
         <img src="<?php echo htmlspecialchars($profileImage); ?>" alt="Profile" class="profile-img">
@@ -205,10 +205,10 @@ $is_free = ($plan === 'Free');
     </div>
   </div>
 
-<!-- Include Profile Modal -->
-<?php include 'profile_modal.php'; ?>
+  <!-- Include Profile Modal -->
+  <?php include 'profile_modal.php'; ?>
 
-<script src="js/profile.js"></script>
+  <script src="js/profile.js"></script>
 
 </body>
 
@@ -338,8 +338,6 @@ $is_free = ($plan === 'Free');
         chatThread.scrollTop = chatThread.scrollHeight;
       });
   }
-</script>
-
 
   const textarea = document.getElementById('chat-message');
 
