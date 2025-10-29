@@ -15,10 +15,10 @@ $password = "1234";
 $dbname = "capstone";
 
 try {
-    $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
-    $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+  $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
+  $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
-    die("Connection failed: " . $e->getMessage());
+  die("Connection failed: " . $e->getMessage());
 }
 
 // Fetch seller profile data for header
@@ -29,10 +29,10 @@ $sellerProfile = $profileStmt->fetch(PDO::FETCH_ASSOC);
 // Fix profile image path
 $profileImage = 'images/profile.jpg'; // default
 if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
-    $profileImage = $sellerProfile['seller_profileImage'];
-    if (strpos($profileImage, 'uploads/') === 0) {
-        $profileImage = '../' . $profileImage;
-    }
+  $profileImage = $sellerProfile['seller_profileImage'];
+  if (strpos($profileImage, 'uploads/') === 0) {
+    $profileImage = '../' . $profileImage;
+  }
 }
 
 function canAccess($feature)
@@ -67,7 +67,7 @@ $is_free = ($plan === 'Free');
 
 <body>
   <div class="bar-home">
-  <h1>Messages</h1>
+    <h1>Messages</h1>
     <div class="header-actions">
       <div class="profile-circle" onclick="openProfileModal()">
         <img src="<?php echo htmlspecialchars($profileImage); ?>" alt="Profile" class="profile-img">
@@ -117,6 +117,21 @@ $is_free = ($plan === 'Free');
           if ($conn->connect_error) {
             die("Connection failed: " . $conn->connect_error);
           }
+
+          $updateDelivered = "
+                                  UPDATE messages 
+                                  SET status = 'delivered', seen_at = NOW()
+                                  WHERE chat_id IN (
+                                  SELECT chat_id FROM chats WHERE seller_id = ?
+                                  )
+                                  AND sender_type = 'buyer'
+                                  AND status = 'pending'
+                              ";
+
+          $stmt = $conn->prepare($updateDelivered);
+          $stmt->bind_param("i", $seller_Id);
+          $stmt->execute();
+          $stmt->close();
 
           $sql = "
           SELECT 
@@ -196,7 +211,7 @@ $is_free = ($plan === 'Free');
               <textarea id="chat-message" name="chat_message" placeholder="Type a message"></textarea>
               <input type="hidden" id="chat_id" name="chat_id">
               <input type="hidden" id="sender_type" name="sender_type" value="seller">
-              <input type="hidden" id="user_id" name="user_id" value="1">
+              <input type="hidden" id="user_id" name="user_id" value="<?php echo $seller_Id; ?>">
               <button type="submit" class="fa fa-send"></button>
             </form>
           </div>
@@ -205,10 +220,10 @@ $is_free = ($plan === 'Free');
     </div>
   </div>
 
-<!-- Include Profile Modal -->
-<?php include 'profile_modal.php'; ?>
+  <!-- Include Profile Modal -->
+  <?php include 'profile_modal.php'; ?>
 
-<script src="js/profile.js"></script>
+  <script src="js/profile.js"></script>
 
 </body>
 
@@ -338,10 +353,15 @@ $is_free = ($plan === 'Free');
         chatThread.scrollTop = chatThread.scrollHeight;
       });
   }
-</script>
-
 
   const textarea = document.getElementById('chat-message');
+
+  textarea.addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      chatForm.dispatchEvent(new Event("submit"));
+    }
+  });
 
   textarea.addEventListener('input', () => {
     textarea.style.height = 'auto';
