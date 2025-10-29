@@ -14,6 +14,17 @@ $username = "root";
 $password = "1234";
 $dbname = "capstone";
 
+
+$profile_image = $_SESSION['profile_image'] ?? 'images/profile.jpg';
+
+if (strpos($profile_image, 'uploads/') === 0) {
+    $profile_img_src = '../' . $profile_image;
+} else {
+    $profile_img_src = $profile_image;
+}
+
+$profile_img_src = htmlspecialchars($profile_img_src);
+
 $notifications = [];
 $filter = isset($_GET['filter']) ? $_GET['filter'] : 'all';
 
@@ -86,6 +97,7 @@ $is_free = ($plan === 'Free');
     <link rel="stylesheet" href="css/myitems.css">
     <link rel="stylesheet" href="css/inventory.css">
     <link rel="stylesheet" href="css/notification.css">
+    <link rel="stylesheet" href="css/profile.css">
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
@@ -123,9 +135,9 @@ $is_free = ($plan === 'Free');
                 <header class="page-header">
                     <h1>Notifications</h1>
                     <div class="header-actions">
-                        <div class="profile-circle">
-                            <img src="images/profile.jpg" alt="Profile" class="profile-img">
-                        </div>
+                        <button class="profile-circle" onclick="openProfileModal()"> 
+                            <img src="<?= $profile_img_src ?>" alt="Profile" class="profile-img">
+                        </button>
                     </div>
                 </header>
 
@@ -408,6 +420,9 @@ $is_free = ($plan === 'Free');
 
     </div>
 
+    <?php include 'profile_modal.php'; ?>
+    
+    <script src="js/profile.js"></script>
     <script src="js/notification.js"></script>
 </body>
 
