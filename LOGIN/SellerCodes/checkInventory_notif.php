@@ -181,54 +181,52 @@ try {
     }
 
     // ===== CHECK FOR RECEIVED ORDERS =====
+    // ===== CHECK FOR RECEIVED ORDERS =====
     $checkReceivedStmt = $pdo->prepare("
-        SELECT DISTINCT c.checkout_id, c.updated_at,
-               b.BUYER_FIRSTNAME, b.BUYER_LASTNAME,
-               COUNT(ci.checkout_id) as item_count,
-               GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') as product_names
-        FROM checkout c
-        LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
-        LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
-        LEFT JOIN items i ON ci.product_id = i.shoe_id
-        WHERE c.status = 'Completed-order'
-        AND i.seller_id = ?
-        GROUP BY c.checkout_id
-    ");
+    SELECT DISTINCT c.checkout_id, c.updated_at,
+           b.BUYER_FIRSTNAME, b.BUYER_LASTNAME,
+           COUNT(ci.checkout_id) as item_count,
+           GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') as product_names
+    FROM checkout c
+    LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
+    LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
+    LEFT JOIN items i ON ci.product_id = i.shoe_id
+    WHERE c.status = 'Completed-order'
+    AND i.seller_id = ?
+    GROUP BY c.checkout_id
+");
     $checkReceivedStmt->execute([$seller_Id]);
     $receivedOrders = $checkReceivedStmt->fetchAll(PDO::FETCH_ASSOC);
 
     foreach ($receivedOrders as $order) {
-        $buyer_name = trim(($order['BUYER_FIRSTNAME'] ?? '') . ' ' . ($order['BUYER_LASTNAME'] ?? ''));
-        $buyer_name = !empty($buyer_name) ? $buyer_name : 'The buyer';
-        
         $item_text = $order['item_count'] > 1
-            ? "their {$order['item_count']} items"
+            ? "{$order['item_count']} items"
             : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
 
         $notif_message = "ORDER RECEIVED: A buyer has received {$item_text} from Order #{$order['checkout_id']}. Transaction completed successfully!";
-        // $notif_message = "ORDER RECEIVED: {$buyer_name} has received {$item_text} from Order #{$order['checkout_id']}. Transaction completed successfully!";
 
-        // Check if notification already exists (avoid duplicates)
         $checkNotifStmt = $pdo->prepare("
-            SELECT notif_id 
-            FROM notifications 
-            WHERE seller_id = ? 
-            AND notif_message LIKE ?
-            AND notif_type = 'order_received'
-        ");
+        SELECT notif_id 
+        FROM notifications 
+        WHERE seller_id = ? 
+        AND notif_message LIKE ?
+        AND notif_type = 'order_received'
+        AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+    ");
         $searchPattern = "%Order #{$order['checkout_id']}%";
-        $checkNotifStmt->execute([$seller_Id, $order['checkout_id']]);
+        $checkNotifStmt->execute([$seller_Id, $searchPattern]);
 
         if ($checkNotifStmt->rowCount() == 0) {
             $insertNotifStmt = $pdo->prepare("
-                INSERT INTO notifications 
-                (seller_id, shoe_id, notif_message, notif_type, notif_status, created_at) 
-                VALUES (?, NULL, ?, 'order_received', 'unread', NOW())
-            ");
+            INSERT INTO notifications 
+            (seller_id, shoe_id, notif_message, notif_type, notif_status, created_at) 
+            VALUES (?, NULL, ?, 'order_received', 'unread', NOW())
+        ");
             $insertNotifStmt->execute([$seller_Id, $notif_message]);
             $notifications_created++;
         }
     }
+
     echo json_encode([
         'success' => true,
         'notifications_created' => $notifications_created,
