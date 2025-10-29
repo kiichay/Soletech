@@ -31,9 +31,6 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
                     <h3 class="profile-username" id="profileUsername"><?= $_SESSION['username'] ?></h3>
                     <p class="profile-contact" id="profileContact">Loading...</p>
 
-                    <button class="btn btn-danger deactivate-account-btn" onclick="openDeactivateAccountModal()">
-                        <i class="fas fa-user-slash"></i> Deactivate Account
-                    </button>
                 </div>
 
                 <!-- Right side - Profile Information -->
@@ -57,6 +54,9 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
                         
                         <button class="btn btn-primary edit-profile-btn" onclick="openEditProfileModal()">
                             <i class="fas fa-edit"></i> Edit Account
+                        </button>
+                        <button class="btn btn-danger deactivate-account-btn" onclick="openDeactivateAccountModal()">
+                            <i class="fas fa-user-slash"></i> Deactivate Account
                         </button>
                     </div>
                 </div>
