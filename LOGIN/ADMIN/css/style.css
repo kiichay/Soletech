@@ -13,7 +13,8 @@ body {
 
 .container {
     max-width: 1300px;
-    margin: 0 270px;
+    margin-left: 270px;
+    margin-top: 40px;
     padding: 20px;
 }
 
@@ -109,6 +110,12 @@ header h1 {
     font-size: 14px;
     font-weight: 500;
     transition: all 0.3s ease;
+}
+
+#btnAddShoe{
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
 }
 
 .btn-primary {

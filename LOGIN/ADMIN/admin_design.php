@@ -43,7 +43,7 @@ $result = $conn->query($sql);
 
     <div class="container">
         <header>
-            <button class="btn btn-primary" onclick="openModal('createModal')">Add New Shoe</button>
+            <button class="btn btn-primary" id="btnAddShoe" onclick="openModal('createModal')">Add New Shoe</button>
         </header>
 
         <div class="shoe-grid">
