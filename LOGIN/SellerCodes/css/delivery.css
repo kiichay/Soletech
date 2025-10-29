@@ -1,8 +1,14 @@
 /* delivery.css */
+
+.page-header{
+    max-width: 90vw;
+}
+
 .delivery-tabs {
     display: flex;
     margin-bottom: 0px;
-    margin-left: -11px;
+    margin-left: 91px;
+    max-width: 80vw;
 }
 
 .delivery-tab {
@@ -32,8 +38,8 @@
     padding: 15px;
     box-shadow: 0px 2px 6px rgba(0,0,0,0.1);
     overflow-x: auto;
-    width: 103%;
-    margin-left: -16px;
+    max-width: 80vw;
+    margin-left: 66px;
     overflow-y: scroll;
     max-height: 75vh;
 }
@@ -192,3 +198,28 @@
   ::-webkit-scrollbar-thumb:hover {
       background: #d2b48c;
   }
+
+  @media (max-width: 1400px) {
+    .delivery-tabs{
+        margin-left: -11px;
+    }
+
+    .delivery-card{
+        margin-left: -16px;
+    }
+    
+  }
+
+  @media (max-width: 1200px){
+
+    .delivery-tabs{
+        margin-left: 40px;
+    }
+
+    .delivery-card{
+        margin-left: 26px;
+
+    }
+  }
+
+

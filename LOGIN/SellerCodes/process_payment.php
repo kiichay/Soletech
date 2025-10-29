@@ -91,6 +91,96 @@ if ($userCheck->fetch()) {
 $_SESSION['plan'] = $subscription_plan;
 
 // === 9. Display Confirmation ===
-echo "<h1>Payment Successful!</h1>";
-echo "<p>You are now subscribed to the <strong>{$plan['name']}</strong> plan.</p>";
-echo "<a href='home.php'>Back to Dashboard</a>";
+// === 9. Display Confirmation with Design ===
+?>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Successful</title>
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .success-card {
+            background: #ffffff;
+            width: 420px;
+            padding: 35px;
+            border-radius: 20px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.10);
+            text-align: center;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .success-icon {
+            font-size: 65px;
+            color: #28a745;
+            margin-bottom: 10px;
+        }
+
+        h1 {
+            margin: 10px 0;
+            font-size: 28px;
+            color: #333;
+            font-weight: 700;
+        }
+
+        p {
+            font-size: 16px;
+            color: #555;
+            margin-bottom: 25px;
+        }
+
+        a.button {
+            background: #28a745;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 30px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: background 0.3s ease;
+        }
+
+        a.button:hover {
+            background: #218838;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <div class="success-card">
+        <div class="success-icon">✔</div>
+        <h1>Payment Successful!</h1>
+        <p>You are now subscribed to the <strong><?= htmlspecialchars($plan['name']); ?></strong> plan.</p>
+        <a href="home.php" class="button">Back to Dashboard</a>
+    </div>
+
+</body>
+
+</html>
+<?php
+exit;

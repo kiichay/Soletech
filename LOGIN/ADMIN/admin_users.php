@@ -103,7 +103,9 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
         }
 
         if ($type === 'seller') {
-            $countSql = "SELECT COUNT(*) as total FROM seller";
+            $countSql = "SELECT COUNT(*) as total FROM seller e
+            LEFT JOIN seller_verification s ON s.seller_id = e.seller_id
+            WHERE s.is_verified = 1";
             $sql = "SELECT 
                 e.seller_id AS seller_id,
                 e.seller_username,
