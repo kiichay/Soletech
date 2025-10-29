@@ -176,11 +176,7 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
             <div class="modal-body">
                 <p style="margin-bottom: 20px; color: #d32f2f; font-weight: 500;">
                     <i class="fas fa-exclamation-triangle"></i> 
-                    Are you sure you want to deactivate your account? This action will log you out immediately.
-                </p>
-                
-                <p style="margin-bottom: 20px; color: #666;">
-                    You can reactivate your account anytime by simply logging in again.
+                    Are you sure you want to deactivate your account?
                 </p>
                 
                 <div class="form-group">
