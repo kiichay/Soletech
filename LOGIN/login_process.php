@@ -8,8 +8,6 @@ $db_pass = "1234";
 $db_name = "capstone";
 $conn = new mysqli($db_server, $db_user, $db_pass, $db_name);
 
-
-
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
@@ -48,7 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // 5. IF NOT ADMIN, CHECK SELLER TABLE  
     if (!$user_found) {
-        $stmt = $conn->prepare("SELECT seller_id, seller_username, seller_password FROM seller WHERE seller_username = ?");
+        $stmt = $conn->prepare("SELECT seller_id, seller_username, seller_password, account_status FROM seller WHERE seller_username = ?");
         $stmt->bind_param("s", $username);
         $stmt->execute();
         $result = $stmt->get_result();
@@ -70,6 +68,39 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 
                     //check if seller is verified
                 if ($is_verified){
+
+                    // CHECK AND REACTIVATE ACCOUNT IF INACTIVE (DO THIS FIRST!)
+                    if ($user['account_status'] === 'Inactive') {
+                        // Start transaction for reactivation
+                        $conn->begin_transaction();
+
+                        try {
+                            // Update seller account_status to Active
+                            $reactivate_stmt = $conn->prepare("UPDATE seller SET account_status = 'Active' WHERE seller_id = ?");
+                            $reactivate_stmt->bind_param("i", $user['seller_id']);
+                            $reactivate_stmt->execute();
+                            $reactivate_stmt->close();
+                            
+                            // Insert record into status_account table for tracking
+                            $status_insert_stmt = $conn->prepare("INSERT INTO status_account (status, status_date, seller_id, buyer_id) VALUES ('Active', NOW(), ?, NULL)");
+                            $status_insert_stmt->bind_param("i", $user['seller_id']);
+                            $status_insert_stmt->execute();
+                            $status_insert_stmt->close();
+                            
+                            // Commit transaction
+                            $conn->commit();
+                            
+                            // Set session flag for welcome back message
+                            $_SESSION['account_reactivated'] = true;
+                            
+                        } catch (Exception $e) {
+                            // Rollback on error
+                            $conn->rollback();
+                            error_log("Reactivation failed: " . $e->getMessage());
+                        }
+                    }
+
+                    // NOW set session variables
                     $_SESSION['user_id'] = $user['seller_id'];
                     $_SESSION['username'] = $user['seller_username'];
                     $_SESSION['role'] = 'seller';
@@ -100,16 +131,19 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                     $_SESSION['plan'] = $plan['plan_name'] ?? 'Free';
                     $plan_stmt->close();
-
+                    
+                    $conn->close();
                     header("Location: /LOGIN/SellerCodes/home.php");
                     $user_found = true;
                 } else {
                     // Seller not verified
+                    $conn->close();
                     header("Location: /LOGIN/login.php?error=2");
                     exit();
                 }
             } else {
                 // Wrong password
+                $conn->close();
                 login_error();
             }
         } else {
@@ -141,6 +175,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
     // 7. IF USER WAS NEVER FOUND, OR PASSWORD WAS WRONG
     if (!$user_found) {
+        $conn->close();
         login_error();
     }
 
@@ -149,8 +184,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 } else {
     // Not a POST request
+    $conn->close();
     header("Location: /LOGIN/login.php");
     exit();
 }
 ?>
-

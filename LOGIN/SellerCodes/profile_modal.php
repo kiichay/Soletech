@@ -172,15 +172,41 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
             </button>
         </div>
         
-        <div class="modal-body">
-            <p style="margin-bottom: 20px;">Are you sure you want to deactivate your account? This action may be irreversible.</p>
-            
-            <div class="form-actions">
-                <button type="button" class="btn btn-secondary" onclick="closeDeactivateAccountModal()">Cancel</button>
-                <button type="button" class="btn btn-danger" onclick="confirmDeactivateAccount()">
-                    <i class="fas fa-user-slash"></i> Deactivate
-                </button>
+        <form id="deactivateAccountForm" onsubmit="confirmDeactivateAccount(event)">
+            <div class="modal-body">
+                <p style="margin-bottom: 20px; color: #d32f2f; font-weight: 500;">
+                    <i class="fas fa-exclamation-triangle"></i> 
+                    Are you sure you want to deactivate your account? This action will log you out immediately.
+                </p>
+                
+                <p style="margin-bottom: 20px; color: #666;">
+                    You can reactivate your account anytime by simply logging in again.
+                </p>
+                
+                <div class="form-group">
+                    <label class="form-label">Enter your password to confirm:</label>
+                    <div class="password-input-wrapper">
+                        <input 
+                            type="password" 
+                            id="deactivatePassword" 
+                            class="form-input" 
+                            placeholder="Enter your password" 
+                            required
+                            autocomplete="current-password"
+                        >
+                        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('deactivatePassword')">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeDeactivateAccountModal()">Cancel</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-user-slash"></i> Deactivate Account
+                    </button>
+                </div>
             </div>
-        </div>
+        </form>
     </div>
 </div>

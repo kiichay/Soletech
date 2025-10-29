@@ -32,7 +32,7 @@ $include_tiers = isset($_GET['include_tiers']);
 $include_colors = isset($_GET['include_colors']) && $_GET['include_colors'] == 1; // new added
 
 try {
-    // Query item (removed wholesale_price since we're using tiers now)
+    // Query item 
     $stmt = $pdo->prepare("
         SELECT shoe_id, shoe_name, shoe_description, shoe_material,
                shoe_category, shoe_type, shoe_price, shoe_stock,
