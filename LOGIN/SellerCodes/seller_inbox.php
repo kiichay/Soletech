@@ -118,6 +118,21 @@ $is_free = ($plan === 'Free');
             die("Connection failed: " . $conn->connect_error);
           }
 
+          $updateDelivered = "
+                                  UPDATE messages 
+                                  SET status = 'delivered', seen_at = NOW()
+                                  WHERE chat_id IN (
+                                  SELECT chat_id FROM chats WHERE seller_id = ?
+                                  )
+                                  AND sender_type = 'buyer'
+                                  AND status = 'pending'
+                              ";
+
+          $stmt = $conn->prepare($updateDelivered);
+          $stmt->bind_param("i", $seller_Id);
+          $stmt->execute();
+          $stmt->close();
+
           $sql = "
           SELECT 
               c.chat_id,
@@ -196,7 +211,7 @@ $is_free = ($plan === 'Free');
               <textarea id="chat-message" name="chat_message" placeholder="Type a message"></textarea>
               <input type="hidden" id="chat_id" name="chat_id">
               <input type="hidden" id="sender_type" name="sender_type" value="seller">
-              <input type="hidden" id="user_id" name="user_id" value="1">
+              <input type="hidden" id="user_id" name="user_id" value="<?php echo $seller_Id; ?>">
               <button type="submit" class="fa fa-send"></button>
             </form>
           </div>
@@ -340,6 +355,13 @@ $is_free = ($plan === 'Free');
   }
 
   const textarea = document.getElementById('chat-message');
+
+  textarea.addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      chatForm.dispatchEvent(new Event("submit"));
+    }
+  });
 
   textarea.addEventListener('input', () => {
     textarea.style.height = 'auto';
