@@ -38,6 +38,11 @@ if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
 
 $sellerUsername = $sellerProfile['seller_username'] ?? 'User';
 
+// GET UNREAD NOTIFICATION COUNT
+$unreadStmt = $pdo->prepare("SELECT COUNT(*) as unread_count FROM notifications WHERE seller_id = ? AND notif_status = 'unread'");
+$unreadStmt->execute([$seller_Id]);
+$unreadCount = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_count'];
+
 // AUTO-CHECK INVENTORY AND CREATE NOTIFICATIONS
 try {
     $LOW_STOCK_THRESHOLD = 5;
@@ -194,7 +199,7 @@ $items = array_filter($allItems, function ($item) {
     return strtolower($item['shoe_status']) === 'active';
 });
 
-// Get total items count (including inactive) for overview
+// Get total items count
 $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM items WHERE seller_id = ?");
 $stmt->execute([$seller_Id]);
 $totalItemsCount = $stmt->fetch(PDO::FETCH_ASSOC)['total'];
@@ -212,36 +217,43 @@ $outOfStockItems = array_filter($items, function ($item) {
     return $item['shoe_stock'] == 0;
 });
 
-// Month filter (default current month)
+// Month/Daily filter (default current month)
 $selectedMonth = isset($_GET['month']) ? $_GET['month'] : date('Y-m');
+$selectedDate = isset($_GET['date']) ? $_GET['date'] : date('Y-m-d');
 
 // Stock In logs - only for active items
 $stmt = $pdo->prepare("
-    SELECT i.shoe_name, i.shoe_image, SUM(sm.restock_quantity) AS total_in
+    SELECT i.shoe_name, i.shoe_image, 
+    SUM(sm.restock_quantity) AS total_in,
+    DATE(sm.created_at) AS restock_date
     FROM stock_in_out sm
     JOIN items i ON sm.shoe_id = i.shoe_id
     WHERE sm.seller_id = ? 
       AND sm.movement_type = 'IN'
       AND LOWER(i.shoe_status) = 'active'
       AND DATE_FORMAT(sm.created_at, '%Y-%m') = ?
-    GROUP BY sm.shoe_id, i.shoe_name, i.shoe_image
-    ORDER BY i.shoe_name
+    GROUP BY sm.shoe_id, i.shoe_name, i.shoe_image, DATE(sm.created_at)
+    ORDER BY DATE(sm.created_at) DESC, i.shoe_name
 ");
 $stmt->execute([$seller_Id, $selectedMonth]);
 $stockInLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Stock Out logs - only for active items
 $stmt = $pdo->prepare("
-    SELECT sm.*, i.shoe_name, i.shoe_image
+    SELECT 
+        i.shoe_name, 
+        i.shoe_image,
+        SUM(sm.restock_quantity) AS total_out
     FROM stock_in_out sm
     JOIN items i ON sm.shoe_id = i.shoe_id
     WHERE sm.seller_id = ? 
       AND sm.movement_type = 'OUT'
       AND LOWER(i.shoe_status) = 'active'
-      AND DATE_FORMAT(sm.created_at, '%Y-%m') = ?
-    ORDER BY sm.created_at DESC
+      AND DATE(sm.created_at) = ?
+    GROUP BY sm.shoe_id, i.shoe_name, i.shoe_image
+    ORDER BY i.shoe_name
 ");
-$stmt->execute([$seller_Id, $selectedMonth]);
+$stmt->execute([$seller_Id, $selectedDate]);
 $stockOutLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Current month display (for badge)
@@ -296,7 +308,11 @@ $is_free = ($plan === 'Free');
                     <li><a href="inventory.php" class="active">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox</a></li>
-                    <li><a href="notification.php">Notification</a></li>
+                    <li><a href="notification.php">Notification
+                        <?php if ($unreadCount > 0): ?>
+                            <span class="notification-badge"><?php echo $unreadCount; ?></span>
+                        <?php endif; ?>
+                    </a></li>
                     <li><a href="delivery.php">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
@@ -371,6 +387,32 @@ $is_free = ($plan === 'Free');
                                 <p>Total Value</p>
                             </div>
                         </div>
+                        <!-- Download Report Card -->
+                        <div class="overview-card report-card">
+                            <div class="report-dropdown">
+                                <button class="btn btn-download" onclick="toggleReportDropdown()">
+                                    <i class="fas fa-download"></i> 
+                                    <span>Download Report</span>
+                                    <i class="fas fa-chevron-down"></i>
+                                </button>
+                                <div class="dropdown-menu" id="reportDropdown">
+                                    <a href="generate_inventory_report.php?type=inventory" class="dropdown-item">
+                                        <i class="fas fa-file-excel"></i>
+                                        <div>
+                                            <strong>Inventory Summary</strong>
+                                            <small>Inventory list with stock levels</small>
+                                        </div>
+                                    </a>
+                                    <a href="generate_inventory_report.php?type=stock_movement&month=<?php echo $selectedMonth; ?>" class="dropdown-item">
+                                        <i class="fas fa-exchange-alt"></i>
+                                        <div>
+                                            <strong>Stock Movement</strong>
+                                            <small>Stock In/Out for current period</small>
+                                        </div>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
                     </section>
 
                     <!-- Main Inventory Table -->
@@ -397,11 +439,11 @@ $is_free = ($plan === 'Free');
                                         <th>ID</th>
                                         <th>Category</th>
                                         <th>Price</th>
-                                        <th>Stock</th>
+                                        <th>Current Stocks</th>
                                         <th>Sold</th>
-                                        <th>Last Restock</th>
+                                        <!-- <th>Last Restock</th> -->
                                         <th>Status</th>
-                                        <th>Action</th>
+                                        <th></th>
                                     </tr>
                                 </thead>
                                 <tbody id="inventoryTableBody">
@@ -433,7 +475,7 @@ $is_free = ($plan === 'Free');
                                                         <?php echo $item['shoe_sold']; ?> pcs
                                                     </span>
                                                 </td>
-                                                <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td>
+                                                <!-- <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td> -->
                                                 <td>
                                                     <span class="status-badge <?php echo $stockStatus; ?>">
                                                         <?php echo $item['shoe_stock'] > 0 ? 'In Stock' : 'Out of Stock'; ?>
@@ -508,7 +550,7 @@ $is_free = ($plan === 'Free');
                                 <h3>Stock In</h3>
                                 <form method="GET" class="month-filter">
                                     <label for="monthPicker"></label>
-                                    <input type="month" id="monthPicker" name="month" value="<?php echo $selectedMonth; ?>" onchange="this.form.submit()">
+                                    <input type="month" id="monthPicker" name="month" value="<?php echo $selectedMonth; ?>" max="<?php echo date('Y-m'); ?>" onchange="this.form.submit()">
                                 </form>
                             </div>
                             <div class="stock-table-container">
@@ -532,7 +574,8 @@ $is_free = ($plan === 'Free');
                                                     <td><img src="<?php echo $firstImage; ?>" class="stock-item-img"></td>
                                                     <td><?php echo htmlspecialchars($log['shoe_name']); ?></td>
                                                     <td><?php echo $log['total_in']; ?> pcs</td>
-                                                    <td><?php echo date('M, Y', strtotime($selectedMonth . "-01")); ?></td>
+                                                    <td><?php echo date('M j, Y', strtotime($log['restock_date'])); ?></td>
+                                                    <!-- <td><?php echo date('M j, Y', strtotime($selectedMonth . "-01")); ?></td> -->
                                                 </tr>
                                             <?php endforeach; ?>
                                         <?php else: ?>
@@ -551,8 +594,8 @@ $is_free = ($plan === 'Free');
                             <div class="section-header">
                                 <h3>Stock Out</h3>
                                 <form method="GET" class="month-filter">
-                                    <label for="monthPicker"></label>
-                                    <input type="month" id="monthPicker" name="month" value="<?php echo $selectedMonth; ?>" onchange="this.form.submit()">
+                                    <label for="datePicker"></label>
+                                    <input type="date" id="datePicker" name="date" value="<?php echo $selectedDate; ?>" max="<?php echo date('Y-m-d'); ?>" onchange="this.form.submit()">
                                 </form>
                             </div>
                             <div class="stock-table-container">
@@ -562,7 +605,7 @@ $is_free = ($plan === 'Free');
                                             <th>Item</th>
                                             <th>Item Name</th>
                                             <th>Quantity</th>
-                                            <th>De-stocking Date</th>
+                                            <!-- <th>Last De-stocking</th> -->
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -575,14 +618,15 @@ $is_free = ($plan === 'Free');
                                                 <tr>
                                                     <td><img src="<?php echo $firstImage; ?>" class="stock-item-img"></td>
                                                     <td><?php echo htmlspecialchars($log['shoe_name']); ?></td>
-                                                    <td><?php echo $log['restock_quantity']; ?> pcs</td>
-                                                    <td><?php echo date('m/d/Y', strtotime($log['created_at'])); ?></td>
+                                                    <td><?php echo $log['total_out']; ?> pcs</td>
+                                                    <!-- <td><?php echo $log['restock_quantity']; ?> pcs</td> -->
+                                                    <!-- <td><?php echo date('m/d/Y', strtotime($log['created_at'])); ?></td> -->
                                                 </tr>
                                             <?php endforeach; ?>
                                         <?php else: ?>
                                             <tr>
                                                 <td colspan="4" style="text-align:center; padding:20px; color:#6c757d;">
-                                                    <i class="fas fa-box-open"></i><br>No stock-out records for this month
+                                                    <i class="fas fa-box-open"></i><br>No stock-out records for this day
                                                 </td>
                                             </tr>
                                         <?php endif; ?>

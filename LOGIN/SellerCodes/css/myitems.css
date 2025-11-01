@@ -1489,6 +1489,33 @@ textarea.form-input {
     }
 }
 
+/* Notification badge Sidebar */
+.notification-badge {
+    display: inline-block;
+    background: #f44336;
+    color: white;
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 0.75em;
+    font-weight: bold;
+    margin-left: 0px;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+}
+
+.notification-badge.pulse {
+    animation: strongPulse 0.5s ease;
+}
+
+@keyframes strongPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.3); }
+}
+
 /* Stack notifications */
 .notification:nth-child(n+2) {
     margin-top: 10px;

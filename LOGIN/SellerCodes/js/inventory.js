@@ -114,6 +114,65 @@ function updateEmptyState() {
     }
 }
 
+// DOWNLOAD REPORT DROPDOWN FUNCTIONALITY
+// ==========================================
+
+// Toggle Report Dropdown
+function toggleReportDropdown() {
+    const dropdown = document.getElementById('reportDropdown');
+    const button = document.querySelector('.btn-download');
+    
+    if (dropdown && button) {
+        const isOpen = dropdown.classList.contains('show');
+        
+        if (isOpen) {
+            // Close dropdown
+            dropdown.classList.remove('show');
+            button.classList.remove('active');
+        } else {
+            // Open dropdown
+            dropdown.classList.add('show');
+            button.classList.add('active');
+        }
+    }
+}
+
+// Close dropdown when clicking outside
+document.addEventListener('click', function(e) {
+    const dropdown = document.getElementById('reportDropdown');
+    const button = document.querySelector('.btn-download');
+    
+    // Check if click is outside the report dropdown
+    if (dropdown && button && !e.target.closest('.report-dropdown')) {
+        if (dropdown.classList.contains('show')) {
+            dropdown.classList.remove('show');
+            button.classList.remove('active');
+        }
+    }
+});
+
+// Close dropdown with Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const dropdown = document.getElementById('reportDropdown');
+        const button = document.querySelector('.btn-download');
+        
+        if (dropdown && button && dropdown.classList.contains('show')) {
+            dropdown.classList.remove('show');
+            button.classList.remove('active');
+        }
+    }
+});
+
+// ==========================================
+// EXPORT FUNCTIONS FOR GLOBAL ACCESS
+// ==========================================
+window.openRestockModal = openRestockModal;
+window.closeRestockModal = closeRestockModal;
+window.toggleReportDropdown = toggleReportDropdown;
+
+console.log('Inventory.js loaded - toggleReportDropdown function ready');
+
 // Open restock modal
 function openRestockModal(itemId, itemName) {
     const modal = document.getElementById('restockModal');

@@ -33,6 +33,11 @@ try {
     die("DB Connection failed: " . $e->getMessage());
 }
 
+// GET UNREAD NOTIFICATION COUNT
+$unreadStmt = $pdo->prepare("SELECT COUNT(*) as unread_count FROM notifications WHERE seller_id = ? AND notif_status = 'unread'");
+$unreadStmt->execute([$seller_Id]);
+$unreadCount = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_count'];
+
 // Color mapping function - maps hex values to color names
 function getColorMapping()
 {
@@ -457,7 +462,11 @@ $is_free = ($plan === 'Free');
                     <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox</a></li>
-                    <li><a href="notification.php">Notification</a></li>
+                    <li><a href="notification.php">Notification
+                        <?php if ($unreadCount > 0): ?>
+                            <span class="notification-badge"><?php echo $unreadCount; ?></span>
+                        <?php endif; ?>
+                    </a></li>
                     <li><a href="delivery.php">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
@@ -847,7 +856,7 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
                         <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
                         <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
-                        <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div>
+                        <!-- <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div> -->
                         <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
                         <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
                         <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
@@ -1002,7 +1011,7 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
                         <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
                         <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
-                        <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div>
+                        <!-- <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div> -->
                         <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
                         <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
                         <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
