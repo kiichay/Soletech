@@ -407,7 +407,7 @@ $is_free = ($plan === 'Free');
                                         <i class="fas fa-exchange-alt"></i>
                                         <div>
                                             <strong>Stock Movement</strong>
-                                            <small>Stock In/Out for current period</small>
+                                            <small>List report for Stock In/Out</small>
                                         </div>
                                     </a>
                                 </div>

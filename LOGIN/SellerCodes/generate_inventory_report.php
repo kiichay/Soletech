@@ -187,7 +187,7 @@ if ($reportType === 'inventory') {
     fputcsv($output, []); // Empty row
     
     // STOCK IN
-    fputcsv($output, ['STOCK IN (Restocking) - ALL TIME']);
+    fputcsv($output, ['STOCK IN (Restocking)']);
     fputcsv($output, ['Item Name', 'Category', 'Quantity', 'Date']);
     
     if (!empty($stockIn)) {
@@ -211,7 +211,7 @@ if ($reportType === 'inventory') {
     fputcsv($output, []); // Extra spacing
     
     // STOCK OUT
-    fputcsv($output, ['STOCK OUT (Sales) - ALL TIME']);
+    fputcsv($output, ['STOCK OUT (Sales)']);
     fputcsv($output, ['Item Name', 'Category', 'Quantity', 'Date']);
     
     if (!empty($stockOut)) {

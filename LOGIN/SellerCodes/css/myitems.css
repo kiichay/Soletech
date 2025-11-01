@@ -691,6 +691,22 @@
     animation: slideUp 0.3s ease-out;
 }
 
+/* Hide the scrollbar */
+.modal-content::-webkit-scrollbar {
+    width: 10px;
+    /* height: 0; */
+}
+
+.modal-content::-webkit-scrollbar-thumb {
+    background: #ac854c;
+    border-radius: 3px;
+}
+
+.modal-content::-webkit-scrollbar-track {
+    background: #d1ba89;
+    border-radius: 3px;
+}
+
 @keyframes slideUp {
     from { 
         opacity: 0;
