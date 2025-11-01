@@ -26,6 +26,11 @@ $profileStmt = $conn->prepare("SELECT seller_username, seller_profileImage FROM 
 $profileStmt->execute([$seller_Id]);
 $sellerProfile = $profileStmt->fetch(PDO::FETCH_ASSOC);
 
+// GET UNREAD NOTIFICATION COUNT
+$unreadStmt = $conn->prepare("SELECT COUNT(*) as unread_count FROM notifications WHERE seller_id = ? AND notif_status = 'unread'");
+$unreadStmt->execute([$seller_Id]);
+$unreadCount = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_count'];
+
 // Fix profile image path
 $profileImage = 'images/profile.jpg'; // default
 if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
@@ -86,7 +91,11 @@ $is_free = ($plan === 'Free');
         <li><a href="inventory.php">Inventory</a></li>
         <li><a href="orders.php">Orders</a></li>
         <li><a href="seller_inbox.php" class="active">Inbox</a></li>
-        <li><a href="notification.php">Notification</a></li>
+        <li><a href="notification.php">Notification
+                <?php if ($unreadCount > 0): ?>
+                    <span class="notification-badge"><?php echo $unreadCount; ?></span>
+                <?php endif; ?>
+        </a></li>
         <li><a href="delivery.php">Delivery</a></li>
         <?php if (canAccess('designs')): ?>
           <li><a href="designs.php">Designs</a></li>
