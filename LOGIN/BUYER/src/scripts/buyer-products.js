@@ -26,6 +26,7 @@
     let isCustomColor = false;
     let itemToRemove = null;
     let reviewCarouselInterval = null;
+    
 
     // Cart system
     window.cartData = window.cartData || {
@@ -714,7 +715,7 @@
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                // ✅ NO TOAST - Just update count and close modal
+                // NO TOAST - Just update count and close modal
                 showModalToast('Added to cart successfully', 'success');
                 updateCartCount(data.cart_count);
                 setTimeout(() => closeProductModal(), 1000);
@@ -955,17 +956,49 @@
         });
     }
 
-    function displayCartItems(items) {
+function displayCartItems(items) {
     const container = document.getElementById('cartItems');
     if (!container) return;
 
-    let html = `
-        <div class="select-all-section" style="padding: 12px; border-bottom: 1px solid #eee; background: #f8f9fa;">
+    // NEW: Combined header with Select All and Remove Selected side by side
+   let html = `
+        <div class="select-all-section" style="
+            padding: 12px; 
+            border-bottom: 1px solid #eee; 
+            background: #f8f9fa;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        ">
             <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
                 <input type="checkbox" id="selectAllCart" class="select-all-checkbox" 
                     onchange="window.toggleSelectAll()" style="width: 16px; height: 16px;">
                 <span>Select All (${items.length} items)</span>
             </label>
+            
+            <!-- UPDATED: Icon-only trash button -->
+            <button class="btn-remove-selected" 
+                    id="removeSelectedBtn"
+                    onclick="window.removeSelectedItems()" 
+                    title="Remove selected items"
+                    style="
+                        background: #dc3545;
+                        color: white;
+                        border: none;
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 50%;
+                        cursor: pointer;
+                        display: none;
+                        align-items: center;
+                        justify-content: center;
+                        transition: all 0.3s ease;
+                        box-shadow: 0 2px 4px rgba(220, 53, 69, 0.3);
+                    ">
+               <i class="fas fa-trash-alt"></i>
+                <span id="removeSelectedText"></span>
+            </button>
         </div>
     `;
 
@@ -1004,10 +1037,8 @@
         const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
         const quantity = parseInt(item.quantity);
 
-        // Calculate subtotal (original price × quantity)
         const subtotal = originalPrice * quantity;
 
-        // Apply sale discount
         let priceAfterSale = originalPrice;
         let saleDiscountAmount = 0;
         if (saleDiscount > 0) {
@@ -1015,7 +1046,6 @@
             saleDiscountAmount = (originalPrice - priceAfterSale) * quantity;
         }
 
-        // Apply bulk discount on ALREADY DISCOUNTED price
         let finalPricePerUnit = priceAfterSale;
         let bulkDiscountAmount = 0;
         if (wholesaleDiscount > 0) {
@@ -1023,7 +1053,6 @@
             bulkDiscountAmount = (priceAfterSale - finalPricePerUnit) * quantity;
         }
 
-        // Round to 2 decimal places
         const finalTotal = Math.round(finalPricePerUnit * quantity * 100) / 100;
         const displayPrice = Math.round(originalPrice);
 
@@ -1101,6 +1130,9 @@
     });
 
     container.innerHTML = html;
+    
+    // Show/hide remove button based on selection
+    updateRemoveSelectedButton();
 }
 
     function updateItemQuantity(cartItemId, newQuantity) {
@@ -1136,80 +1168,82 @@
     // =====================================================
     
     function removeCartItem(cartItemId) {
-        const itemId = parseInt(cartItemId);
-        if (!itemId || itemId <= 0 || isNaN(itemId)) return;
-        
-        itemToRemove = itemId;
-        openRemoveModal();
+    const itemId = parseInt(cartItemId);
+    if (!itemId || itemId <= 0 || isNaN(itemId)) return;
+    
+    // Reset all multiple removal flags
+    window.isRemovingMultiple = false;
+    window.itemsToRemove = null;
+    
+    // Set single item removal
+    itemToRemove = itemId;
+    
+    // Reset modal message to single item
+    const modalMessage = document.querySelector('.remove-modal-message');
+    if (modalMessage) {
+        modalMessage.textContent = 'Are you sure you want to remove this item from your cart?';
     }
+    
+    // Open modal
+    openRemoveModal();
+}
 
-    function openRemoveModal() {
-        const modal = document.getElementById('removeItemModal');
-        if (!modal) return;
-        
-        const cartModal = document.getElementById('cartViewModal');
-        if (cartModal) {
-            cartModal.style.visibility = 'hidden';
-            cartModal.style.opacity = '0';
-        }
-        
-        document.body.style.overflow = 'hidden';
-        
-        modal.style.display = 'flex';
-        modal.style.visibility = 'visible';
-        modal.style.opacity = '0';
-        
-        requestAnimationFrame(() => {
-            modal.style.opacity = '1';
-            const container = modal.querySelector('.remove-modal-container');
-            if (container) {
-                container.style.transform = 'scale(1)';
-                container.style.opacity = '1';
-            }
-        });
+function openRemoveModal() {
+    const modal = document.getElementById('removeItemModal');
+    if (!modal) return;
+    
+    // Hide cart modal temporarily
+    const cartModal = document.getElementById('cartViewModal');
+    if (cartModal) {
+        cartModal.style.visibility = 'hidden';
+        cartModal.style.opacity = '0';
     }
-
-    function closeRemoveModal() {
-        const modal = document.getElementById('removeItemModal');
-        if (!modal) return;
-        
-        modal.style.opacity = '0';
+    
+    document.body.style.overflow = 'hidden';
+    
+    // Show remove modal
+    modal.style.display = 'flex';
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '0';
+    
+    requestAnimationFrame(() => {
+        modal.style.opacity = '1';
         const container = modal.querySelector('.remove-modal-container');
         if (container) {
-            container.style.transform = 'scale(0.9)';
-            container.style.opacity = '0';
+            container.style.transform = 'scale(1)';
+            container.style.opacity = '1';
         }
-        
-        setTimeout(() => {
-            modal.style.display = 'none';
-            modal.style.visibility = 'hidden';
-            itemToRemove = null;
-            
-            const cartModal = document.getElementById('cartViewModal');
-            if (cartModal) {
-                cartModal.style.display = 'flex';
-                cartModal.style.visibility = 'visible';
-                cartModal.style.opacity = '1';
-            }
-            
-            document.body.style.overflow = 'hidden';
-        }, 300);
-    }
+    });
+}
 
-    function confirmRemoveItem() {
-        if (!itemToRemove) {
-            closeRemoveModal();
-            return;
+function closeRemoveModal() {
+    const modal = document.getElementById('removeItemModal');
+    if (!modal) return;
+    
+    // Animate out
+    modal.style.opacity = '0';
+    const container = modal.querySelector('.remove-modal-container');
+    if (container) {
+        container.style.transform = 'scale(0.9)';
+        container.style.opacity = '0';
+    }
+    
+    setTimeout(() => {
+        modal.style.display = 'none';
+        modal.style.visibility = 'hidden';
+        
+        // RESET ALL removal flags and variables
+        itemToRemove = null;
+        window.isRemovingMultiple = false;
+        window.itemsToRemove = null;
+        
+        // Reset modal message to default single-item message
+        const modalMessage = document.querySelector('.remove-modal-message');
+        if (modalMessage) {
+            modalMessage.textContent = 'Are you sure you want to remove this item from your cart?';
         }
         
-        const cartItemId = itemToRemove;
-        
-        const removeModal = document.getElementById('removeItemModal');
-        if (removeModal) {
-            removeModal.style.display = 'none';
-            removeModal.style.visibility = 'hidden';
-        }
-        
+        // Restore cart modal
         const cartModal = document.getElementById('cartViewModal');
         if (cartModal) {
             cartModal.style.display = 'flex';
@@ -1217,40 +1251,138 @@
             cartModal.style.opacity = '1';
         }
         
-        itemToRemove = null;
-        
-        fetch('./Backend/add-to-cart-process.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-                action: 'remove_item',
-                cart_item_id: cartItemId
-            })
+        document.body.style.overflow = 'hidden';
+    }, 300);
+}
+
+function confirmRemoveItem() {
+    // Check if removing multiple items
+    if (window.isRemovingMultiple === true && window.itemsToRemove && window.itemsToRemove.length > 0) {
+        confirmRemoveMultipleItems();
+        return;
+    }
+    
+    // Check if removing single item
+    if (!itemToRemove || itemToRemove === null) {
+        closeRemoveModal();
+        return;
+    }
+    
+    // Execute single item removal
+    executeSingleItemRemoval(itemToRemove);
+}
+
+function executeSingleItemRemoval(cartItemId) {
+    // Close remove modal
+    const removeModal = document.getElementById('removeItemModal');
+    if (removeModal) {
+        removeModal.style.display = 'none';
+        removeModal.style.visibility = 'hidden';
+    }
+    
+    // Show cart modal
+    const cartModal = document.getElementById('cartViewModal');
+    if (cartModal) {
+        cartModal.style.display = 'flex';
+        cartModal.style.visibility = 'visible';
+        cartModal.style.opacity = '1';
+    }
+    
+    // Reset flag
+    itemToRemove = null;
+    
+    // Send removal request
+    fetch('./Backend/add-to-cart-process.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            action: 'remove_item',
+            cart_item_id: cartItemId
         })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                if (window.cartData && window.cartData.selectedItems) {
-                    window.cartData.selectedItems.delete(cartItemId);
-                }
-                
-                loadCartItems();
-                loadCartCount();
-                
-                const cartModal = document.getElementById('cartViewModal');
-                if (cartModal) {
-                    cartModal.style.display = 'flex';
-                    cartModal.style.visibility = 'visible';
-                    document.body.style.overflow = 'hidden';
-                }
-            } else {
-                throw new Error(data.message || 'Failed to remove item');
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Remove from selected items if it was selected
+            if (window.cartData && window.cartData.selectedItems) {
+                window.cartData.selectedItems.delete(cartItemId);
             }
-        })
-        .catch(error => {
-            console.error('Remove item error:', error);
             
-            const cartModal = document.getElementById('cartViewModal');
+            // Reload cart
+            loadCartItems();
+            loadCartCount();
+            
+            // Ensure cart modal stays open
+            if (cartModal) {
+                cartModal.style.display = 'flex';
+                cartModal.style.visibility = 'visible';
+                document.body.style.overflow = 'hidden';
+            }
+        } else {
+            throw new Error(data.message || 'Failed to remove item');
+        }
+    })
+    .catch(error => {
+        console.error('Remove item error:', error);
+        
+        // Restore cart modal on error
+        if (cartModal) {
+            cartModal.style.display = 'flex';
+            cartModal.style.visibility = 'visible';
+            cartModal.style.opacity = '1';
+            document.body.style.overflow = 'hidden';
+        }
+        
+        loadCartItems();
+    });
+}
+
+
+function confirmRemoveMultipleItems() {
+    const selectedIds = window.itemsToRemove;
+    const selectedCount = selectedIds.length;
+    
+    // Close remove modal
+    const removeModal = document.getElementById('removeItemModal');
+    if (removeModal) {
+        removeModal.style.display = 'none';
+        removeModal.style.visibility = 'hidden';
+    }
+    
+    // Show cart modal
+    const cartModal = document.getElementById('cartViewModal');
+    if (cartModal) {
+        cartModal.style.display = 'flex';
+        cartModal.style.visibility = 'visible';
+        cartModal.style.opacity = '1';
+    }
+    
+    // Reset flags
+    window.isRemovingMultiple = false;
+    window.itemsToRemove = null;
+    
+    // Send removal request
+    fetch('./Backend/add-to-cart-process.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            action: 'remove_selected',
+            cart_item_ids: selectedIds.join(',')
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Clear selection
+            if (window.cartData && window.cartData.selectedItems) {
+                window.cartData.selectedItems.clear();
+            }
+            
+            // Reload cart
+            loadCartItems();
+            loadCartCount();
+            
+            // Ensure cart modal stays open
             if (cartModal) {
                 cartModal.style.display = 'flex';
                 cartModal.style.visibility = 'visible';
@@ -1258,65 +1390,229 @@
                 document.body.style.overflow = 'hidden';
             }
             
-            loadCartItems();
-        });
+            showToast(`${selectedCount} item${selectedCount > 1 ? 's' : ''} removed`, 'success');
+        } else {
+            throw new Error(data.message || 'Failed to remove items');
+        }
+    })
+    .catch(error => {
+        console.error('Remove selected error:', error);
+        showToast('Error: ' + error.message, 'error');
+        
+        // Restore cart modal on error
+        if (cartModal) {
+            cartModal.style.display = 'flex';
+            cartModal.style.visibility = 'visible';
+            cartModal.style.opacity = '1';
+            document.body.style.overflow = 'hidden';
+        }
+        
+        loadCartItems();
+    });
+}
+
+// ------------------------------------------------------
+//  select all items and remove all
+// -----------------------------------------------------
+
+// =====================================================
+// REMOVE SELECTED ITEMS
+// =====================================================
+
+// function removeSelectedItems() {
+//     const cartData = getCartData();
+    
+//     if (!cartData.selectedItems || cartData.selectedItems.size === 0) {
+//         showToast('Please select items to remove', 'warning');
+//         return;
+//     }
+    
+//     const selectedCount = cartData.selectedItems.size;
+//     const selectedIds = Array.from(cartData.selectedItems);
+    
+//     // Show confirmation dialog
+//     if (!confirm(`Remove ${selectedCount} selected item${selectedCount > 1 ? 's' : ''} from cart?`)) {
+//         return;
+//     }
+    
+//     // Hide cart modal temporarily
+//     const cartModal = document.getElementById('cartViewModal');
+//     if (cartModal) {
+//         cartModal.style.visibility = 'hidden';
+//         cartModal.style.opacity = '0';
+//     }
+    
+//     // Send request to backend
+//     fetch('./Backend/add-to-cart-process.php', {
+//         method: 'POST',
+//         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+//         body: new URLSearchParams({
+//             action: 'remove_selected',
+//             cart_item_ids: selectedIds.join(',')
+//         })
+//     })
+//     .then(response => response.json())
+//     .then(data => {
+//         if (data.success) {
+//             // Clear selection
+//             cartData.selectedItems.clear();
+            
+//             // Reload cart
+//             loadCartItems();
+//             loadCartCount();
+            
+//             // Show cart modal again
+//             if (cartModal) {
+//                 cartModal.style.display = 'flex';
+//                 cartModal.style.visibility = 'visible';
+//                 cartModal.style.opacity = '1';
+//                 document.body.style.overflow = 'hidden';
+//             }
+            
+//             showToast(`${selectedCount} item${selectedCount > 1 ? 's' : ''} removed`, 'success');
+//         } else {
+//             throw new Error(data.message || 'Failed to remove items');
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Remove selected error:', error);
+//         showToast('Error: ' + error.message, 'error');
+        
+//         // Restore cart modal
+//         if (cartModal) {
+//             cartModal.style.display = 'flex';
+//             cartModal.style.visibility = 'visible';
+//             cartModal.style.opacity = '1';
+//             document.body.style.overflow = 'hidden';
+//         }
+        
+//         loadCartItems();
+//     });
+// }
+
+function removeSelectedItems() {
+    const cartData = getCartData();
+    
+    if (!cartData.selectedItems || cartData.selectedItems.size === 0) {
+        showToast('Please select items to remove', 'warning');
+        return;
     }
+    
+    const selectedCount = cartData.selectedItems.size;
+    const selectedIds = Array.from(cartData.selectedItems);
+    
+    // Reset single item removal flag
+    itemToRemove = null;
+    
+    // Set multiple removal flags
+    window.itemsToRemove = selectedIds;
+    window.isRemovingMultiple = true;
+    
+    // Update modal message for multiple items
+    const modalMessage = document.querySelector('.remove-modal-message');
+    if (modalMessage) {
+        modalMessage.textContent = `Are you sure you want to remove ${selectedCount} selected item${selectedCount > 1 ? 's' : ''} from your cart?`;
+    }
+    
+    // Open modal
+    openRemoveModal();
+}
+
+function updateRemoveModalForMultiple(count) {
+    const modalMessage = document.querySelector('.remove-modal-message');
+    if (modalMessage) {
+        modalMessage.textContent = `Are you sure you want to remove ${count} selected item${count > 1 ? 's' : ''} from your cart?`;
+    }
+}
+
+function updateRemoveSelectedButton() {
+    const removeBtn = document.getElementById('removeSelectedBtn');
+    
+    if (!removeBtn) return;
+    
+    const cartData = getCartData();
+    const selectedCount = cartData?.selectedItems?.size || 0;
+    
+    // Only show when 2 or more items are selected
+    if (selectedCount >= 2) {
+        removeBtn.style.display = 'flex';
+        removeBtn.title = `Remove ${selectedCount} selected items`;
+        
+        // Add hover effect
+        removeBtn.onmouseenter = function() {
+            this.style.background = '#c82333';
+            this.style.transform = 'scale(1.1)';
+            this.style.boxShadow = '0 4px 8px rgba(220, 53, 69, 0.5)';
+        };
+        removeBtn.onmouseleave = function() {
+            this.style.background = '#dc3545';
+            this.style.transform = 'scale(1)';
+            this.style.boxShadow = '0 2px 4px rgba(220, 53, 69, 0.3)';
+        };
+    } else {
+        removeBtn.style.display = 'none';
+    }
+}
+
+// Helper function to get cart data
+function getCartData() {
+    if (typeof window.cartData !== 'undefined') {
+        return window.cartData;
+    }
+    // Initialize if doesn't exist
+    window.cartData = {
+        items: [],
+        totals: { subtotal: 0, total: 0 },
+        selectedItems: new Set()
+    };
+    return window.cartData;
+}
 
     function toggleSelectAll() {
-        const selectAllCheckbox = document.getElementById('selectAllCart');
-        const itemCheckboxes = document.querySelectorAll('.cart-item-checkbox');
-        
-        if (!window.cartData) {
-            window.cartData = { items: [], selectedItems: new Set() };
-        }
-        
-        if (!window.cartData.selectedItems) {
-            window.cartData.selectedItems = new Set();
-        }
-        
-        if (selectAllCheckbox.checked) {
-            window.cartData.selectedItems.clear();
-            itemCheckboxes.forEach(checkbox => {
-                checkbox.checked = true;
-                const itemId = parseInt(checkbox.closest('.cart-item').dataset.itemId);
-                window.cartData.selectedItems.add(itemId);
-            });
-        } else {
-            window.cartData.selectedItems.clear();
-            itemCheckboxes.forEach(checkbox => {
-                checkbox.checked = false;
-            });
-        }
-        
-        renderCartSummary(window.cartData.totals);
+    const selectAllCheckbox = document.getElementById('selectAllCart');
+    const itemCheckboxes = document.querySelectorAll('.cart-item-checkbox');
+    
+    const cartData = getCartData();
+    
+    if (selectAllCheckbox.checked) {
+        cartData.selectedItems.clear();
+        itemCheckboxes.forEach(checkbox => {
+            checkbox.checked = true;
+            const itemId = parseInt(checkbox.closest('.cart-item').dataset.itemId);
+            cartData.selectedItems.add(itemId);
+        });
+    } else {
+        cartData.selectedItems.clear();
+        itemCheckboxes.forEach(checkbox => {
+            checkbox.checked = false;
+        });
     }
+    
+    renderCartSummary(cartData.totals);
+    updateRemoveSelectedButton(); // ADD THIS LINE
+}
 
     function toggleItemSelection(itemId) {
-        if (!window.cartData) {
-            window.cartData = { items: [], selectedItems: new Set() };
-        }
-        
-        if (!window.cartData.selectedItems) {
-            window.cartData.selectedItems = new Set();
-        }
-        
-        if (window.cartData.selectedItems.has(itemId)) {
-            window.cartData.selectedItems.delete(itemId);
-        } else {
-            window.cartData.selectedItems.add(itemId);
-        }
-        
-        const selectAllCheckbox = document.getElementById('selectAllCart');
-        const totalItems = window.cartData.items.length;
-        const selectedCount = window.cartData.selectedItems.size;
-        
-        if (selectAllCheckbox) {
-            selectAllCheckbox.checked = selectedCount === totalItems;
-            selectAllCheckbox.indeterminate = selectedCount > 0 && selectedCount < totalItems;
-        }
-        
-        renderCartSummary(window.cartData.totals);
+    const cartData = getCartData();
+    
+    if (cartData.selectedItems.has(itemId)) {
+        cartData.selectedItems.delete(itemId);
+    } else {
+        cartData.selectedItems.add(itemId);
     }
+    
+    const selectAllCheckbox = document.getElementById('selectAllCart');
+    const totalItems = cartData.items.length;
+    const selectedCount = cartData.selectedItems.size;
+    
+    if (selectAllCheckbox) {
+        selectAllCheckbox.checked = selectedCount === totalItems;
+        selectAllCheckbox.indeterminate = selectedCount > 0 && selectedCount < totalItems;
+    }
+    
+    renderCartSummary(cartData.totals);
+    updateRemoveSelectedButton(); // ADD THIS LINE
+}
 
     function renderCartSummary(totals) {
     const totalEl = document.getElementById('cartTotal');
@@ -1901,7 +2197,7 @@ function getSelectedCartItems() {
     });
 }
 
-function openCheckoutModal() {
+async function openCheckoutModal() {
     const modal = document.getElementById('checkoutModal');
     if (!modal) {
         console.error('Checkout modal not found');
@@ -1920,8 +2216,16 @@ function openCheckoutModal() {
     modal.style.opacity = '1';
     document.body.style.overflow = 'hidden';
     
+    // Render items first
     setTimeout(() => renderOrderedItems(), 50);
-    setTimeout(() => loadSavedAddress(), 100);
+    
+    // Load regions first
+    await fetchRegions();
+    
+    // Then load saved address
+    setTimeout(async () => {
+        await loadSavedAddress();
+    }, 200);
 }
 
 function closeCheckoutModal() {
@@ -2482,75 +2786,83 @@ function placeOrder() {
 // ADDRESS MANAGEMENT SYSTEM
 // =====================================================
 
-function setAddressCookie(name, value, days = 30) {
-    const expires = new Date();
-    expires.setTime(expires.getTime() + (days * 24 * 60 * 60 * 1000));
-    document.cookie = `${name}=${encodeURIComponent(JSON.stringify(value))};expires=${expires.toUTCString()};path=/`;
-}
+// function setAddressCookie(name, value, days = 30) {
+//     const expires = new Date();
+//     expires.setTime(expires.getTime() + (days * 24 * 60 * 60 * 1000));
+//     document.cookie = `${name}=${encodeURIComponent(JSON.stringify(value))};expires=${expires.toUTCString()};path=/`;
+// }
 
-function getAddressCookie(name) {
-    const nameEQ = name + "=";
-    const ca = document.cookie.split(';');
-    for (let i = 0; i < ca.length; i++) {
-        let c = ca[i];
-        while (c.charAt(0) === ' ') c = c.substring(1);
-        if (c.indexOf(nameEQ) === 0) {
-            try {
-                return JSON.parse(decodeURIComponent(c.substring(nameEQ.length)));
-            } catch (e) {
-                return null;
-            }
-        }
-    }
-    return null;
-}
+// function getAddressCookie(name) {
+//     const nameEQ = name + "=";
+//     const ca = document.cookie.split(';');
+//     for (let i = 0; i < ca.length; i++) {
+//         let c = ca[i];
+//         while (c.charAt(0) === ' ') c = c.substring(1);
+//         if (c.indexOf(nameEQ) === 0) {
+//             try {
+//                 return JSON.parse(decodeURIComponent(c.substring(nameEQ.length)));
+//             } catch (e) {
+//                 return null;
+//             }
+//         }
+//     }
+//     return null;
+// }
 
 window.persistentAddressStorage = {
-    save: function(addressData) {
+    save: async function(addressData) {
         window.savedAddress = addressData;
-        setAddressCookie(ADDRESS_STORAGE_KEY, addressData, 30);
         
-        let hiddenStorage = document.getElementById('hiddenAddressStorage');
-        if (!hiddenStorage) {
-            hiddenStorage = document.createElement('div');
-            hiddenStorage.id = 'hiddenAddressStorage';
-            hiddenStorage.style.display = 'none';
-            document.body.appendChild(hiddenStorage);
+        try {
+            const response = await fetch('./Backend/save-checkout-address.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(addressData)
+            });
+            
+            const result = await response.json();
+            if (!result.success) {
+                console.warn('Failed to save address to server:', result.message);
+            }
+            
+            return result.success;
+        } catch (error) {
+            console.error('Error saving address:', error);
+            return false;
         }
-        hiddenStorage.setAttribute('data-address', JSON.stringify(addressData));
     },
     
-    load: function() {
+    load: async function() {
         if (window.savedAddress) return window.savedAddress;
         
-        const cookieAddress = getAddressCookie(ADDRESS_STORAGE_KEY);
-        if (cookieAddress) {
-            window.savedAddress = cookieAddress;
-            return cookieAddress;
-        }
-        
-        const hiddenStorage = document.getElementById('hiddenAddressStorage');
-        if (hiddenStorage) {
-            const dataAddress = hiddenStorage.getAttribute('data-address');
-            if (dataAddress && dataAddress !== '') {
-                try {
-                    const parsedAddress = JSON.parse(dataAddress);
-                    window.savedAddress = parsedAddress;
-                    return parsedAddress;
-                } catch (e) {
-                    console.log('Failed to parse saved address');
-                }
+        try {
+            const response = await fetch('./Backend/load-checkout-address.php');
+            const result = await response.json();
+            
+            if (result.success && result.address) {
+                window.savedAddress = result.address;
+                return result.address;
             }
+            
+            return null;
+        } catch (error) {
+            console.error('Error loading address:', error);
+            return null;
         }
-        
-        return null;
     },
     
-    clear: function() {
+    clear: async function() {
         window.savedAddress = null;
-        document.cookie = `${ADDRESS_STORAGE_KEY}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
-        const hiddenStorage = document.getElementById('hiddenAddressStorage');
-        if (hiddenStorage) hiddenStorage.setAttribute('data-address', '');
+        
+        try {
+            await fetch('./Backend/save-checkout-address.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            });
+        } catch (error) {
+            console.error('Error clearing address:', error);
+        }
     }
 };
 
@@ -2578,12 +2890,13 @@ function saveAddress() {
         savedAt: new Date().toISOString()
     };
 
+    // Save to backend (async but don't wait)
     window.persistentAddressStorage.save(addressData);
     return addressData;
 }
 
-function loadSavedAddress() {
-    const addressData = window.persistentAddressStorage.load();
+async function loadSavedAddress() {
+    const addressData = await window.persistentAddressStorage.load();
     if (!addressData) return null;
 
     if (addressData.fullName) {
@@ -2601,12 +2914,13 @@ function loadSavedAddress() {
         if (streetField) streetField.value = addressData.streetAddress;
     }
 
-    loadLocationCascade(addressData);
+    await loadLocationCascade(addressData);
     return addressData;
 }
 
 async function loadLocationCascade(addressData) {
     try {
+        // Make sure regions are loaded first
         await fetchRegions();
         
         if (addressData.region && addressData.region.code) {
@@ -2618,18 +2932,26 @@ async function loadLocationCascade(addressData) {
                 if (addressData.province && addressData.province.code) {
                     const provinceSelect = document.getElementById('province');
                     if (provinceSelect) {
+                        // Wait a bit for provinces to populate
+                        await new Promise(resolve => setTimeout(resolve, 100));
                         provinceSelect.value = addressData.province.code;
                         await fetchCities(addressData.province.code);
                         
                         if (addressData.city && addressData.city.code) {
                             const citySelect = document.getElementById('city');
                             if (citySelect) {
+                                // Wait a bit for cities to populate
+                                await new Promise(resolve => setTimeout(resolve, 100));
                                 citySelect.value = addressData.city.code;
                                 await fetchBarangays(addressData.city.code);
                                 
                                 if (addressData.barangay && addressData.barangay.code) {
                                     const barangaySelect = document.getElementById('barangay');
-                                    if (barangaySelect) barangaySelect.value = addressData.barangay.code;
+                                    if (barangaySelect) {
+                                        // Wait a bit for barangays to populate
+                                        await new Promise(resolve => setTimeout(resolve, 100));
+                                        barangaySelect.value = addressData.barangay.code;
+                                    }
                                 }
                             }
                         }
@@ -2781,8 +3103,8 @@ function isValidPhilippineNumber(phoneNumber) {
 }
 
 function setupCheckoutSystem() {
-    setTimeout(() => {
-        const savedAddress = window.persistentAddressStorage.load();
+    setTimeout(async () => {
+        const savedAddress = await window.persistentAddressStorage.load();
         if (savedAddress) {
             console.log('Found saved address');
         }
@@ -3079,7 +3401,7 @@ function messageSeller(sellerId) {
         return;
     }
 
-    // ✅ Redirect the buyer to the chat page with the seller ID
+    // Redirect the buyer to the chat page with the seller ID
     window.location.href = `/LOGIN/BUYER/src/buyer_start_chat.php?seller_id=${sellerId}`;
 }
 
@@ -3690,6 +4012,12 @@ window.removeCartItem = removeCartItem;
 window.openRemoveModal = openRemoveModal;
 window.closeRemoveModal = closeRemoveModal;
 window.confirmRemoveItem = confirmRemoveItem;
+
+// Remove Item Functions
+window.removeCartItem = removeCartItem;
+window.removeSelectedItems = removeSelectedItems; 
+window.updateRemoveSelectedButton = updateRemoveSelectedButton; 
+
 
 // Checkout Functions
 window.setupCheckoutButton = setupCheckoutButton;

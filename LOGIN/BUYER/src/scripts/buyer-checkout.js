@@ -17,7 +17,12 @@ let isReorderCustomColor = false;
 let reorderCheckoutItems = [];
 let reorderReviewCarouselInterval = null;
 const REORDER_ADDRESS_KEY = 'reorder_saved_address';
-
+const reorderLocationCache = {
+    regions: null,
+    provinces: {},
+    cities: {},
+    barangays: {}
+};
 
 // Load orders when page opens
 document.addEventListener('DOMContentLoaded', function () {
@@ -2225,10 +2230,16 @@ function loadReorderSavedAddress() {
 
 
 // LOAD LOCATION CASCADE
+// IMPROVED LOAD LOCATION CASCADE WITH DELAYS
 async function loadReorderLocationCascade(addressData) {
     try {
+        console.log('🔄 Loading location cascade...');
+        
         // Wait for regions to load first
         await fetchReorderRegions();
+        
+        // Small delay to ensure DOM updates
+        await new Promise(resolve => setTimeout(resolve, 100));
 
         // Set region and load provinces
         if (addressData.region && addressData.region.code) {
@@ -2238,6 +2249,7 @@ async function loadReorderLocationCascade(addressData) {
 
                 // Wait for provinces to load
                 await fetchReorderProvinces(addressData.region.code);
+                await new Promise(resolve => setTimeout(resolve, 150));
 
                 // Set province and load cities
                 if (addressData.province && addressData.province.code) {
@@ -2247,6 +2259,7 @@ async function loadReorderLocationCascade(addressData) {
 
                         // Wait for cities to load
                         await fetchReorderCities(addressData.province.code);
+                        await new Promise(resolve => setTimeout(resolve, 150));
 
                         // Set city and load barangays
                         if (addressData.city && addressData.city.code) {
@@ -2256,6 +2269,7 @@ async function loadReorderLocationCascade(addressData) {
 
                                 // Wait for barangays to load
                                 await fetchReorderBarangays(addressData.city.code);
+                                await new Promise(resolve => setTimeout(resolve, 150));
 
                                 // Set barangay
                                 if (addressData.barangay && addressData.barangay.code) {
@@ -2274,6 +2288,7 @@ async function loadReorderLocationCascade(addressData) {
         console.log('✅ Location cascade loaded successfully');
     } catch (error) {
         console.error('❌ Error loading location cascade:', error);
+        showToast('Some location fields may not have loaded. Please select manually.', 'warning');
     }
 }
 
@@ -2281,64 +2296,179 @@ async function loadReorderLocationCascade(addressData) {
 // FETCH LOCATION DATA
 function fetchReorderRegions() {
     return new Promise((resolve, reject) => {
-        fetch("https://psgc.gitlab.io/api/regions/")
-            .then(response => response.json())
-            .then(data => {
-                populateReorderSelect(document.getElementById('reorderRegion'), data, 'Select Region');
-                resolve(data);
-            })
-            .catch(error => {
-                console.error('Error fetching regions:', error);
-                reject(error);
-            });
+        // Return cached data if available
+        if (reorderLocationCache.regions) {
+            populateReorderSelect(document.getElementById('reorderRegion'), 
+                                 reorderLocationCache.regions, 'Select Region');
+            resolve(reorderLocationCache.regions);
+            return;
+        }
+
+        // Create abort controller for timeout
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
+        fetch("https://psgc.gitlab.io/api/regions/", {
+            signal: controller.signal,
+            mode: 'cors',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(response => {
+            clearTimeout(timeoutId);
+            if (!response.ok) throw new Error('Failed to fetch regions');
+            return response.json();
+        })
+        .then(data => {
+            reorderLocationCache.regions = data; // Cache the data
+            populateReorderSelect(document.getElementById('reorderRegion'), data, 'Select Region');
+            console.log('✅ Regions loaded successfully');
+            resolve(data);
+        })
+        .catch(error => {
+            clearTimeout(timeoutId);
+            console.error('❌ Error fetching regions:', error);
+            
+            const regionSelect = document.getElementById('reorderRegion');
+            if (regionSelect) {
+                regionSelect.innerHTML = '<option value="">Unable to load regions - Please refresh</option>';
+            }
+            
+            showToast('Unable to load location data. Please refresh the page.', 'error');
+            reject(error);
+        });
     });
 }
 
 function fetchReorderProvinces(regionCode) {
     return new Promise((resolve, reject) => {
-        fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`)
-            .then(response => response.json())
-            .then(data => {
-                populateReorderSelect(document.getElementById('reorderProvince'), data, 'Select Province');
-                populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
-                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
-                resolve(data);
-            })
-            .catch(error => {
-                console.error('Error fetching provinces:', error);
-                reject(error);
-            });
+        // Check cache first
+        if (reorderLocationCache.provinces[regionCode]) {
+            populateReorderSelect(document.getElementById('reorderProvince'), 
+                                 reorderLocationCache.provinces[regionCode], 'Select Province');
+            resolve(reorderLocationCache.provinces[regionCode]);
+            return;
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`, {
+            signal: controller.signal,
+            mode: 'cors',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(response => {
+            clearTimeout(timeoutId);
+            if (!response.ok) throw new Error('Failed to fetch provinces');
+            return response.json();
+        })
+        .then(data => {
+            reorderLocationCache.provinces[regionCode] = data; // Cache
+            populateReorderSelect(document.getElementById('reorderProvince'), data, 'Select Province');
+            populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
+            populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+            console.log('✅ Provinces loaded successfully');
+            resolve(data);
+        })
+        .catch(error => {
+            clearTimeout(timeoutId);
+            console.error('❌ Error fetching provinces:', error);
+            
+            const provinceSelect = document.getElementById('reorderProvince');
+            if (provinceSelect) {
+                provinceSelect.innerHTML = '<option value="">Unable to load provinces - Try again</option>';
+            }
+            
+            reject(error);
+        });
     });
 }
 
+
 function fetchReorderCities(provinceCode) {
     return new Promise((resolve, reject) => {
-        fetch(`https://psgc.gitlab.io/api/provinces/${provinceCode}/cities-municipalities/`)
-            .then(response => response.json())
-            .then(data => {
-                populateReorderSelect(document.getElementById('reorderCity'), data, 'Select City');
-                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
-                resolve(data);
-            })
-            .catch(error => {
-                console.error('Error fetching cities:', error);
-                reject(error);
-            });
+        // Check cache first
+        if (reorderLocationCache.cities[provinceCode]) {
+            populateReorderSelect(document.getElementById('reorderCity'), 
+                                 reorderLocationCache.cities[provinceCode], 'Select City');
+            resolve(reorderLocationCache.cities[provinceCode]);
+            return;
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        fetch(`https://psgc.gitlab.io/api/provinces/${provinceCode}/cities-municipalities/`, {
+            signal: controller.signal,
+            mode: 'cors',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(response => {
+            clearTimeout(timeoutId);
+            if (!response.ok) throw new Error('Failed to fetch cities');
+            return response.json();
+        })
+        .then(data => {
+            reorderLocationCache.cities[provinceCode] = data; // Cache
+            populateReorderSelect(document.getElementById('reorderCity'), data, 'Select City');
+            populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+            console.log('✅ Cities loaded successfully');
+            resolve(data);
+        })
+        .catch(error => {
+            clearTimeout(timeoutId);
+            console.error('❌ Error fetching cities:', error);
+            
+            const citySelect = document.getElementById('reorderCity');
+            if (citySelect) {
+                citySelect.innerHTML = '<option value="">Unable to load cities - Try again</option>';
+            }
+            
+            reject(error);
+        });
     });
 }
 
 function fetchReorderBarangays(cityCode) {
     return new Promise((resolve, reject) => {
-        fetch(`https://psgc.gitlab.io/api/cities-municipalities/${cityCode}/barangays/`)
-            .then(response => response.json())
-            .then(data => {
-                populateReorderSelect(document.getElementById('reorderBarangay'), data, 'Select Barangay');
-                resolve(data);
-            })
-            .catch(error => {
-                console.error('Error fetching barangays:', error);
-                reject(error);
-            });
+        // Check cache first
+        if (reorderLocationCache.barangays[cityCode]) {
+            populateReorderSelect(document.getElementById('reorderBarangay'), 
+                                 reorderLocationCache.barangays[cityCode], 'Select Barangay');
+            resolve(reorderLocationCache.barangays[cityCode]);
+            return;
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        fetch(`https://psgc.gitlab.io/api/cities-municipalities/${cityCode}/barangays/`, {
+            signal: controller.signal,
+            mode: 'cors',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(response => {
+            clearTimeout(timeoutId);
+            if (!response.ok) throw new Error('Failed to fetch barangays');
+            return response.json();
+        })
+        .then(data => {
+            reorderLocationCache.barangays[cityCode] = data; // Cache
+            populateReorderSelect(document.getElementById('reorderBarangay'), data, 'Select Barangay');
+            console.log('✅ Barangays loaded successfully');
+            resolve(data);
+        })
+        .catch(error => {
+            clearTimeout(timeoutId);
+            console.error('❌ Error fetching barangays:', error);
+            
+            const barangaySelect = document.getElementById('reorderBarangay');
+            if (barangaySelect) {
+                barangaySelect.innerHTML = '<option value="">Unable to load barangays - Try again</option>';
+            }
+            
+            reject(error);
+        });
     });
 }
 
