@@ -128,12 +128,24 @@ function renderOrders(status, orders) {
             ? `Multiple Items - ${order.items.length} Products`
             : order.items[0].product_name;
 
+        // ✅ Shipping fee line
+        const shipping = document.createElement('p');
+        shipping.className = 'shipping-fee';
+        shipping.textContent = `Shipping Fee: ₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
+
         const total = document.createElement('p');
         total.className = 'total-items';
-        total.textContent = `Total: ₱${parseFloat(order.total).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        total.textContent = `Total: ₱${parseFloat(order.total).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
 
         infoDiv.appendChild(summary);
         infoDiv.appendChild(details);
+        infoDiv.appendChild(shipping); // ✅ Add here
         infoDiv.appendChild(total);
 
         const statusBadge = document.createElement('div');
@@ -153,6 +165,7 @@ function renderOrders(status, orders) {
         orderCard.appendChild(statusBadge);
         container.appendChild(orderCard);
     }
+
 }
 
 // Switch between order tabs
@@ -290,10 +303,24 @@ function openCheckoutModal(orderId) {
                     <span class="detail-value">₱${parseFloat(orderData.customization_fee).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                  </div>
             ` : ''}
-            <div class="product-detail-item">
-                <span class="detail-label">Total Payment:</span>
-                <span class="detail-value">₱${parseFloat(orderData.total).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
+            ${orderData.shipping_fee && parseFloat(orderData.shipping_fee) > 0 ? `
+                    <div class="product-detail-item">
+                        <span class="detail-label">Shipping Fee:</span>
+                        <span class="detail-value">₱${parseFloat(orderData.shipping_fee).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                ` : `
+                    <div class="product-detail-item">
+                        <span class="detail-label">Shipping Fee:</span>
+                        <span class="detail-value">₱0.00</span>
+                    </div>
+                `}
+                <div class="product-detail-item">
+                    <span class="detail-label">Total Payment:</span>
+                    <span class="detail-value">₱${(
+                            parseFloat(orderData.total) +
+                            (parseFloat(orderData.shipping_fee) || 0)
+                        ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
     `;
 
     if (orderData.status.toLowerCase() === 'cancelled' && orderData.decline_reason) {

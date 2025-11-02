@@ -25,6 +25,7 @@ $dbname     = "capstone";
 $conn = new mysqli($servername, $username, $password, $dbname);
 if ($conn->connect_error) die("Connection failed: " . $conn->connect_error);
 
+
 // ---- Status filter ----
 $status = isset($_GET['delivery_status']) ? $_GET['delivery_status'] : 'Pending';
 $validTransactions = ['gcash-delivery', 'cash-delivery'];
@@ -325,7 +326,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     $total_items += $quantity;
                     $total_spent += ($quantity * $sale_price);
-
                 }
                 $itemsQuery->close();
 
@@ -507,6 +507,33 @@ function canAccess($feature)
 $plan = $_SESSION['plan'] ?? 'Free';
 $is_free = ($plan === 'Free');
 
+
+// Notifications
+$notifStmt = $conn->prepare("SELECT COUNT(*) AS unread_count FROM notifications WHERE seller_id = ? AND notif_status = 'unread'");
+$notifStmt->bind_param('i', $seller_id);
+$notifStmt->execute();
+$resultNotif = $notifStmt->get_result();
+$rowNotif = $resultNotif->fetch_assoc();
+$unreadCount = $rowNotif['unread_count'];
+$notifStmt->close();
+
+// Messages
+$msgStmt = $conn->prepare("
+    SELECT COUNT(m.message_id) AS unread_messages
+    FROM chats c
+    LEFT JOIN messages m ON c.chat_id = m.chat_id
+    WHERE c.seller_id = ?
+      AND m.sender_type = 'buyer'
+      AND m.status = 'Pending'
+");
+$msgStmt->bind_param('i', $seller_id);
+$msgStmt->execute();
+$resultMsg = $msgStmt->get_result();
+$rowMsg = $resultMsg->fetch_assoc();
+$unreadMessages = $rowMsg['unread_messages'];
+$msgStmt->close();
+
+
 ?>
 
 <!DOCTYPE html>
@@ -536,8 +563,16 @@ $is_free = ($plan === 'Free');
                     <li><a href="myitems.php">My Items</a></li>
                     <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
-                    <li><a href="seller_inbox.php">Inbox</a></li>
-                    <li><a href="notification.php">Notification</a></li>
+                    <li><a href="seller_inbox.php">Inbox
+                            <?php if ($unreadMessages > 0): ?>
+                                <span class="notification-badge"><?php echo $unreadMessages; ?></span>
+                            <?php endif; ?>
+                        </a></li>
+                    <li><a href="notification.php">Notification
+                            <?php if ($unreadCount > 0): ?>
+                                <span class="notification-badge"><?php echo $unreadCount; ?></span>
+                            <?php endif; ?>
+                        </a></li>
                     <li><a href="delivery.php" class="active">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>

@@ -39,12 +39,17 @@ header('Cache-Control: max-age=0');
 $output = fopen('php://output', 'w');
 
 // Add BOM for proper Excel UTF-8 handling
-fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
+fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+// Shortcut helper for consistent CSV writing
+function writeCsv($output, $row)
+{
+    // Add separator ',', enclosure '"', and escape '\\'
+    fputcsv($output, $row, ',', '"', '\\');
+}
 
 if ($reportType === 'inventory') {
     // INVENTORY SUMMARY REPORT
-    
-    // Fetch inventory data
     $stmt = $pdo->prepare("
         SELECT 
             i.shoe_id,
@@ -70,37 +75,37 @@ if ($reportType === 'inventory') {
     ");
     $stmt->execute([$seller_Id, $seller_Id]);
     $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Calculate totals
+
+    // Totals
     $totalItems = count($items);
     $activeItems = count(array_filter($items, fn($i) => strtolower($i['shoe_status']) === 'active'));
     $inStock = count(array_filter($items, fn($i) => $i['shoe_stock'] > 0 && strtolower($i['shoe_status']) === 'active'));
     $outOfStock = count(array_filter($items, fn($i) => $i['shoe_stock'] == 0 && strtolower($i['shoe_status']) === 'active'));
     $totalValue = array_sum(array_map(fn($i) => $i['shoe_price'] * $i['shoe_stock'], $items));
     $totalSold = array_sum(array_column($items, 'shoe_sold'));
-    
-    // HEADER SECTION
-    fputcsv($output, ['INVENTORY REPORT']);
-    fputcsv($output, ['Seller:', $sellerName]);
-    fputcsv($output, ['Generated:', date('F j, Y g:i A')]);
-    fputcsv($output, []); // Empty row
-    
-    // SUMMARY SECTION
-    fputcsv($output, ['INVENTORY SUMMARY']);
-    fputcsv($output, ['Total Items:', $totalItems]);
-    fputcsv($output, ['Active Items:', $activeItems]);
-    fputcsv($output, ['In Stock:', $inStock]);
-    fputcsv($output, ['Out of Stock:', $outOfStock]);
-    fputcsv($output, ['Total Inventory Value:', '₱' . number_format($totalValue, 2)]);
-    fputcsv($output, ['Total Units Sold:', $totalSold]);
-    fputcsv($output, []); // Empty row
-    
-    // ITEMS TABLE
-    fputcsv($output, ['ITEMS DETAILS']);
-    fputcsv($output, ['Item ID', 'Item Name', 'Category', 'Price', 'Current Stock', 'Units Sold', 'Total Value', 'Status', 'Created Date']);
-    
+
+    // HEADER
+    writeCsv($output, ['INVENTORY REPORT']);
+    writeCsv($output, ['Seller:', $sellerName]);
+    writeCsv($output, ['Generated:', date('F j, Y g:i A')]);
+    writeCsv($output, []);
+
+    // SUMMARY
+    writeCsv($output, ['INVENTORY SUMMARY']);
+    writeCsv($output, ['Total Items:', $totalItems]);
+    writeCsv($output, ['Active Items:', $activeItems]);
+    writeCsv($output, ['In Stock:', $inStock]);
+    writeCsv($output, ['Out of Stock:', $outOfStock]);
+    writeCsv($output, ['Total Inventory Value:', '₱' . number_format($totalValue, 2)]);
+    writeCsv($output, ['Total Units Sold:', $totalSold]);
+    writeCsv($output, []);
+
+    // ITEMS
+    writeCsv($output, ['ITEMS DETAILS']);
+    writeCsv($output, ['Item ID', 'Item Name', 'Category', 'Price', 'Current Stock', 'Units Sold', 'Total Value', 'Status', 'Created Date']);
+
     foreach ($items as $item) {
-        fputcsv($output, [
+        writeCsv($output, [
             '#' . str_pad($item['shoe_id'], 4, '0', STR_PAD_LEFT),
             $item['shoe_name'],
             ucfirst($item['shoe_category']),
@@ -112,11 +117,8 @@ if ($reportType === 'inventory') {
             date('M j, Y', strtotime($item['created_at']))
         ]);
     }
-    
 } elseif ($reportType === 'stock_movement') {
-    // STOCK MOVEMENT REPORT - ALL TIME
-    
-    // Get date range for the report
+    // STOCK MOVEMENT REPORT
     $rangeStmt = $pdo->prepare("
         SELECT 
             MIN(created_at) as first_movement,
@@ -126,8 +128,7 @@ if ($reportType === 'inventory') {
     ");
     $rangeStmt->execute([$seller_Id]);
     $dateRange = $rangeStmt->fetch(PDO::FETCH_ASSOC);
-    
-    // Stock In - ALL TIME (Grouped by item and date)
+
     $stmtIn = $pdo->prepare("
         SELECT 
             i.shoe_name, 
@@ -143,8 +144,7 @@ if ($reportType === 'inventory') {
     ");
     $stmtIn->execute([$seller_Id]);
     $stockIn = $stmtIn->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Stock Out - ALL TIME (Grouped by item and date)
+
     $stmtOut = $pdo->prepare("
         SELECT 
             i.shoe_name, 
@@ -160,78 +160,70 @@ if ($reportType === 'inventory') {
     ");
     $stmtOut->execute([$seller_Id]);
     $stockOut = $stmtOut->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Calculate totals
+
     $totalStockIn = array_sum(array_column($stockIn, 'total_quantity'));
     $totalStockOut = array_sum(array_column($stockOut, 'total_quantity'));
-    
+
     // HEADER
-    fputcsv($output, ['COMPLETE STOCK MOVEMENT REPORT']);
-    fputcsv($output, ['Seller:', $sellerName]);
-    
+    writeCsv($output, ['COMPLETE STOCK MOVEMENT REPORT']);
+    writeCsv($output, ['Seller:', $sellerName]);
+
     if ($dateRange['first_movement'] && $dateRange['last_movement']) {
-        fputcsv($output, ['Period:', date('M j, Y', strtotime($dateRange['first_movement'])) . ' - ' . date('M j, Y', strtotime($dateRange['last_movement']))]);
+        writeCsv($output, ['Period:', date('M j, Y', strtotime($dateRange['first_movement'])) . ' - ' . date('M j, Y', strtotime($dateRange['last_movement']))]);
     } else {
-        fputcsv($output, ['Period:', 'All Time']);
+        writeCsv($output, ['Period:', 'All Time']);
     }
-    
-    fputcsv($output, ['Generated:', date('F j, Y g:i A')]);
-    fputcsv($output, []); // Empty row
-    
-    // SUMMARY SECTION
-    fputcsv($output, ['MOVEMENT SUMMARY']);
-    fputcsv($output, ['Total Stock In:', $totalStockIn . ' units']);
-    fputcsv($output, ['Total Stock Out:', $totalStockOut . ' units']);
-    fputcsv($output, ['Stock In Transactions:', count($stockIn)]);
-    fputcsv($output, ['Stock Out Transactions:', count($stockOut)]);
-    fputcsv($output, []); // Empty row
-    
+
+    writeCsv($output, ['Generated:', date('F j, Y g:i A')]);
+    writeCsv($output, []);
+
+    // SUMMARY
+    writeCsv($output, ['MOVEMENT SUMMARY']);
+    writeCsv($output, ['Total Stock In:', $totalStockIn . ' units']);
+    writeCsv($output, ['Total Stock Out:', $totalStockOut . ' units']);
+    writeCsv($output, ['Stock In Transactions:', count($stockIn)]);
+    writeCsv($output, ['Stock Out Transactions:', count($stockOut)]);
+    writeCsv($output, []);
+
     // STOCK IN
-    fputcsv($output, ['STOCK IN (Restocking)']);
-    fputcsv($output, ['Item Name', 'Category', 'Quantity', 'Date']);
-    
+    writeCsv($output, ['STOCK IN (Restocking)']);
+    writeCsv($output, ['Item Name', 'Category', 'Quantity', 'Date']);
     if (!empty($stockIn)) {
         foreach ($stockIn as $log) {
-            fputcsv($output, [
+            writeCsv($output, [
                 $log['shoe_name'],
                 ucfirst($log['shoe_category']),
                 $log['total_quantity'],
                 date('M j, Y', strtotime($log['movement_date']))
             ]);
         }
-        
-        // Add subtotal
-        fputcsv($output, []);
-        fputcsv($output, ['TOTAL STOCK IN:', '', $totalStockIn . ' units', '']);
+        writeCsv($output, []);
+        writeCsv($output, ['TOTAL STOCK IN:', '', $totalStockIn . ' units', '']);
     } else {
-        fputcsv($output, ['No stock-in records found']);
+        writeCsv($output, ['No stock-in records found']);
     }
-    
-    fputcsv($output, []); // Empty row
-    fputcsv($output, []); // Extra spacing
-    
+
+    writeCsv($output, []);
+    writeCsv($output, []);
+
     // STOCK OUT
-    fputcsv($output, ['STOCK OUT (Sales)']);
-    fputcsv($output, ['Item Name', 'Category', 'Quantity', 'Date']);
-    
+    writeCsv($output, ['STOCK OUT (Sales)']);
+    writeCsv($output, ['Item Name', 'Category', 'Quantity', 'Date']);
     if (!empty($stockOut)) {
         foreach ($stockOut as $log) {
-            fputcsv($output, [
+            writeCsv($output, [
                 $log['shoe_name'],
                 ucfirst($log['shoe_category']),
                 $log['total_quantity'],
                 date('M j, Y', strtotime($log['movement_date']))
             ]);
         }
-        
-        // Add subtotal
-        fputcsv($output, []);
-        fputcsv($output, ['TOTAL STOCK OUT:', '', $totalStockOut . ' units', '']);
+        writeCsv($output, []);
+        writeCsv($output, ['TOTAL STOCK OUT:', '', $totalStockOut . ' units', '']);
     } else {
-        fputcsv($output, ['No stock-out records found']);
+        writeCsv($output, ['No stock-out records found']);
     }
 }
 
 fclose($output);
 exit;
-?>

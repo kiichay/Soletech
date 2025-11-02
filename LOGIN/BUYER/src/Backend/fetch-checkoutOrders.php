@@ -62,7 +62,7 @@ try {
     if ($status === 'toreceive') {
         // For "To Receive" tab, get both "Completed" and "To Receive" status
         $stmt = $conn->prepare("
-            SELECT * FROM checkout 
+            SELECT c.*, d.shipping_fee FROM checkout c LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             WHERE buyer_id = ? AND (status = 'Completed' OR status = 'To Receive')
             ORDER BY created_at DESC
         ");
@@ -70,7 +70,7 @@ try {
     } else if ($status === 'completed') {
         // For "Completed" tab, get only "Completed-order" status
         $stmt = $conn->prepare("
-            SELECT * FROM checkout 
+            SELECT c.*, d.shipping_fee FROM checkout c LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             WHERE buyer_id = ? AND status = 'Completed-order'
             ORDER BY created_at DESC
         ");
@@ -85,7 +85,7 @@ try {
         $db_status = $db_status_map[$status];
 
         $stmt = $conn->prepare("
-            SELECT * FROM checkout 
+            SELECT c.*, d.shipping_fee FROM checkout c LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             WHERE buyer_id = ? AND status = ?
             ORDER BY created_at DESC
         ");
@@ -99,6 +99,7 @@ try {
 
     while ($checkout = $result->fetch_assoc()) {
         $checkout_id = $checkout['checkout_id'];
+        $shipping_fee = $checkout['shipping_fee'];
 
         $items_stmt = $conn->prepare("
             SELECT ci.*, p.shoe_image, p.shoe_name
@@ -189,6 +190,7 @@ try {
             'subtotal' => $checkout['subtotal'],
             'total' => $checkout['total'],
             'customization_fee' => $total_customization_fee,
+            'shipping_fee' => $shipping_fee,
             'status' => $checkout['status'],
             'created_at' => $checkout['created_at'],
             'updated_at' => $checkout['updated_at'],

@@ -51,6 +51,15 @@ $unreadStmt = $conn->prepare("SELECT COUNT(*) as unread_count FROM notifications
 $unreadStmt->execute([$seller_Id]);
 $unreadCount = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_count'];
 
+$unreadStmt = $conn->prepare("SELECT COUNT(m.message_id) AS unread_messages
+			FROM chats c
+			LEFT JOIN messages m ON c.chat_id = m.chat_id
+			WHERE c.seller_id = ?
+			  AND m.sender_type = 'buyer'
+			  AND m.status = 'Pending'");
+$unreadStmt->execute([$seller_Id]);
+$unreadMessages = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_messages'];
+
 // Fix profile image path
 $profileImage = 'images/profile.jpg'; // default
 if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
@@ -237,7 +246,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             if ($checkBuyerNotif->rowCount() == 0) {
                                 $buyerMessage = "Great news! Your order #" . $checkout_id . " has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
 
-                                $insertBuyerNotif = $conn->prepare("
+                                $insertBuyerNotif = $conn->prepare("    
                             INSERT INTO buyer_notifications 
                             (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
                             VALUES (?, ?, ?, 'order_accepted', 'unread', NOW())
@@ -369,7 +378,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             $stockOutStmt->execute([$product_id, $seller_Id, $quantity, $sale_price]);
                         }
                     }
-                    
+
                     if (!$existingDelivery) {
                         // decide initial delivery_status based on payment method
                         if (in_array($paymentMethod, ['gcash-pickup', 'cash-pickup'])) {
@@ -553,14 +562,21 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
     $checkout_id = $_GET['checkout_id'];
 
     try {
-        // Get checkout details with buyer information
+        // ✅ Get checkout details with buyer information AND delivery info (shipping fee)
         $stmt = $conn->prepare("
-            SELECT c.*, b.BUYER_ID as id, b.BUYER_FIRSTNAME as fname, b.BUYER_LASTNAME as lname, 
-                   b.BUYER_EMAIL as email, b.BUYER_CONTACTNUMBER as buyer_contact,
-                   c.receipt_image,
-                   c.updated_at as receipt_upload_date
+            SELECT 
+                c.*, 
+                b.BUYER_ID as id, 
+                b.BUYER_FIRSTNAME as fname, 
+                b.BUYER_LASTNAME as lname, 
+                b.BUYER_EMAIL as email, 
+                b.BUYER_CONTACTNUMBER as buyer_contact,
+                c.receipt_image,
+                c.updated_at as receipt_upload_date,
+                d.shipping_fee
             FROM checkout c
             LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
+            LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             WHERE c.checkout_id = ?
         ");
         $stmt->execute([$checkout_id]);
@@ -571,7 +587,7 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
             exit;
         }
 
-        // Use the EXACT same query and logic as fetch-checkoutOrders.php
+        // ✅ Use the same query for checkout items
         $stmt = $conn->prepare("
             SELECT 
                 ci.checkout_item_id as id,
@@ -592,34 +608,30 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
         $stmt->execute([$checkout_id, $seller_Id]);
         $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // Process items and calculate total customization fee
+        // ✅ Calculate totals
         $item_subtotal = 0;
         $total_customization_fee = 0;
 
         foreach ($items as &$item) {
-            $image = null;
-            if (!empty($item['shoe_image'])) {
-                $image = getFirstProductImage($item['shoe_image']);
-            }
-
-            $item['image'] = $image ?? './images/placeholder.jpg';
+            $image = !empty($item['shoe_image']) ? getFirstProductImage($item['shoe_image']) : './images/placeholder.jpg';
+            $item['image'] = $image;
             $item['product_name'] = $item['display_name'] ?? 'Unknown Product';
             $item['product_price'] = $item['display_price'] ?? 0;
 
-            // Calculate item subtotal (price × quantity)
             $item_price = floatval($item['product_price']);
             $item_quantity = intval($item['quantity'] ?? 1);
             $item_subtotal += ($item_price * $item_quantity);
 
             $total_customization_fee += floatval($item['customization_fee']);
         }
-        // Calculate totals correctly
+
+        // ✅ Compute total
         $checkout['subtotal'] = $item_subtotal;
         $checkout['customization_fee'] = $total_customization_fee;
         $checkout['total'] = $item_subtotal;
         $checkout['total_with_customization'] = $item_subtotal + $total_customization_fee;
 
-        // Calculate payMethod date if not set (1 week from order date)
+        // ✅ Handle payMethod_date auto-calculation
         if (empty($checkout['payMethod_date'])) {
             $order_date = new DateTime($checkout['created_at']);
             $order_date->add(new DateInterval('P7D')); // Add 7 days
@@ -629,7 +641,9 @@ if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
             $update_stmt->execute([$checkout['payMethod_date'], $checkout_id]);
         }
 
+        // ✅ Include items and shipping fee
         $checkout['items'] = $items;
+        $checkout['shipping_fee'] = $checkout['shipping_fee'] ?? 0; // ensure key always exists
 
         echo json_encode(['success' => true, 'order' => $checkout]);
     } catch (Exception $e) {
@@ -643,38 +657,50 @@ function getOrdersByStatus($conn, $status, $seller_id)
 {
     try {
         $stmt = $conn->prepare("
-            SELECT DISTINCT c.*, 
-                   b.BUYER_FIRSTNAME as fname, 
-                   b.BUYER_LASTNAME as lname, 
-                   b.BUYER_EMAIL as email, 
-                   b.BUYER_CONTACTNUMBER as buyer_contact,
-                   COUNT(ci.checkout_id) as item_count,
-                   GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') as product_names,
-                   SUM(COALESCE(ci.product_price, i.shoe_price) * ci.quantity) as calculated_subtotal,
-                   SUM(COALESCE(ci.customization_fee, 0)) as total_customization_fee
-            FROM checkout c
-            LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
-            LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
-            LEFT JOIN items i ON ci.product_id = i.shoe_id
-            WHERE c.status = ? AND i.seller_id = ?
-            GROUP BY c.checkout_id
-            ORDER BY c.created_at DESC
-        ");
+        SELECT DISTINCT c.*, 
+               b.BUYER_FIRSTNAME AS fname, 
+               b.BUYER_LASTNAME AS lname, 
+               b.BUYER_EMAIL AS email, 
+               b.BUYER_CONTACTNUMBER AS buyer_contact,
+               MAX(d.shipping_fee) AS shipping_fee,
+               COUNT(ci.checkout_id) AS item_count,
+               GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') AS product_names,
+               SUM(COALESCE(ci.product_price, i.shoe_price) * ci.quantity) AS calculated_subtotal,
+               SUM(COALESCE(ci.customization_fee, 0)) AS total_customization_fee
+        FROM checkout c
+        LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
+        LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
+        LEFT JOIN items i ON ci.product_id = i.shoe_id
+        LEFT JOIN deliveries d ON c.checkout_id = d.checkout_id
+        WHERE c.status = ? AND i.seller_id = ?
+        GROUP BY c.checkout_id
+        ORDER BY c.created_at DESC
+    ");
         $stmt->execute([$status, $seller_id]);
         $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // Calculate total with customization fee
+        // Calculate total with customization fee + shipping fee
         foreach ($orders as &$order) {
-            $customization_fee = floatval($order['total_customization_fee'] ?? 0);
             $subtotal = floatval($order['calculated_subtotal'] ?? 0);
-            $order['customization_fee'] = $customization_fee;
+            $customization_fee = floatval($order['total_customization_fee'] ?? 0);
+            $shipping_fee = floatval($order['shipping_fee'] ?? 0);
+
+            // Base subtotal + customization
             $order['subtotal'] = $subtotal;
-            $order['total'] = $customization_fee > 0 ? ($subtotal + $customization_fee) : $subtotal;
-            // $order['total'] = $subtotal;
-            $order['total_with_customization'] = $subtotal + $customization_fee;
+            $order['customization_fee'] = $customization_fee;
+            $order['shipping_fee'] = $shipping_fee;
+
+            // Final total (subtotal + customization + shipping)
+            $order['total'] = $subtotal + $customization_fee + $shipping_fee;
+
+            // If you need to keep a separate field
+            $order['total_with_customization'] = $subtotal + $customization_fee + $shipping_fee;
         }
 
         return $orders;
+        header('Content-Type: application/json');
+        echo json_encode($orders, JSON_PRETTY_PRINT);
+        exit;
     } catch (Exception $e) {
         error_log("Error in getOrdersByStatus: " . $e->getMessage());
         return [];
@@ -743,12 +769,16 @@ $is_free = ($plan === 'Free');
                 <li><a href="myitems.php">My Items</a></li>
                 <li><a href="inventory.php">Inventory</a></li>
                 <li><a href="orders.php" class="active">Orders</a></li>
-                <li><a href="seller_inbox.php">Inbox</a></li>
+                <li><a href="seller_inbox.php">Inbox
+                        <?php if ($unreadMessages > 0): ?>
+                            <span class="notification-badge"><?php echo $unreadMessages; ?></span>
+                        <?php endif; ?>
+                    </a></li>
                 <li><a href="notification.php">Notification
                         <?php if ($unreadCount > 0): ?>
                             <span class="notification-badge"><?php echo $unreadCount; ?></span>
                         <?php endif; ?>
-                </a></li>
+                    </a></li>
                 <li><a href="delivery.php">Delivery</a></li>
                 <?php if (canAccess('designs')): ?>
                     <li><a href="designs.php">Designs</a></li>

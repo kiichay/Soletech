@@ -169,6 +169,12 @@
       margin-bottom: 4px;
     }
 
+    .shipping-fee{
+      font-size: 0.9rem;
+      color: #8b7355;
+      font-weight: 600;
+    }
+
     .total-items {
       font-size: 0.9rem;
       color: #8b7355;
@@ -1756,6 +1762,7 @@ background-color: #9b724c;
 /* ===== CHECKOUT MODAL ===== */
 
 /* CHECKOUT MODAL OVERLAY */
+
 .reorder-checkout-modal-overlay {
     position: fixed;
     top: 0;
