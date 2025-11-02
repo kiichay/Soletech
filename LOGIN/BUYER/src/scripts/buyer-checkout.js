@@ -172,13 +172,25 @@ function renderOrders(status) {
         details.textContent = order.items.length > 1
             ? `Multiple Items - ${order.items.length} Products`
             : order.items[0].product_name;
+            
+        // ✅ Shipping fee line
+        const shipping = document.createElement('p');
+        shipping.className = 'shipping-fee';
+        shipping.textContent = `Shipping Fee: ₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
 
         const total = document.createElement('p');
         total.className = 'total-items';
-        total.textContent = `Total: ₱${parseFloat(order.total).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        total.textContent = `Total: ₱${parseFloat(order.total).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
 
         infoDiv.appendChild(summary);
         infoDiv.appendChild(details);
+        infoDiv.appendChild(shipping); 
         infoDiv.appendChild(total);
 
         const statusBadge = document.createElement('div');
