@@ -155,6 +155,26 @@ $is_free = ($plan === 'Free');
           $stmt->execute();
           $stmt->close();
 
+          $unreadQuery = "
+                        SELECT c.chat_id, COUNT(m.message_id) AS unread_count
+                        FROM chats c
+                        LEFT JOIN messages m ON c.chat_id = m.chat_id
+                        WHERE c.seller_id = ?
+                        AND m.sender_type = 'buyer'
+                        AND m.status != 'seen'
+                        GROUP BY c.chat_id
+                    ";
+          $unreadStmt = $conn->prepare($unreadQuery);
+          $unreadStmt->bind_param("i", $seller_Id);
+          $unreadStmt->execute();
+          $unreadResult = $unreadStmt->get_result();
+
+          $unreadCounts = [];
+          while ($row = $unreadResult->fetch_assoc()) {
+            $unreadCounts[$row['chat_id']] = $row['unread_count'];
+          }
+          $unreadStmt->close();
+
           $sql = "
           SELECT 
               c.chat_id,
@@ -203,12 +223,20 @@ $is_free = ($plan === 'Free');
                 $lastMessage = "You: " . $lastMessage;
               }
 
-              echo "<div class='chats' data-chat-id='{$row['chat_id']}' data-chat='$chatData' onclick='openChat(this)'>";
+              $unreadCount = isset($unreadCounts[$row['chat_id']]) ? $unreadCounts[$row['chat_id']] : 0;
+              $unreadClass = $unreadCount > 0 ? 'unread' : '';
+
+              echo "<div class='chats $unreadClass' data-chat-id='{$row['chat_id']}' data-chat='$chatData' onclick='openChat(this)'>";
               echo "<img class='chat-image' src='../" . htmlspecialchars($row['profileimage']) . "' alt='Image'>";
-              echo "<div>";
+              echo "<div class='chat-info'>";
               echo "<h1 class='names'>" . htmlspecialchars($row['firstname']) . " " . htmlspecialchars($row['lastname']) . "</h1>";
               echo "<p class='preview-msg'>" . htmlspecialchars($lastMessage) . "</p>";
               echo "</div>";
+
+              if ($unreadCount > 0) {
+                echo "<span class='unread-badge'>$unreadCount</span>";
+              }
+
               echo "</div>";
             }
           } else {
@@ -311,6 +339,7 @@ $is_free = ($plan === 'Free');
     const basePath = "../";
     const defaultImage = "./images/profile.jpg";
     const imagePath = chatData.image ? basePath + chatData.image.trim() : defaultImage;
+    const badge = element.querySelector('.unread-badge');
 
     // Display profile image with hover name
     const imgEl = document.getElementById('detail-image');
@@ -331,6 +360,9 @@ $is_free = ($plan === 'Free');
     if (refreshInterval) clearInterval(refreshInterval);
     loadMessages(chatId);
     refreshInterval = setInterval(() => loadMessages(chatId), 3000); // auto-refresh every 3s
+
+    element.classList.remove('unread');
+    if (badge) badge.remove();
   }
 
   function loadMessages(chatId) {
