@@ -104,7 +104,7 @@ function colorNamesToHex($colorNames)
     return $hexColors;
 }
 
-// Handle form submission
+// Handle form submission (Add)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_item') {
     try {
         // Handle image uploads
@@ -116,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 mkdir($uploadDir, 0777, true);
             }
 
-            for ($i = 0; $i < count($_FILES['images']['name']) && $i < 9; $i++) {
+            for ($i = 0; $i < count($_FILES['images']['name']) && $i < 15; $i++) {
                 if ($_FILES['images']['error'][$i] === UPLOAD_ERR_OK) {
                     // Validate file type
                     $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
@@ -241,7 +241,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// Handle update
+// Handle update (Edit)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_item') {
     try {
         // Convert hex colors to color names
@@ -311,7 +311,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             //new added
             $fileCount = count($_FILES['images']['name']);
 
-            for ($i = 0; $i < count($_FILES['images']['name']) && $i < 9; $i++) {
+            for ($i = 0; $i < count($_FILES['images']['name']) && $i < 15; $i++) {
                 if ($_FILES['images']['error'][$i] === UPLOAD_ERR_OK) {
                     $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
                     $fileType = $_FILES['images']['type'][$i];
@@ -346,8 +346,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         // Combine kept existing images with new ones
         $finalImages = array_merge($finalImages, $uploadedImages);
 
-        // Limit to 9 images total
-        $finalImages = array_slice($finalImages, 0, 9);
+        // Limit 15 images total
+        $finalImages = array_slice($finalImages, 0, 15);
 
         // Update item
         $stmt = $pdo->prepare("UPDATE items SET 
@@ -1175,7 +1175,7 @@ $is_free = ($plan === 'Free');
 
                 <div class="form-group">
                     <label class="form-label">
-                        <span class="image-count" id="editImageCount">0/9</span>
+                        <span class="image-count" id="editImageCount">0/15</span>
                     </label>
 
                     <div id="editExistingImages" class="existing-images-container">

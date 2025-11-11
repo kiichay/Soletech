@@ -35,7 +35,7 @@ const nameToHexMapping = Object.fromEntries(
 
 // Pagination variables
 let currentPage = 1;
-let itemsPerPage = 5; // Number of items per page
+let itemsPerPage = 10; // Number of items per page
 let allItems = [];
 let filteredItems = [];
 
@@ -1108,14 +1108,14 @@ function addImagesToPreview(inputId, previewId, isEdit = false) {
         currentCount = allPreviews.length;
     }
     
-    // Calculate how many we can add
+    // Calculate upload image limit 15
     const totalExisting = existingKeptCount + currentCount;
-    const remainingSlots = 9 - totalExisting;
+    const remainingSlots = 15 - totalExisting;
     
     console.log(`Edit mode: ${isEdit}, Existing kept: ${existingKeptCount}, Current new: ${currentCount}, Total: ${totalExisting}, Remaining: ${remainingSlots}`);
     
     if (remainingSlots <= 0) {
-        showNotification('Maximum 9 images reached', 'warning');
+        showNotification('Maximum 15 images reached', 'warning');
         input.value = ''; // Clear the input
         return;
     }
@@ -1370,10 +1370,10 @@ function handleImageUpload(event, previewId, inputId, isEdit = false) {
     const currentAccumulatedCount = isEdit ? currentFiles.length : currentFiles.length;
     const totalImages = existingCount + currentAccumulatedCount + newFiles.length;
     
-    // Check if exceeding limit
-    if (totalImages > 9) {
-        const maxNew = 9 - existingCount - currentAccumulatedCount;
-        showNotification(`You can upload a maximum of 9 images. You already have ${existingCount + currentAccumulatedCount} image(s). Adding only ${maxNew} more.`, 'warning');
+    // Check if exceeding limit 15
+    if (totalImages > 15) {
+        const maxNew = 15 - existingCount - currentAccumulatedCount;
+        showNotification(`You can upload a maximum of 15 images. You already have ${existingCount + currentAccumulatedCount} image(s). Adding only ${maxNew} more.`, 'warning');
         newFiles = newFiles.slice(0, maxNew);
     }
     // If there are no new files after checking limits, return
@@ -1437,12 +1437,12 @@ function handleImageUpload(event, previewId, inputId, isEdit = false) {
 }
 
 /**
- * Update the image counter and slots display
+ * Update the image counter and slots display limit 15
  */
 function updateImageCounter(counterId = null, slotsId = null, count = 0) {
     const counterElem = document.querySelector(counterId ? `#${counterId}` : '.image-count');
     if (counterElem) {
-        counterElem.textContent = `(${count}/9)`;
+        counterElem.textContent = `(${count}/15)`;
     }
     
     // Update slots
@@ -1463,7 +1463,7 @@ function updateImageCounter(counterId = null, slotsId = null, count = 0) {
         `#${counterId}`.replace('Count', '') : '#uploadArea');
     
     if (uploadArea) {
-        if (count >= 9) {
+        if (count >= 15) {
             uploadArea.classList.add('limit-reached');
         } else {
             uploadArea.classList.remove('limit-reached');
