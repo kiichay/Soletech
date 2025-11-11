@@ -1,4 +1,47 @@
 <!-- Include Sidebar -->
+
+<?php
+
+$current_buyer_id = $_SESSION['user_id'];
+
+$unreadMessages = 0;
+
+if (isset($pdo) && $pdo instanceof PDO) {
+    // ✅ If the file uses PDO
+    $unreadStmt = $pdo->prepare("
+        SELECT COUNT(m.message_id) AS unread_messages
+        FROM chats c
+        LEFT JOIN messages m ON c.chat_id = m.chat_id
+        WHERE c.buyer_id = ?
+          AND m.sender_type = 'seller'
+          AND m.status = 'Pending'
+    ");
+    $unreadStmt->execute([$current_buyer_id]);
+    $unreadMessages = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_messages'] ?? 0;
+    $unreadStmt = null;
+
+} elseif (isset($conn) && $conn instanceof mysqli) {
+    // ✅ If the file uses MySQLi
+    $unreadStmt = $conn->prepare("
+        SELECT COUNT(m.message_id) AS unread_messages
+        FROM chats c
+        LEFT JOIN messages m ON c.chat_id = m.chat_id
+        WHERE c.buyer_id = ?
+          AND m.sender_type = 'seller'
+          AND m.status = 'Pending'
+    ");
+    $unreadStmt->bind_param("i", $current_buyer_id);
+    $unreadStmt->execute();
+    $result = $unreadStmt->get_result();
+    $row = $result->fetch_assoc();
+    $unreadMessages = $row['unread_messages'] ?? 0;
+    $unreadStmt->close();
+
+} else {
+    // ⚠️ No recognized connection found
+    $unreadMessages = 0;
+}
+?>
 <link href="./styles/sidebar.css" rel="stylesheet">
 
 <!-- Hamburger Menu Button -->
@@ -30,7 +73,9 @@
         <img src="./img/cart2.png" alt="Checkout" class="icon" /> Checkout
       </a>
       <a href="./buyer-inbox.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) == 'buyer-inbox.php') ? 'active' : ''; ?>">
-        <img src="./img/inbox.png" alt="Inbox" class="icon" /> Inbox
+        <img src="./img/inbox.png" alt="Inbox" class="icon" /> Inbox <?php if ($unreadMessages > 0): ?>
+          <span class="notification-badge"><?php echo $unreadMessages; ?></span>
+        <?php endif; ?>
       </a>
       <a href="./buyer-delivery.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) == 'buyer-delivery.php') ? 'active' : ''; ?>">
         <img src="./img/delivery.png" alt="Inbox" class="icon" /> Delivery

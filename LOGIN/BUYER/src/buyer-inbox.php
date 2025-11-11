@@ -7,6 +7,8 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'buyer') {
 }
 
 $buyer_Id = $_SESSION["user_id"];
+
+
 ?>
 
 <!DOCTYPE html>
@@ -56,6 +58,27 @@ $buyer_Id = $_SESSION["user_id"];
                     $stmt->execute();
                     $stmt->close();
 
+                    $unreadQuery = "
+                        SELECT c.chat_id, COUNT(m.message_id) AS unread_count
+                        FROM chats c
+                        LEFT JOIN messages m ON c.chat_id = m.chat_id
+                        WHERE c.buyer_id = ?
+                        AND m.sender_type = 'seller'
+                        AND m.status != 'seen'
+                        GROUP BY c.chat_id
+                    ";
+                    $unreadStmt = $conn->prepare($unreadQuery);
+                    $unreadStmt->bind_param("i", $buyer_Id);
+                    $unreadStmt->execute();
+                    $unreadResult = $unreadStmt->get_result();
+
+                    $unreadCounts = [];
+                    while ($row = $unreadResult->fetch_assoc()) {
+                        $unreadCounts[$row['chat_id']] = $row['unread_count'];
+                    }
+                    $unreadStmt->close();
+
+
                     $sql = "
                         SELECT 
                             c.chat_id,
@@ -103,12 +126,20 @@ $buyer_Id = $_SESSION["user_id"];
                                 $lastMessage = "You: " . $lastMessage;
                             }
 
-                            echo "<div class='chats' data-chat-id='{$row['chat_id']}' data-chat='$chatData' onclick='openChat(this)'>";
+                            $unreadCount = isset($unreadCounts[$row['chat_id']]) ? $unreadCounts[$row['chat_id']] : 0;
+                            $unreadClass = $unreadCount > 0 ? 'unread' : '';
+
+                            echo "<div class='chats $unreadClass' data-chat-id='{$row['chat_id']}' data-chat='$chatData' onclick='openChat(this)'>";
                             echo "<img class='chat-image' src='../../" . htmlspecialchars($row['profileimage']) . "' alt='Image'>";
-                            echo "<div>";
+                            echo "<div class='chat-info'>";
                             echo "<h1 class='names'>" . htmlspecialchars($row['firstname']) . " " . htmlspecialchars($row['lastname']) . "</h1>";
                             echo "<p class='preview-msg'>" . htmlspecialchars($lastMessage) . "</p>";
                             echo "</div>";
+
+                            if ($unreadCount > 0) {
+                                echo "<span class='unread-badge'>$unreadCount</span>";
+                            }
+
                             echo "</div>";
                         }
                     } else {
@@ -219,6 +250,7 @@ $buyer_Id = $_SESSION["user_id"];
         const basePath = "../../";
         const defaultImage = "./img/profile.png";
         const imagePath = chatData.image ? basePath + chatData.image.trim() : defaultImage;
+        const badge = element.querySelector('.unread-badge');
 
         document.getElementById('detail-image').src = imagePath;
         document.getElementById('detail-firstname').innerText = chatData.firstname || "";
@@ -231,6 +263,9 @@ $buyer_Id = $_SESSION["user_id"];
         if (refreshInterval) clearInterval(refreshInterval);
         loadMessages(chatId);
         refreshInterval = setInterval(() => loadMessages(chatId), 3000);
+
+        element.classList.remove('unread');
+        if (badge) badge.remove();
     }
 
     function loadMessages(chatId) {

@@ -1,15 +1,13 @@
 <?php 
 
 include './db-connect.php'; 
-include './sidebar.php';
-
-
 session_start();
 
 // Get buyer ID from session
 $current_buyer_id = isset($_SESSION['buyer_id']) ? $_SESSION['buyer_id'] : 
                     (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 
                     (isset($_SESSION['id']) ? $_SESSION['id'] : ''));
+include './sidebar.php';
 ?>
 
 <!DOCTYPE html>

@@ -43,6 +43,15 @@ $unreadStmt = $pdo->prepare("SELECT COUNT(*) as unread_count FROM notifications 
 $unreadStmt->execute([$seller_Id]);
 $unreadCount = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_count'];
 
+$unreadStmt = $pdo->prepare("SELECT COUNT(m.message_id) AS unread_messages
+			FROM chats c
+			LEFT JOIN messages m ON c.chat_id = m.chat_id
+			WHERE c.seller_id = ?
+			  AND m.sender_type = 'buyer'
+			  AND m.status = 'Pending'");
+$unreadStmt->execute([$seller_Id]);
+$unreadMessages = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_messages'];
+
 // AUTO-CHECK INVENTORY AND CREATE NOTIFICATIONS
 try {
     $LOW_STOCK_THRESHOLD = 5;
@@ -307,7 +316,11 @@ $is_free = ($plan === 'Free');
                     <li><a href="myitems.php">My Items</a></li>
                     <li><a href="inventory.php" class="active">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
-                    <li><a href="seller_inbox.php">Inbox</a></li>
+                    <li><a href="seller_inbox.php">Inbox
+                        <?php if ($unreadMessages > 0): ?>
+                            <span class="notification-badge"><?php echo $unreadMessages; ?></span>
+                        <?php endif; ?>
+                    </a></li>
                     <li><a href="notification.php">Notification
                         <?php if ($unreadCount > 0): ?>
                             <span class="notification-badge"><?php echo $unreadCount; ?></span>

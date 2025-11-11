@@ -285,6 +285,23 @@ $result = $unreadStmt->get_result();
 $row = $result->fetch_assoc();
 $unreadCount = $row['unread_count'];
 $unreadStmt->close();
+
+$unreadStmt = $mysqli->prepare("
+    SELECT COUNT(m.message_id) AS unread_messages
+    FROM chats c
+    LEFT JOIN messages m ON c.chat_id = m.chat_id
+    WHERE c.seller_id = ?
+      AND m.sender_type = 'buyer'
+      AND m.status = 'Pending'
+");
+$unreadStmt->bind_param('i', $seller_Id);
+$unreadStmt->execute();
+$result = $unreadStmt->get_result();
+$row = $result->fetch_assoc();
+$unreadMessages = $row['unread_messages'];
+$unreadStmt->close();
+
+
 ?>
 <!doctype html>
 <html lang="en">
@@ -319,7 +336,11 @@ $unreadStmt->close();
                     <li><a href="myitems.php">My Items</a></li>
                     <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
-                    <li><a href="seller_inbox.php">Inbox</a></li>
+                    <li><a href="seller_inbox.php">Inbox
+                            <?php if ($unreadMessages > 0): ?>
+                                <span class="notification-badge"><?php echo $unreadMessages; ?></span>
+                            <?php endif; ?>
+                        </a></li>
                     <li><a href="notification.php">Notification
                             <?php if ($unreadCount > 0): ?>
                                 <span class="notification-badge"><?php echo $unreadCount; ?></span>
