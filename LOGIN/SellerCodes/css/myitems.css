@@ -83,6 +83,26 @@
     object-fit: cover;
 }
 
+/* Image Color Selector */
+.image-color-selector {
+    width: 100%;
+    padding: 4px 8px;
+    margin-top: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 11px;
+    background: white;
+}
+
+.image-color-selector:focus {
+    outline: none;
+    border-color: #9b6c4b;
+}
+
+.image-preview-item {
+    position: relative;
+    padding-bottom: 40px; /* Make room for color selector */
+}
 
 /* Custom color container styles */
 .custom-color-container {
@@ -315,7 +335,7 @@
     padding: 25px;
     box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     overflow-y: auto;
-    max-height: 80vh;
+    max-height: 85vh;
     width: 83vw;
     /* margin-top: -1%;*/
     margin-left: 60px; 
@@ -525,7 +545,7 @@
 .current-price {
     font-size: 1.5em;
     font-weight: bold;
-    color: #2c3e50;
+    color: #c92f2f;
     margin-bottom: 8px;
 }
 
@@ -655,6 +675,22 @@
 @keyframes float {
     0%, 100% { transform: translateY(0px); }
     50% { transform: translateY(-10px); }
+}
+
+/* Selected color in modal */
+#modalColors .color-display-item {
+    transition: all 0.3s ease;
+}
+
+#modalColors .color-display-item:hover {
+    transform: scale(1.15);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+#modalColors .color-display-item.selected {
+    /* border: 3px solid #654321 !important; */
+    transform: scale(1.2);
+    box-shadow: 0 0 0 2px rgba(101, 67, 33, 0.3);
 }
 
 /* Modal Styles */
@@ -906,6 +942,7 @@
     max-width: 50%;
     overflow-y: auto;
     padding-right: 10px;
+    padding-left: 6px;
 }
 
 .item-header {
@@ -1004,7 +1041,7 @@
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    border: 2px solid #ddd;
+    border: 2px solid #bbb299;
     cursor: pointer;
     transition: transform 0.2s ease;
 }

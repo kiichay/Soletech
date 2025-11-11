@@ -100,6 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     try {
         // Handle image uploads
         $uploadedImages = [];
+        $colorImageMappings = [];
         if (isset($_FILES['images']) && !empty($_FILES['images']['name'][0])) {
             $uploadDir = 'uploads/items/';
             if (!is_dir($uploadDir)) {
@@ -118,6 +119,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
                         if (move_uploaded_file($_FILES['images']['tmp_name'][$i], $targetPath)) {
                             $uploadedImages[] = $targetPath;
+
+                            // IMPORTANT: (Color-base-Image) Only store mapping if color is selected
+                            if (isset($_POST['image_color_' . $i]) && $_POST['image_color_' . $i] !== '') {
+                                $colorIndex = (int)$_POST['image_color_' . $i];
+                                
+                                if (isset($_POST['colors'][$colorIndex]) && isset($_POST['color_names'][$colorIndex])) {
+                                    $colorImageMappings[] = [
+                                        'color_hex' => $_POST['colors'][$colorIndex],
+                                        'color_name' => $_POST['color_names'][$colorIndex],
+                                        'image_path' => $targetPath,
+                                        'display_order' => $i,
+                                        'is_primary' => ($i === 0) ? 1 : 0 // First image as primary
+                                    ];
+                                }
+                            }
                         }
                     }
                 }
@@ -150,7 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $sizes = isset($_POST['sizes']) ? json_encode($_POST['sizes']) : json_encode([]);
         $images = json_encode($uploadedImages);
 
-        // Insert into database (removed wholesale_price)
+        // 1 : Insert into database
         $stmt = $pdo->prepare("INSERT INTO items (shoe_name, shoe_description, shoe_material, shoe_category, shoe_type, shoe_price, shoe_stock, shoe_color, shoe_size, shoe_sale, shoe_image, shoe_status, seller_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 
         $stmt->execute([
@@ -168,10 +184,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             'Active',
             $seller_Id
         ]);
-
+        // 2 : Get the newly created item ID
         $itemId = $pdo->lastInsertId();
 
-        // Save wholesale tiers
+        // 3 : (Color-base-Image) Now insert color-image mappings
+        if (!empty($colorImageMappings) && $itemId > 0) {
+            $colorImageStmt = $pdo->prepare("
+                INSERT INTO product_color_images 
+                (shoe_id, color_hex, color_name, image_path, display_order, is_primary) 
+                VALUES (?, ?, ?, ?, ?, ?)
+            ");
+            
+            foreach ($colorImageMappings as $mapping) {
+                $colorImageStmt->execute([
+                    $itemId,  // Now we have a valid shoe_id
+                    $mapping['color_hex'],
+                    $mapping['color_name'],
+                    $mapping['image_path'],
+                    $mapping['display_order'],
+                    $mapping['is_primary']
+                ]);
+            }
+        }
+
+        // 4 : Save wholesale tiers
         if (isset($_POST['min_quantity']) && is_array($_POST['min_quantity'])) {
             $minQuantities = $_POST['min_quantity'];
             $maxQuantities = $_POST['max_quantity'];
@@ -213,7 +249,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         // This is a custom color, store it as "ColorName|#hexvalue"
                         $colorNames[] = $colorNamesInput[$i] . '|' . $hexColors[$i];
                     } else {
-                        // Standard color, just store the name
                         $colorNames[] = $colorNamesInput[$i];
                     }
                 }
@@ -250,10 +285,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if (file_exists($imageToDelete)) {
                 unlink($imageToDelete);
             }
+            // ALSO DELETE FROM product_color_images table
+            $deleteColorImageStmt = $pdo->prepare("DELETE FROM product_color_images WHERE shoe_id = ? AND image_path = ?");
+            $deleteColorImageStmt->execute([$_POST['shoe_id'], $imageToDelete]);
         }
 
-        // Handle new image uploads
+        // Handle new image uploads/color mappings
+        $colorImageMappings = [];
         $uploadedImages = [];
+
         if (isset($_FILES['images']) && !empty($_FILES['images']['name'][0])) {
             $uploadDir = 'uploads/items/';
             if (!is_dir($uploadDir)) {
@@ -273,6 +313,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
                         if (move_uploaded_file($_FILES['images']['tmp_name'][$i], $targetPath)) {
                             $uploadedImages[] = $targetPath;
+
+                            // Store color-image mapping for new images
+                            if (isset($_POST['image_color_' . $i]) && $_POST['image_color_' . $i] !== '') {
+                                $colorIndex = (int)$_POST['image_color_' . $i];
+                                
+                                if (isset($_POST['colors'][$colorIndex]) && isset($_POST['color_names'][$colorIndex])) {
+                                    $colorImageMappings[] = [
+                                        'color_hex' => $_POST['colors'][$colorIndex],
+                                        'color_name' => $_POST['color_names'][$colorIndex],
+                                        'image_path' => $targetPath,
+                                        'display_order' => count($finalImages) + $i,
+                                        'is_primary' => (count($finalImages) + $i === 0) ? 1 : 0
+                                    ];
+                                }
+                            }
                         }
                     }
                 }
@@ -285,7 +340,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         // Limit to 9 images total
         $finalImages = array_slice($finalImages, 0, 9);
 
-        // Update item (removed wholesale_price)
+        // Update item
         $stmt = $pdo->prepare("UPDATE items SET 
             shoe_name = ?, 
             shoe_description = ?, 
@@ -317,8 +372,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $seller_Id
         ]);
 
-        // Update wholesale tiers
-        // First, delete existing tiers
+        // Insert color-image mappings to product_color_images table
+        if (!empty($colorImageMappings)) {
+            foreach ($colorImageMappings as $mapping) {
+                // CHECK if this color-image already exists
+                $checkStmt = $pdo->prepare("
+                    SELECT product_colorImage_id
+                    FROM product_color_images 
+                    WHERE shoe_id = ? AND color_hex = ? AND image_path = ?
+                ");
+                $checkStmt->execute([
+                    $_POST['shoe_id'],
+                    $mapping['color_hex'],
+                    $mapping['image_path']
+                ]);
+                
+                $existingMapping = $checkStmt->fetch(PDO::FETCH_ASSOC);
+                
+                if ($existingMapping) {
+                    // UPDATE existing mapping
+                    $updateStmt = $pdo->prepare("
+                        UPDATE product_color_images 
+                        SET color_name = ?, display_order = ?, is_primary = ?
+                        WHERE product_colorImage_id = ?
+                    ");
+                    $updateStmt->execute([
+                        $mapping['color_name'],
+                        $mapping['display_order'],
+                        $mapping['is_primary'],
+                        $existingMapping['product_colorImage_id']
+                    ]);
+                } else {
+                    // INSERT new mapping only if it doesn't exist
+                    $insertStmt = $pdo->prepare("
+                        INSERT INTO product_color_images 
+                        (shoe_id, color_hex, color_name, image_path, display_order, is_primary) 
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    ");
+                    $insertStmt->execute([
+                        $_POST['shoe_id'],
+                        $mapping['color_hex'],
+                        $mapping['color_name'],
+                        $mapping['image_path'],
+                        $mapping['display_order'],
+                        $mapping['is_primary']
+                    ]);
+                }
+            }
+        }
+
+        // ADDITIONAL CLEANUP: remove images that no longer exist
+        $cleanupStmt = $pdo->prepare("
+            DELETE FROM product_color_images 
+            WHERE shoe_id = ? 
+            AND image_path NOT IN ('" . implode("','", array_map(function($img) use ($pdo) {
+                return $pdo->quote($img);
+            }, $finalImages)) . "')
+        ");
+        if (!empty($finalImages)) {
+            $placeholders = implode(',', array_fill(0, count($finalImages), '?'));
+            $cleanupStmt = $pdo->prepare("
+                DELETE FROM product_color_images 
+                WHERE shoe_id = ? 
+                AND image_path NOT IN ($placeholders)
+            ");
+            $params = array_merge([$_POST['shoe_id']], $finalImages);
+            $cleanupStmt->execute($params);
+        }
+
+        // Update wholesale tiers,first delete existing tiers
         $deleteStmt = $pdo->prepare("DELETE FROM wholesale_tiers WHERE shoe_id = ?");
         $deleteStmt->execute([$_POST['shoe_id']]);
 
@@ -539,6 +661,14 @@ $is_free = ($plan === 'Free');
                         </div>
                     </section>
 
+                    <?php if (empty($items)): ?>
+                        <div class="empty-state" id="emptyState">
+                            <i class="fas fa-box-open"></i>
+                            <h3>No items yet</h3>
+                            <p>Start by adding your first item to showcase your products</p>
+                        </div>
+                    <?php endif; ?>
+
                     <div id="itemsList" class="items-list">
                         <?php foreach ($items as $item): ?>
                             <?php
@@ -633,16 +763,6 @@ $is_free = ($plan === 'Free');
                             </article>
                         <?php endforeach; ?>
                     </div>
-
-
-
-                    <?php if (empty($items)): ?>
-                        <div class="empty-state" id="emptyState">
-                            <i class="fas fa-box-open"></i>
-                            <h3>No items yet</h3>
-                            <p>Start by adding your first item to showcase your products</p>
-                        </div>
-                    <?php endif; ?>
                 </section>
             </div>
         </main>
@@ -856,7 +976,7 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
                         <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
                         <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
-                        <!-- <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div> -->
+                        <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div>
                         <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
                         <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
                         <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
@@ -891,7 +1011,7 @@ $is_free = ($plan === 'Free');
                         <input type="file" name="images[]" multiple accept="image/*" id="imageInput" style="display: none;">
                         <i class="fas fa-cloud-upload-alt"></i>
                         <p>Click to upload images</p>
-                        <small>Up to 9 images allowed</small>
+                        <small style="background-color: #ddd9b4ff; color:black; padding: 6px 10px; border-radius: 6px;">Drop-down image and select color</small>
                     </div>
                     <div id="imagePreview" class="image-preview"></div>
                 </div>
@@ -1011,7 +1131,7 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
                         <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
                         <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
-                        <!-- <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div> -->
+                        <div class="color-option" style="background-color: #592309" data-color="#592309" data-name="Mahogany" title="Mahogany"></div>
                         <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
                         <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
                         <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
@@ -1054,7 +1174,7 @@ $is_free = ($plan === 'Free');
                         <input type="file" name="images[]" multiple accept="image/*" id="editImageInput" style="display: none;">
                         <i class="fas fa-cloud-upload-alt"></i>
                         <p>Click to upload new images</p>
-                        <small>Up to 9 images</small>
+                        <small style="background-color: #ddd9b4ff; color:black; padding: 6px 10px; border-radius: 6px;">Drop-down image and select color</small>
                     </div>
                     <div id="editImagePreview" class="image-preview">
                         <!-- New image previews will be shown here -->

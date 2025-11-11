@@ -26,7 +26,61 @@
     let isCustomColor = false;
     let itemToRemove = null;
     let reviewCarouselInterval = null;
+
+// =====================================================
+// COLOR MAPPING FUNCTION - new
+// =====================================================
+
+function getColorHexFromName(colorName) {
+    const colorMap = {
+        'black': '#000000',
+        'grey': '#DCDCDC',
+        'gray': '#DCDCDC',
+        'white': '#FFFFFF',
+        'green': '#10B981',
+        'yellow': '#f1e421ff',
+        'orange': '#ee9b1eff',
+        'khaki': '#c4b388',
+        'beige': '#EBCB90',
+        'brown': '#654320',
+        'mahogany': '#592309',
+        'purple': '#8B5CF6',
+        'pink': '#EC4899',
+        'blue': '#3B82F6',
+        'navy': '#123458',
+        'red': '#E62727',
+        'maroon': '#660B05'
+    };
     
+    const normalized = colorName.toLowerCase().trim();
+    return colorMap[normalized] || colorName;
+}
+
+/**
+ * Get color name from hex value (optional helper)
+ */
+function getColorNameFromHex(hexValue) {
+    const hexMap = {
+        '#000000': 'Black',
+        '#DCDCDC': 'Grey',
+        '#FFFFFF': 'White',
+        '#10B981': 'Green',
+        '#f1e421ff': 'Yellow',
+        '#ee9b1eff': 'Orange',
+        '#c4b388': 'Khaki',
+        '#EBCB90': 'Beige',
+        '#654320': 'Brown',
+        '#592309': 'Mahogany',
+        '#8B5CF6': 'Purple',
+        '#EC4899': 'Pink',
+        '#3B82F6': 'Blue',
+        '#123458': 'Navy',
+        '#E62727': 'Red',
+        '#660B05': 'Maroon'
+    };
+    
+    return hexMap[hexValue] || hexValue;
+}
 
     // Cart system
     window.cartData = window.cartData || {
@@ -163,6 +217,7 @@
         window.currentProduct = null;
         currentImageIndex = 0;
         currentImageArray = [];
+        window.originalCurrentImageArray = null;
         selectedSize = null;
         selectedColor = null;
         isCustomColor = false;
@@ -228,7 +283,12 @@
             // Update material
             const materialEl = document.getElementById('modalMaterial');
             if (materialEl) materialEl.textContent = currentProduct.material;
-            
+
+            // Store original images for color switching
+            if (!window.originalCurrentImageArray) {
+                window.originalCurrentImageArray = [...currentImageArray];
+            }
+        
             // Update all product details
             updatePricing();
             updateRating();
@@ -413,7 +473,7 @@
     
     // Add all colors from product
     if (currentProduct.colors && Array.isArray(currentProduct.colors) && currentProduct.colors.length > 0) {
-        currentProduct.colors.forEach(function(colorValue) {
+        currentProduct.colors.forEach(function(colorValue, colorIndex) {
             if (!colorValue) return;
             
             let colorName = '';
@@ -425,8 +485,10 @@
                 colorName = parts[0].trim();
                 hexColor = parts[1].trim();
             } else {
-                hexColor = colorValue;
+                // hexColor = colorValue;
+                // colorName = colorValue;
                 colorName = colorValue;
+                hexColor = getColorHexFromName(colorValue);
             }
             
             // Create color circle with correct hex color background
@@ -443,11 +505,24 @@
             div.style.display = 'inline-block';
             div.style.boxSizing = 'border-box';
             div.title = colorName;
-            
+            div.dataset.colorHex = hexColor;
+            div.dataset.colorName = colorName;
+
+            // First color selected by default
+            if (colorIndex === 0) {
+                div.classList.add('active');
+                div.style.transform = 'scale(1.1)';
+                div.style.border = '4px solid #654321';
+                div.style.boxShadow = '0 0 0 2px rgba(101, 67, 33, 0.3)';
+                selectedColor = colorValue;
+                setTimeout(() => {
+                    if (currentProduct && currentProduct.id) {
+                        loadColorSpecificImages(currentProduct.id, hexColor);
+                    }}, 100);
+            }           
             div.onclick = function() {
                 selectColor(div, colorValue, false);
-            };
-            
+            };            
             container.appendChild(div);
         });
     }
@@ -466,7 +541,7 @@
         transition: all 0.3s ease; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
         box-sizing: border-box;
     `;
-    customDiv.innerHTML = '🎨';
+    customDiv.innerHTML = '<i class="fas fa-palette" style="font-size: 16px;"></i>';
     customDiv.title = 'Request a custom color';
     customDiv.onclick = function() {
         selectColor(customDiv, 'custom', true);
@@ -477,10 +552,44 @@
     isCustomColor = false;
 }
 
-    function selectColor(element, color, isCustom) {
-    if (isCustom === undefined) isCustom = false;
+// OLD selectColor function
+//     function selectColor(element, color, isCustom) {
+//     if (isCustom === undefined) isCustom = false;
     
-    // Remove active state from all
+//     // Remove active state from all
+//     document.querySelectorAll('.color-option').forEach(function(el) {
+//         el.classList.remove('active');
+//         el.style.transform = '';
+//         el.style.boxShadow = '';
+//         el.style.border = el.classList.contains('custom-color-option') 
+//             ? '3px dashed #654321' 
+//             : '3px solid #ddd';
+//     });
+    
+//     // Set active state
+//     element.classList.add('active');
+//     element.style.transform = 'scale(1.1)';
+//     element.style.border = '4px solid #654321';
+//     element.style.boxShadow = '0 0 0 2px rgba(101, 67, 33, 0.3)';
+    
+//     selectedColor = color;
+//     isCustomColor = isCustom;
+    
+//     if (isCustom === true) {
+//         element.style.transform = 'scale(1.15)';
+//         element.style.border = '4px solid #8B4513';
+//         element.style.boxShadow = '0 0 0 3px rgba(139, 69, 19, 0.3)';
+//         showCustomColorMessage();
+//         updateCustomizationBoxForCustomColor();
+//     } else {
+//         clearCustomColorMessage();
+//         resetCustomizationBox();
+//     }
+// }
+
+function selectColor(element, color, isCustom) {
+    if (isCustom === undefined) isCustom = false;
+
     document.querySelectorAll('.color-option').forEach(function(el) {
         el.classList.remove('active');
         el.style.transform = '';
@@ -508,7 +617,99 @@
     } else {
         clearCustomColorMessage();
         resetCustomizationBox();
+
+        let hexColor = element.dataset.colorHex;
+        
+        // If color contains "|", it's a custom color in format "Name|#hex"
+        if (color && color.includes('|')) {
+            hexColor = color.split('|')[1].trim();
+        } else if (!hexColor) {
+            hexColor = getColorHexFromName(color);
+        }
+
+        // ACTIVATE COLOR-SPECIFIC IMAGE LOADING
+        // const hexColor = element.dataset.colorHex;
+        if (hexColor && currentProduct && currentProduct.id) {
+            loadColorSpecificImages(currentProduct.id, hexColor);
+        }
     }
+}
+
+/**
+ * Load color-specific images when a color is selected
+ */
+function loadColorSpecificImages(shoeId, colorHex) {
+    console.log('Modal color picked:', colorHex, 'product:', shoeId);
+    
+    fetch(`./Backend/dashboard-get-color-images.php?shoe_id=${shoeId}&color=${encodeURIComponent(colorHex)}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Color images response:', data);
+            
+            if (data.success && data.images && data.images.length > 0) {
+                if (!window.originalCurrentImageArray) {
+                    window.originalCurrentImageArray = [...currentImageArray];
+                }
+                
+                // Map color-specific images
+                const colorImages = data.images.map(img => {
+                    if (!img) return null;
+                    
+                    if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('../')) {
+                        return img;
+                    }
+                    
+                    if (img.startsWith('uploads/')) {
+                        return '../../SellerCodes/' + img;
+                    } else if (img.startsWith('./uploads/')) {
+                        return '../../SellerCodes/' + img.substring(2);
+                    } else if (img.startsWith('/uploads/')) {
+                        return '../..' + img;
+                    }
+                    
+                    return '../../SellerCodes/uploads/items/' + img;
+                }).filter(img => img !== null);
+                
+                // If no valid images, keep original
+                if (colorImages.length === 0) {
+                    console.warn('No valid color images found');
+                    currentImageArray = [...window.originalCurrentImageArray];
+                } else {
+                    // Show color-specific images first
+                    const remainingOriginals = window.originalCurrentImageArray.filter(
+                        origImg => !colorImages.includes(origImg)
+                    );
+                    currentImageArray = [...colorImages, ...remainingOriginals];
+                }
+                
+                // Reset to first image
+                currentImageIndex = 0;
+                updateImages();
+                        
+            } else if (data.fallback) {
+                // No color-images, restore originals
+                if (window.originalCurrentImageArray) {
+                    currentImageArray = [...window.originalCurrentImageArray];
+                    currentImageIndex = 0;
+                    updateImages();
+                }
+                console.log('Using fallback images');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading color images:', error);
+            // Restore original images
+            if (window.originalCurrentImageArray) {
+                currentImageArray = [...window.originalCurrentImageArray];
+                currentImageIndex = 0;
+                updateImages();
+            }
+        });
 }
 
     function updateSizeOptions() {
@@ -3996,6 +4197,7 @@ window.validateQuantity = validateQuantity;
 window.addToCart = addToCart;
 window.buyNow = buyNow;
 window.calculateWholesaleDiscount = calculateWholesaleDiscount;
+window.loadColorSpecificImages = loadColorSpecificImages;
 
 // Cart Modal Functions
 window.openCartModal = openCartModal;
