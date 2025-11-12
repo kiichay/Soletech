@@ -25,6 +25,17 @@ $dbname     = "capstone";
 $conn = new mysqli($servername, $username, $password, $dbname);
 if ($conn->connect_error) die("Connection failed: " . $conn->connect_error);
 
+// Profile image handling
+$profile_image = $_SESSION['profile_image'] ?? 'images/profile.jpg';
+
+if (strpos($profile_image, 'uploads/') === 0) {
+    $profile_img_src = '../' . $profile_image;
+} else {
+    $profile_img_src = $profile_image;
+}
+
+$profile_img_src = htmlspecialchars($profile_img_src);
+
 
 // ---- Status filter ----
 $status = isset($_GET['delivery_status']) ? $_GET['delivery_status'] : 'Pending';
@@ -547,6 +558,7 @@ $msgStmt->close();
     <link rel="stylesheet" href="css/myitems.css">
     <link rel="stylesheet" href="css/inventory.css">
     <link rel="stylesheet" href="css/delivery.css">
+    <link rel="stylesheet" href="css/profile.css">
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
@@ -589,9 +601,9 @@ $msgStmt->close();
                 <header class="page-header">
                     <h1>Delivery</h1>
                     <div class="header-actions">
-                        <div class="profile-circle">
-                            <img src="images/profile.jpg" alt="Profile" class="profile-img">
-                        </div>
+                        <button class="profile-circle" onclick="openProfileModal()">
+                            <img src="<?= $profile_img_src ?>" alt="Profile" class="profile-img">
+                        </button>
                     </div>
                 </header>
 
@@ -707,6 +719,9 @@ $msgStmt->close();
         </div>
     </div>
 
+    <?php include 'profile_modal.php'; ?>
+    
+    <script src="js/profile.js"></script>
     <script>
         let currentDelivery = null;
         const currentStatus = "<?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>";
