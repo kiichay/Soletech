@@ -39,11 +39,12 @@ $sql = "SELECT sp.id, sp.name, sp.price, sp.billing, sp.popular,
 $stmt = $pdo->query($sql);
 $subscriptionPlans = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-foreach ($subscriptionPlans as &$plan) {
+foreach ($subscriptionPlans as $i => $plan) {
     $stmtF = $pdo->prepare("SELECT feature FROM subscription_features WHERE plan_id = ?");
     $stmtF->execute([$plan['id']]);
-    $plan['features'] = $stmtF->fetchAll(PDO::FETCH_COLUMN);
+    $subscriptionPlans[$i]['features'] = $stmtF->fetchAll(PDO::FETCH_COLUMN);
 }
+
 
 /* ==========================
    FETCH USERS

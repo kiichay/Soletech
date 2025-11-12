@@ -461,15 +461,15 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
             }
         });
 
-        const modal = document.getElementById("create-form");
-        const openBtn = document.getElementById("openModalBtn");
+        const modals = document.getElementById("create-form");
+        const openBtns = document.getElementById("openModalBtn");
 
-        openBtn.onclick = function() {
-            modal.style.display = "flex"; // show modal
+        openBtns.onclick = function() {
+            modals.style.display = "flex"; // show modal
         };
 
         function closeModal() {
-            modal.style.display = "none";
+            modals.style.display = "none";
         }
 
         // Close when clicking outside the modal content

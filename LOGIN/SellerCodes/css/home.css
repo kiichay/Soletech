@@ -7,460 +7,240 @@
     box-sizing: border-box;
 }
 
+/* seller-dashboard.css */
 
-.app-container {
+.seller-dashboard-column {
     display: flex;
-    min-height: 100vh;
-    overflow-y: scroll;
+    flex-direction: column;
+    gap: 24px;
+    padding: 20px;
+    margin-left: 260px;
+    overflow-y: auto;
+    height: 100vh;
+    background-color: #e7d0bb;
+}
+
+@media (max-width: 1200px) {
+    .seller-dashboard-column {
+        margin-left: 250px;
+        padding: 18px 8px;
+        gap: 16px;
+    }
+}
+
+.controls-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+:root {
+    --primary: #c4a079;
+    --primary-dark: #8b4513;
+    --muted: #7b6550;
+    --bg-card: #fff8ef;
+    --card-border: #e6caa1;
+}
+
+/* Notification badge Sidebar */
+.notification-badge {
+    display: inline-block;
+    background: #f44336;
+    color: white;
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 0.75em;
+    font-weight: bold;
+    margin-left: 0px;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+}
+
+.notification-badge.pulse {
+    animation: strongPulse 0.5s ease;
+}
+
+@keyframes strongPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.3); }
+}
+
+/* General tweaks */
+.dash-section {
+    background: linear-gradient(180deg, #fff8ef 0%, #fffdf8 100%);
+    border-radius: 12px;
+    padding: 18px;
+    border: 1px solid var(--card-border);
+    box-shadow: 0 8px 24px rgba(222, 184, 135, 0.06);
+}
+
+#applyRangeBtn{
+    background: linear-gradient(135deg, #deb887 0%, #8b4513 100%);
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#applyRangeBtn:hover{
+    background: linear-gradient(135deg, #8b4513 0%, #deb887 100%);
+}
+
+.controls-section .muted {
+    color: var(--muted);
+}
+
+/* Vertical dashboard */
+.seller-vertical-dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin-top: 12px;
+}
+
+/* Stat cards */
+.stat-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.stat-card-small {
+    flex: 1 1 200px;
+    background: #fffbe9;
+    border-radius: 8px;
+    padding: 14px;
+    border: 1px solid #e3c7a1;
+}
+
+.stat-card-small .muted {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.stat-card-small .value {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #5b3a21;
+    margin-top: 6px;
+}
+
+/* Table scroll */
+.table-scroll {
+    width: 100%;
+    overflow-x: auto;
+}
+
+/* Date select styles */
+.date-select {
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid #e6caa1;
+    background: #fff;
+}
+
+/* Feedback area (spinner / error) */
+#dashboardFeedback {
+    min-height: 30px;
+}
+
+/* Loading spinner */
+.spinner-inline {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(0, 0, 0, 0.08);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.muted {
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+    .stat-row {
+        flex-direction: column;
+    }
+
+    .controls-section .d-flex {
+        flex-direction: column;
+        gap: 10px;
+    }
+}
+
+/* Notification badge */
+.notification-badge {
+    display: inline-block;
+    background: #f44336;
+    color: white;
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 0.75em;
+    font-weight: bold;
+    margin-left: 0px;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.1);
+    }
+}
+
+.notification-badge.pulse {
+    animation: strongPulse 0.5s ease;
+}
+
+@keyframes strongPulse {
+
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.3);
+    }
 }
 
 /* Main content area, fits with sidebar */
 .row-container {
-    flex: 1;
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 24px;
-    min-width: 0;
-    padding: 15px 24px;
-    margin-left: 260px;
-    transition: margin-left 0.3s;
-}
-
-.container,
-.container-column {
     display: flex;
-    flex-direction: column;
+    margin-left: 0;
+    flex-direction: row-reverse;
     gap: 20px;
-    min-width: 0;
 }
 
-/* Statistics Overview */
-.statistics-container {
-    background: #fff8ef;
-    border-radius: 16px;
-    box-shadow: 0 4px 24px rgba(222, 184, 135, 0.12);
-    border: 2px solid #deb887;
-    padding: 32px 24px 24px 24px;
-    font-size: 1rem;
-    margin-bottom: 0;
-    min-width: 0;
-    width: 100%;
-    max-width: 100%;
-}
-
-.reports-tab {
+.row-container-bottom {
     display: flex;
-    gap: 12px;
-    margin-bottom: 18px;
-    flex-wrap: wrap;
-}
-
-.tab-btn {
-    border-radius: 8px;
-    padding: 8px 20px;
-    font-weight: 500;
-    font-size: 1rem;
-    border: none;
-    background: #fbe9d0;
-    color: #8b4513;
-    transition: background 0.2s;
-    cursor: pointer;
-    box-shadow: 0 2px 8px rgba(222, 184, 135, 0.07);
-}
-
-.tab-btn.active-btn {
-    background: #deb887;
-    color: #fff;
-}
-
-.date-month {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 18px;
-    flex-wrap: wrap;
-}
-
-.date-label {
-    font-weight: 500;
-    color: #8b4513;
-}
-
-#eventDate {
-    border-radius: 10px;
-    border: 1px solid #deb887;
-    background: #fbe9d0;
-    color: #8b4513;
-    padding: 7px 14px;
-    font-size: 1rem;
-    min-width: 160px;
-}
-
-/* === Tab content helpers ===
-   Add explicit rules so JavaScript can reliably show/hide tab content.
-   The page toggles the "hidden" class on .tab-content elements and
-   also uses .active on #inventoryTable. If .hidden had no CSS, all
-   contents remained visible. These rules make tab behavior deterministic.
-*/
-.tab-content {
-    display: none;
-    /* default: hidden */
-}
-
-/* explicit hidden state (higher specificity if something else tries to show) */
-.tab-content.hidden {
-    display: none !important;
-}
-
-/* when JS removes the 'hidden' class, this selector will show it */
-.tab-content:not(.hidden) {
-    display: block;
-}
-
-/* support alternate "active" used by inventoryTable (keeps previous logic working) */
-#inventoryTable.active,
-.tab-content.visible,
-.tab-content.active {
-    display: block;
-}
-
-/* Ensure table elements inside tab-content keep table layout when shown */
-.tab-content table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0 5px;
-    display: table;
-    /* keep native table behavior */
-}
-
-#salesTable{
-    max-width: 500px;
-    width: fit-content;
-    border-radius: 8px;
-    background: #fbe9d0;
-    overflow: auto;
-    border: 1px solid #deb887;
-    border-collapse: separate;
-    border-spacing: 0 5px;
-    height: fit-content;
-    max-height: 55vh;
-}
-#latest-Order td {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 120px;
-}
-
-/* Chart/Table Blocks */
-#latest-Order,
-#to-be-pickup {
-    width: 100%;
-    border-radius: 8px;
-    background: #fbe9d0;
-    overflow-x: auto;
-    border: 1px solid #deb887;
-    border-collapse: separate;
-    border-spacing: 0 5px;
-}
-
-#salesTable th,
-#latest-Order th,
-#to-be-pickup th {
-    background: #deb887;
-    color: #fff;
-    font-weight: bold;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    font-size: 1rem;
-    padding: 8px 6px;
-    border-bottom: 1px solid #fff8ef;
-}
-
-#salesTable td,
-#latest-Order td,
-#to-be-pickup td {
-    font-size: 1rem;
-    padding: 8px 6px;
-    text-align: center;
-}
-
-/* Chart/Canvas Block */
-#chartWrapper {
-    margin: 0 auto;
-    width: 100%;
-    max-width: 400px;
-    height: 280px;
-    background-color: #fbe9d0;
-    padding: 12px;
-    border-radius: 15px;
-    box-shadow: 0 2px 8px rgba(222, 184, 135, 0.10);
-    border: 1px solid #deb887;
-    display: none;
-}
-
-#myChart{
-    width: fit-content;
-}
-
-
-#chartWrapper.active {
-    display: block;
-}
-
-/* Income Table */
-#incomeTable {
-    display: flex;
+    margin-left: 0;
     flex-direction: row;
-    gap: 40px;
-    align-items: flex-start;
-    width: fit-content;
-    margin-top: 20px;
-    max-width: 100%;
+    gap: 20px;
 }
 
-.income-summary {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-.income-card {
-    padding: 10px;
-    min-width: 110px;
-    background-color: #e2d5c6;
-    border-radius: 15px;
-    text-align: center;
-    font-size: 12px;
-    box-shadow: 0 2px 8px rgba(222, 184, 135, 0.09);
-    border: 1px solid #deb887;
-}
-
-.income-card h1 {
-    margin: 6px 0 0 0;
-    font-size: 1.3rem;
-    color: #8b4513;
-}
-
-/* Inventory Table */
-#inventoryTable {
-    display: none;
-    background: #fffbe9;
-    border-radius: 16px;
-    padding: 24px;
-    margin-top: 24px;
-    box-shadow: 0 2px 12px rgba(222, 184, 135, 0.09);
-    border: 2px solid #deb887;
-    width: 100%;
-    max-width: 900px;
-    min-width: 0;
-    overflow-x: auto;
-}
-
-#inventoryTable.active {
-    display: block;
-    animation: fadeIn 0.5s;
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-#inventoryContent {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 18px;
-}
-
-.inventory-block {
-    box-shadow: 0 1px 6px rgba(222, 184, 135, 0.09);
-    border-radius: 12px;
-    border: 1px solid #deb887;
-    min-width: 0;
-    background: #fff8ef;
-    padding: 16px;
-    margin-bottom: 0;
-}
-
-.inventory-block h3 {
-    font-size: 1.1rem;
-    color: #8b4513;
-    margin-bottom: 12px;
-    font-weight: bold;
-}
-
-/* Stock Levels Grid */
-.levels-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-}
-
-.level-card {
-    padding: 10px;
-    border-radius: 8px;
-    text-align: center;
-}
-
-.level-total {
-    background: #978572;
-    color: #fff;
-}
-
-.level-instock {
-    background: #28a745;
-    color: #fff;
-}
-
-.level-lowstock {
-    background: #ffc107;
-    color: #333;
-}
-
-.level-outstock {
-    background: #dc3545;
-    color: #fff;
-}
-
-.level-value {
-    font-size: 1.1rem;
-    font-weight: bold;
-}
-
-.level-label {
-    font-size: 12px;
-}
-
-/* Stock Movement */
-.movement-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 13px;
-    margin-bottom: 5px;
-}
-
-.movement-in-title {
-    color: #28a745;
-    font-size: 13px;
-    margin-bottom: 6px;
-}
-
-.movement-out-title {
-    color: #dc3545;
-    font-size: 13px;
-    margin-bottom: 6px;
-}
-
-.movement-label {
-    font-size: 13px;
-}
-
-.movement-value {
-    font-weight: bold;
-}
-
-/* Inventory Value */
-.value-total {
-    background: #978572;
-    color: #fff;
-    border-radius: 6px;
-    text-align: center;
-    padding: 8px;
-    margin-bottom: 8px;
-}
-
-.value-main {
-    font-size: 1.1rem;
-    font-weight: bold;
-}
-
-.value-label {
-    font-size: 12px;
-}
-
-.value-row {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 7px;
-    font-size: 13px;
-}
-
-.value-low {
-    color: #ffc107;
-}
-
-.value-dead {
-    color: #dc3545;
-}
-
-/* Stockouts */
-.stockouts-list {
-    max-height: 120px;
-    overflow-y: auto;
-}
-
-.stockouts-empty {
-    text-align: center;
-    color: #666;
-    font-size: 13px;
-    padding: 18px;
-}
-
-.stockout-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 7px 0;
-}
-
-.stockout-border {
-    border-bottom: 1px solid #bbb;
-}
-
-.stockout-name {
-    font-size: 13px;
-    font-weight: bold;
-}
-
-.stockout-sku {
-    font-size: 11px;
-    color: #666;
-}
-
-.stockout-date {
-    font-size: 11px;
-    color: #999;
-}
-
-/* Latest Order */
-.lastest-order-container {
-    background: #fff8ef;
-    border-radius: 15px;
-    font-size: 1rem;
-    box-shadow: 0 2px 12px rgba(222, 184, 135, 0.08);
-    border: 2px solid #deb887;
-    padding: 16px 14px;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-}
-
-.latest-order-title {
-    padding: 5px;
-    margin-left: 5px;
-    font-size: 1.15rem;
-    color: #8b4513;
-    margin-bottom: 10px;
-}
 
 /* Subscription */
 .subscription-container {
@@ -472,7 +252,6 @@
     padding: 18px 14px;
     text-align: center;
     width: 320px;
-    min-width: 0;
 }
 
 .current-plan-summary {
@@ -745,6 +524,68 @@
     margin-bottom: 8px;
 }
 
+.lastest-order-container {
+    background: #fff8ef;
+    border-radius: 15px;
+    font-size: 1rem;
+    box-shadow: 0 2px 12px rgba(222, 184, 135, 0.08);
+    border: 2px solid #deb887;
+    padding: 16px 14px;
+    width: fit-content;
+    min-width: 0;
+}
+
+.latest-order-title {
+    padding: 5px;
+    margin-left: 5px;
+    font-size: 1.15rem;
+    color: #8b4513;
+    margin-bottom: 10px;
+}
+
+#latest-Order th{
+    max-width: fit-content;
+}
+
+#latest-Order td {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: fit-content;
+}
+
+
+#latest-Order,
+#to-be-pickup {
+    width: 100%;
+    border-radius: 8px;
+    background: #fbe9d0;
+    overflow-x: auto;
+    border: 1px solid #deb887;
+    border-collapse: separate;
+    border-spacing: 0 5px;
+}
+
+#latest-Order th,
+#to-be-pickup th {
+    background: #deb887;
+    color: #fff;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-size: 1rem;
+    padding: 8px 6px;
+    border-bottom: 1px solid #fff8ef;
+}
+
+#latest-Order td,
+#to-be-pickup td {
+    font-size: 1rem;
+    padding: 8px 6px;
+    text-align: center;
+}
+
 .to-be-pickup-container {
     background: #fff8ef;
     border-radius: 15px;
@@ -767,16 +608,8 @@
 /* Responsive */
 
 @media (max-width: 1400px) {
-    .row-container {
-        margin-left:200px;
-    }
-
-    .statistics-container{
-        width: 800px;
-    }
-
-    .lastest-order-container{
-        width: 800px;
+    .seller-dashboard-column{
+        margin-left: 200px;
     }
 
     .subscription-container{
@@ -792,37 +625,14 @@
     }
 
     .row-container {
-        margin-left: 190px;
+        margin-left: 0;
     }
-    
-    #incomeTable {
-        max-width: 450px;
-    }
-
-    #chartWrapper {
-            width: 100%;
-            max-width: 300px;
-            height: 280px;
-        }
-    
-    #myChart {
-            width: fit-content;
-        }
-
-    #salesTable {
-            max-width: 320px;
-            width: fit-content;
-    }
-
         
 }
 
 @media (max-width: 1200px) {
     .row-container {
-        grid-template-columns: 1fr;
-        padding: 18px 8px;
-        gap: 14px;
-        margin-left: 74px;
+        margin-left: 0;
     }
 
     .container,
@@ -831,8 +641,6 @@
         padding: 0;
     }
 
-    .statistics-container,
-    .lastest-order-container,
     .subscription-container,
     .to-be-pickup-container {
         max-width: 100%;
@@ -861,11 +669,7 @@
     }
 
     .row-container {
-        grid-template-columns: 1fr;
-        padding: 8px 2vw;
-        gap: 10px;
         margin-left: 0;
-        margin-top: 70px;
     }
 
     .container,
@@ -874,24 +678,10 @@
         padding: 0;
     }
 
-    .statistics-container,
-    .lastest-order-container,
     .subscription-container,
     .to-be-pickup-container {
         padding: 8px 4px;
         margin-bottom: 0;
-    }
-
-    .reports-tab,
-    .date-month {
-        flex-direction: column;
-        gap: 8px;
-        margin-bottom: 8px;
-    }
-
-    #inventoryContent {
-        grid-template-columns: 1fr;
-        gap: 10px;
     }
 
     .modal-content {
@@ -916,8 +706,6 @@
 
     .row-container {
         margin-left: 0;
-        padding: 2vw 2vw;
-        margin-top: 70px;
     }
 
     .modal-content {

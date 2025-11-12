@@ -64,6 +64,16 @@ try {
     $unreadStmt = $pdo->prepare("SELECT COUNT(*) as unread_count FROM notifications WHERE seller_id = ? AND notif_status = 'unread'");
     $unreadStmt->execute([$seller_Id]);
     $unreadCount = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_count'];
+
+    $unreadStmt = $pdo->prepare("SELECT COUNT(m.message_id) AS unread_messages
+			FROM chats c
+			LEFT JOIN messages m ON c.chat_id = m.chat_id
+			WHERE c.seller_id = ?
+			  AND m.sender_type = 'buyer'
+			  AND m.status = 'Pending'");
+    $unreadStmt->execute([$seller_Id]);
+    $unreadMessages = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_messages'];
+    
 } catch (PDOException $e) {
     die("DB Connection failed: " . $e->getMessage());
 }
@@ -115,8 +125,16 @@ $is_free = ($plan === 'Free');
                     <li><a href="myitems.php">My Items</a></li>
                     <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
-                    <li><a href="seller_inbox.php">Inbox</a></li>
-                    <li><a href="notification.php" class="active">Notification</a></li>
+                    <li><a href="seller_inbox.php">Inbox
+                            <?php if ($unreadMessages > 0): ?>
+                                <span class="notification-badge"><?php echo $unreadMessages; ?></span>
+                            <?php endif; ?>
+                        </a></li>
+                    <li><a href="notification.php" class="active">Notification
+                            <?php if ($unreadCount > 0): ?>
+                                <span class="notification-badge"><?php echo $unreadCount; ?></span>
+                            <?php endif; ?>
+                        </a></li>
                     <li><a href="delivery.php">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
@@ -135,7 +153,7 @@ $is_free = ($plan === 'Free');
                 <header class="page-header">
                     <h1>Notifications</h1>
                     <div class="header-actions">
-                        <button class="profile-circle" onclick="openProfileModal()"> 
+                        <button class="profile-circle" onclick="openProfileModal()">
                             <img src="<?= $profile_img_src ?>" alt="Profile" class="profile-img">
                         </button>
                     </div>
@@ -197,7 +215,7 @@ $is_free = ($plan === 'Free');
                             // foreach ($todayNotifs as $notif) {
                             //     $icon = $notif['notif_type'] == 'out_of_stock' ? 'fa-exclamation-triangle' : 
                             //             ($notif['notif_type'] == 'new_order' ? 'fa-shopping-cart' : 'fa-exclamation-circle');
-                                
+
                             //     // Extract order ID from notification message
                             //     $orderId = null;
                             //     if ($notif['notif_type'] == 'new_order') {
@@ -225,7 +243,7 @@ $is_free = ($plan === 'Free');
                                         $icon = 'fa-check-circle';
                                         break;
                                 }
-    
+
                                 // Extract order ID from notification message
                                 $orderId = null;
                                 if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
@@ -234,7 +252,7 @@ $is_free = ($plan === 'Free');
                                         $orderId = $matches[1];
                                     }
                                 }
-                            ?>
+                    ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">
                                         <div class="notif-icon">
@@ -292,7 +310,7 @@ $is_free = ($plan === 'Free');
                                         $icon = 'fa-check-circle';
                                         break;
                                 }
-    
+
                                 // Extract order ID from notification message
                                 $orderId = null;
                                 if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
@@ -359,7 +377,7 @@ $is_free = ($plan === 'Free');
                                         $icon = 'fa-check-circle';
                                         break;
                                 }
-    
+
                                 // Extract order ID from notification message
                                 $orderId = null;
                                 if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
@@ -421,7 +439,7 @@ $is_free = ($plan === 'Free');
     </div>
 
     <?php include 'profile_modal.php'; ?>
-    
+
     <script src="js/profile.js"></script>
     <script src="js/notification.js"></script>
 </body>

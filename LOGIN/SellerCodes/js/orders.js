@@ -187,10 +187,8 @@ function renderOrderModal(order) {
     const modalTitle = document.getElementById('modal-order-title');
     const modalBody = document.getElementById('modal-order-body');
     const modalActions = document.getElementById('modal-order-actions');
-    
+
     modalTitle.textContent = `Order #${order.checkout_id}`;
-    
-    // <span class="info-value">${order.fname || ''} ${order.lname || ''}</span>
 
     let modalContent = `
         <div class="order-info-section">
@@ -218,7 +216,7 @@ function renderOrderModal(order) {
             </div>
             
             <div class="delivery-info">
-                <h4>Information</h4>
+                <h4>Order Information</h4>
                 <div class="info-grid">
                     <div class="info-item">
                         <span class="info-label">Pay Method:</span>
@@ -246,6 +244,21 @@ function renderOrderModal(order) {
                             ${order.city || ''}, ${order.province || ''}, 
                             ${order.region || ''} ${order.postal_code || ''}
                         </span>
+                    </div>
+
+                    <!-- ✅ FIXED: Shipping Fee -->
+                    <div class="info-item">
+                        <span class="info-label">Shipping Fee:</span>
+                        ${order.status.toLowerCase() === 'pending' ? `
+                            <input type="number" id="shippingFeeInput" 
+                                value="${order.shipping_fee || 0}" 
+                                min="0" 
+                                step="0.01" 
+                                onchange="updateShippingFee('${order.checkout_id}', this.value)" 
+                                style="width:100px; padding:3px; border:1px solid #ccc; border-radius:5px;">
+                        ` : `
+                            <span class="info-value">₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                        `}
                     </div>
                 </div>
             </div>
@@ -342,33 +355,50 @@ function renderOrderModal(order) {
     }
     
     modalContent += `
-            </div>
-        </div>
-        
         <div class="order-summary">
-    `;    
-    // Add customization fee if present
-    if (order.customization_fee && order.customization_fee > 0) {
-        modalContent += `
             <div class="summary-row">
                 <span class="summary-label">Subtotal:</span>
-                <span class="summary-value">₱${parseFloat(order.subtotal || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                <span class="summary-value">₱${parseFloat(order.subtotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
             </div>
+    `;
+
+    if (order.customization_fee && order.customization_fee > 0) {
+        modalContent += `
             <div class="summary-row customization-fee-row">
-                <span class="summary-label">
-                    Customization Fee:
-                </span>
-                <span class="summary-value">₱${parseFloat(order.customization_fee).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                <span class="summary-label">Customization Fee:</span>
+                <span class="summary-value">₱${parseFloat(order.customization_fee).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
             </div>
         `;
-    }   
+    }
+
+    // ✅ New shipping fee row
     modalContent += `
-            <div class="summary-row total-row">
-                <span class="summary-label">Total:</span>
-                <span class="summary-value">₱${parseFloat(order.total_with_customization || order.total || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-            </div>
+        <div class="summary-row">
+            <span class="summary-label">Shipping Fee:</span>
+            <span class="summary-value">₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
         </div>
     `;
+
+    // ✅ Adjusted total (includes shipping & customization)
+    const total =
+        (parseFloat(order.subtotal || 0) || 0) +
+        (parseFloat(order.customization_fee || 0) || 0) +
+        (parseFloat(order.shipping_fee || 0) || 0);
+
+    modalContent += `
+        <div class="summary-row total-row">
+            <span class="summary-label">Total:</span>
+            <span class="summary-value">₱${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+        </div>
+    </div>
+    `;
+
+    modalBody.innerHTML = modalContent;
+
+    // ✅ You can keep your button logic as-is
+    let actionButtons = '';
+    const status = (order.status || '').toLowerCase();
+    // ...
 
     // modalContent += `
     //         </div>
@@ -381,12 +411,6 @@ function renderOrderModal(order) {
     //         </div>
     //     </div>
     // `;
-    
-    modalBody.innerHTML = modalContent;
-    
-    // Set action buttons based on status
-    let actionButtons = '';
-    const status = (order.status || '').toLowerCase();
     
     if (status === 'pending') {
         actionButtons = `
@@ -1022,6 +1046,30 @@ document.addEventListener('keydown', function(e) {
         }
     }
 });
+
+async function updateShippingFee(checkoutId, shippingFee) {
+    try {
+        const formData = new FormData();
+        formData.append('checkout_id', checkoutId);
+        formData.append('shipping_fee', shippingFee);
+
+        const response = await fetch('update_shipping_fee.php', {
+            method: 'POST',
+            body: formData
+        });
+
+        const result = await response.json();
+        if (result.success) {
+            showNotification('Shipping fee updated.', 'success');
+        } else {
+            showNotification(result.message || 'Failed to update shipping fee', 'error');
+        }
+    } catch (error) {
+        console.error('Error updating shipping fee:', error);
+        showNotification('Error updating shipping fee', 'error');
+    }
+}
+
 
 // Add CSS animations for notifications, modal, and date picker
 const style = document.createElement('style');

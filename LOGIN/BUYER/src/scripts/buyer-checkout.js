@@ -17,7 +17,33 @@ let isReorderCustomColor = false;
 let reorderCheckoutItems = [];
 let reorderReviewCarouselInterval = null;
 const REORDER_ADDRESS_KEY = 'reorder_saved_address';
+const reorderLocationCache = {
+    regions: null,
+    provinces: {},
+    cities: {},
+    barangays: {}
+};
 
+// PAGINATION VARIABLES
+const ITEMS_PER_PAGE = 5; // Adjust this number as needed
+let currentPage = {
+    pending: 1,
+    toreceive: 1,
+    completed: 1,
+    cancelled: 1
+};
+let totalPages = {
+    pending: 1,
+    toreceive: 1,
+    completed: 1,
+    cancelled: 1
+};
+let allOrdersData = {
+    pending: {},
+    toreceive: {},
+    completed: {},
+    cancelled: {}
+};
 
 // Load orders when page opens
 document.addEventListener('DOMContentLoaded', function () {
@@ -45,8 +71,19 @@ function fetchOrders(status) {
             console.log(`Fetch response for ${status}:`, data);
 
             if (data.success) {
+                // Store all orders for this status
+                allOrdersData[status] = data.orders;
                 ordersData = { ...ordersData, ...data.orders };
-                renderOrders(status, data.orders);
+                
+                // Calculate total pages
+                const orderCount = Object.keys(data.orders).length;
+                totalPages[status] = Math.ceil(orderCount / ITEMS_PER_PAGE);
+                
+                // Reset to page 1
+                currentPage[status] = 1;
+                
+                // Render first page
+                renderOrders(status);
             } else {
                 if (container) {
                     container.innerHTML = `<div class="error-message">${data.message || 'Failed to load orders'}</div>`;
@@ -60,9 +97,9 @@ function fetchOrders(status) {
             }
         });
 }
-
 // Display orders on page
-function renderOrders(status, orders) {
+// New function to render orders with pagination
+function renderOrders(status) {
     const container = document.getElementById(status + '-orders');
 
     if (!container) {
@@ -70,16 +107,29 @@ function renderOrders(status, orders) {
         return;
     }
 
-    container.innerHTML = '';
+    const orders = allOrdersData[status];
 
-    if (Object.keys(orders).length === 0) {
+    if (!orders || Object.keys(orders).length === 0) {
         container.innerHTML = `<div class="no-orders">No ${status} orders found</div>`;
         return;
     }
 
-    for (const orderId in orders) {
-        const order = orders[orderId];
+    // Calculate pagination
+    const orderEntries = Object.entries(orders);
+    const totalOrders = orderEntries.length;
+    const startIndex = (currentPage[status] - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    const ordersToDisplay = orderEntries.slice(startIndex, endIndex);
 
+    // Clear container
+    container.innerHTML = '';
+
+    // Create wrapper for orders
+    const ordersWrapper = document.createElement('div');
+    ordersWrapper.className = 'orders-wrapper';
+
+    // Render each order card
+    ordersToDisplay.forEach(([orderId, order]) => {
         const orderCard = document.createElement('div');
         orderCard.className = 'product-card';
         orderCard.onclick = function () {
@@ -122,13 +172,25 @@ function renderOrders(status, orders) {
         details.textContent = order.items.length > 1
             ? `Multiple Items - ${order.items.length} Products`
             : order.items[0].product_name;
+            
+        // ✅ Shipping fee line
+        const shipping = document.createElement('p');
+        shipping.className = 'shipping-fee';
+        shipping.textContent = `Shipping Fee: ₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
 
         const total = document.createElement('p');
         total.className = 'total-items';
-        total.textContent = `Total: ₱${parseFloat(order.total).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        total.textContent = `Total: ₱${parseFloat(order.total).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
 
         infoDiv.appendChild(summary);
         infoDiv.appendChild(details);
+        infoDiv.appendChild(shipping); 
         infoDiv.appendChild(total);
 
         const statusBadge = document.createElement('div');
@@ -138,7 +200,6 @@ function renderOrders(status, orders) {
             'pending': 'Pending',
             'toreceive': 'To Receive',
             'completed': 'Completed',
-            'completed-order': 'Completed-order',
             'cancelled': 'Cancelled'
         };
         statusBadge.textContent = statusTexts[status] || status.charAt(0).toUpperCase() + status.slice(1);
@@ -146,9 +207,123 @@ function renderOrders(status, orders) {
         orderCard.appendChild(imagesDiv);
         orderCard.appendChild(infoDiv);
         orderCard.appendChild(statusBadge);
-        container.appendChild(orderCard);
+        ordersWrapper.appendChild(orderCard);
+    });
+
+    container.appendChild(ordersWrapper);
+
+    // Add pagination controls (UPDATED WITH PAGE NUMBERS)
+    if (totalPages[status] > 1) {
+        const paginationDiv = document.createElement('div');
+        paginationDiv.className = 'pagination-controls';
+
+        // Previous button
+        const prevBtn = document.createElement('button');
+        prevBtn.className = 'pagination-btn prev-btn';
+        prevBtn.disabled = currentPage[status] === 1;
+        prevBtn.onclick = () => {
+            if (currentPage[status] > 1) {
+                currentPage[status]--;
+                renderOrders(status);
+            }
+        };
+        paginationDiv.appendChild(prevBtn);
+
+        // Page numbers container
+        const pageNumbersDiv = document.createElement('div');
+        pageNumbersDiv.className = 'page-numbers';
+
+        // Calculate which page numbers to show
+        let startPage = Math.max(1, currentPage[status] - 2);
+        let endPage = Math.min(totalPages[status], currentPage[status] + 2);
+
+        // Adjust if we're at the beginning or end
+        if (currentPage[status] <= 3) {
+            endPage = Math.min(5, totalPages[status]);
+        }
+        if (currentPage[status] >= totalPages[status] - 2) {
+            startPage = Math.max(1, totalPages[status] - 4);
+        }
+
+        // First page + ellipsis if needed
+        if (startPage > 1) {
+            const firstBtn = document.createElement('button');
+            firstBtn.className = 'pagination-btn';
+            firstBtn.textContent = '1';
+            firstBtn.onclick = () => {
+                currentPage[status] = 1;
+                renderOrders(status);
+            };
+            pageNumbersDiv.appendChild(firstBtn);
+
+            if (startPage > 2) {
+                const ellipsis = document.createElement('span');
+                ellipsis.className = 'page-ellipsis';
+                ellipsis.textContent = '...';
+                pageNumbersDiv.appendChild(ellipsis);
+            }
+        }
+
+        // Middle page numbers
+        for (let i = startPage; i <= endPage; i++) {
+            const pageBtn = document.createElement('button');
+            pageBtn.className = 'pagination-btn';
+            if (i === currentPage[status]) {
+                pageBtn.classList.add('active');
+            }
+            pageBtn.textContent = i;
+            pageBtn.onclick = () => {
+                currentPage[status] = i;
+                renderOrders(status);
+            };
+            pageNumbersDiv.appendChild(pageBtn);
+        }
+
+        // Last page + ellipsis if needed
+        if (endPage < totalPages[status]) {
+            if (endPage < totalPages[status] - 1) {
+                const ellipsis = document.createElement('span');
+                ellipsis.className = 'page-ellipsis';
+                ellipsis.textContent = '...';
+                pageNumbersDiv.appendChild(ellipsis);
+            }
+
+            const lastBtn = document.createElement('button');
+            lastBtn.className = 'pagination-btn';
+            lastBtn.textContent = totalPages[status];
+            lastBtn.onclick = () => {
+                currentPage[status] = totalPages[status];
+                renderOrders(status);
+            };
+            pageNumbersDiv.appendChild(lastBtn);
+        }
+
+        paginationDiv.appendChild(pageNumbersDiv);
+
+        // Next button
+        const nextBtn = document.createElement('button');
+        nextBtn.className = 'pagination-btn next-btn';
+        nextBtn.disabled = currentPage[status] === totalPages[status];
+        nextBtn.onclick = () => {
+            if (currentPage[status] < totalPages[status]) {
+                currentPage[status]++;
+                renderOrders(status);
+            }
+        };
+        paginationDiv.appendChild(nextBtn);
+
+        container.appendChild(paginationDiv);
     }
 }
+
+function scrollToTop() {
+    const mainContent = document.querySelector('.main-content');
+    if (mainContent) {
+        mainContent.scrollTop = 0;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 
 // Switch between order tabs
 function filterOrders(status) {
@@ -172,11 +347,93 @@ function filterOrders(status) {
         targetTab.classList.add('active');
     }
 
-    const container = document.getElementById(status + '-orders');
-    if (container && (!container.innerHTML || container.innerHTML.includes('Loading'))) {
+    // Check if orders already loaded
+    if (allOrdersData[status] && Object.keys(allOrdersData[status]).length > 0) {
+        renderOrders(status);
+    } else {
         fetchOrders(status);
     }
 }
+
+function cancelOrderSuccess(status) {
+    fetchOrders('pending');
+    fetchOrders('cancelled');
+}
+
+function markAsReceivedSuccess() {
+    fetchOrders('toreceive');
+    fetchOrders('completed');
+}
+
+const originalMarkAsReceived = window.markAsReceived;
+window.markAsReceived = function() {
+    if (!currentOrderId) {
+        alert('No order selected');
+        return;
+    }
+
+    fetch('./Backend/mark-as-received.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ checkout_id: currentOrderId })
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                closeCheckoutModal();
+                delete ordersData[currentOrderId];
+                
+                // Refresh both tabs
+                fetchOrders('toreceive');
+                fetchOrders('completed');
+                
+                setTimeout(() => {
+                    filterOrders('completed');
+                }, 500);
+            } else {
+                showToast('Failed to mark order as received: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error marking order as received:', error);
+            showToast('Error updating order status. Please try again later.', 'error');
+        });
+};
+
+// Update existing confirm cancel order function
+const originalConfirmCancelOrder = window.confirmCancelOrder;
+window.confirmCancelOrder = function() {
+    if (!selectedCancelReason) {
+        alert('Please select a reason for cancellation');
+        return;
+    }
+
+    fetch('./Backend/cancel-orders.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            checkout_id: currentOrderId,
+            cancel_reason: selectedCancelReason
+        })
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                closeCancelModal();
+                closeCheckoutModal();
+                
+                // Refresh both tabs
+                fetchOrders('pending');
+                fetchOrders('cancelled');
+            } else {
+                alert('Failed to cancel order: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error cancelling order:', error);
+            alert('Error cancelling order. Please try again later.');
+        });
+};
 
 // Format date for pickup/delivery
 function formatPayMethodDate(dateString) {
@@ -285,10 +542,24 @@ function openCheckoutModal(orderId) {
                     <span class="detail-value">₱${parseFloat(orderData.customization_fee).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                  </div>
             ` : ''}
-            <div class="product-detail-item">
-                <span class="detail-label">Total Payment:</span>
-                <span class="detail-value">₱${parseFloat(orderData.total).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
+            ${orderData.shipping_fee && parseFloat(orderData.shipping_fee) > 0 ? `
+                    <div class="product-detail-item">
+                        <span class="detail-label">Shipping Fee:</span>
+                        <span class="detail-value">₱${parseFloat(orderData.shipping_fee).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                ` : `
+                    <div class="product-detail-item">
+                        <span class="detail-label">Shipping Fee:</span>
+                        <span class="detail-value">₱0.00</span>
+                    </div>
+                `}
+                <div class="product-detail-item">
+                    <span class="detail-label">Total Payment:</span>
+                    <span class="detail-value">₱${(
+                            parseFloat(orderData.total) +
+                            (parseFloat(orderData.shipping_fee) || 0)
+                        ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
     `;
 
     if (orderData.status.toLowerCase() === 'cancelled' && orderData.decline_reason) {
@@ -2225,10 +2496,16 @@ function loadReorderSavedAddress() {
 
 
 // LOAD LOCATION CASCADE
+// IMPROVED LOAD LOCATION CASCADE WITH DELAYS
 async function loadReorderLocationCascade(addressData) {
     try {
+        console.log('🔄 Loading location cascade...');
+        
         // Wait for regions to load first
         await fetchReorderRegions();
+        
+        // Small delay to ensure DOM updates
+        await new Promise(resolve => setTimeout(resolve, 100));
 
         // Set region and load provinces
         if (addressData.region && addressData.region.code) {
@@ -2238,6 +2515,7 @@ async function loadReorderLocationCascade(addressData) {
 
                 // Wait for provinces to load
                 await fetchReorderProvinces(addressData.region.code);
+                await new Promise(resolve => setTimeout(resolve, 150));
 
                 // Set province and load cities
                 if (addressData.province && addressData.province.code) {
@@ -2247,6 +2525,7 @@ async function loadReorderLocationCascade(addressData) {
 
                         // Wait for cities to load
                         await fetchReorderCities(addressData.province.code);
+                        await new Promise(resolve => setTimeout(resolve, 150));
 
                         // Set city and load barangays
                         if (addressData.city && addressData.city.code) {
@@ -2256,6 +2535,7 @@ async function loadReorderLocationCascade(addressData) {
 
                                 // Wait for barangays to load
                                 await fetchReorderBarangays(addressData.city.code);
+                                await new Promise(resolve => setTimeout(resolve, 150));
 
                                 // Set barangay
                                 if (addressData.barangay && addressData.barangay.code) {
@@ -2274,6 +2554,7 @@ async function loadReorderLocationCascade(addressData) {
         console.log('✅ Location cascade loaded successfully');
     } catch (error) {
         console.error('❌ Error loading location cascade:', error);
+        showToast('Some location fields may not have loaded. Please select manually.', 'warning');
     }
 }
 
@@ -2281,64 +2562,179 @@ async function loadReorderLocationCascade(addressData) {
 // FETCH LOCATION DATA
 function fetchReorderRegions() {
     return new Promise((resolve, reject) => {
-        fetch("https://psgc.gitlab.io/api/regions/")
-            .then(response => response.json())
-            .then(data => {
-                populateReorderSelect(document.getElementById('reorderRegion'), data, 'Select Region');
-                resolve(data);
-            })
-            .catch(error => {
-                console.error('Error fetching regions:', error);
-                reject(error);
-            });
+        // Return cached data if available
+        if (reorderLocationCache.regions) {
+            populateReorderSelect(document.getElementById('reorderRegion'), 
+                                 reorderLocationCache.regions, 'Select Region');
+            resolve(reorderLocationCache.regions);
+            return;
+        }
+
+        // Create abort controller for timeout
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
+        fetch("https://psgc.gitlab.io/api/regions/", {
+            signal: controller.signal,
+            mode: 'cors',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(response => {
+            clearTimeout(timeoutId);
+            if (!response.ok) throw new Error('Failed to fetch regions');
+            return response.json();
+        })
+        .then(data => {
+            reorderLocationCache.regions = data; // Cache the data
+            populateReorderSelect(document.getElementById('reorderRegion'), data, 'Select Region');
+            console.log('✅ Regions loaded successfully');
+            resolve(data);
+        })
+        .catch(error => {
+            clearTimeout(timeoutId);
+            console.error('❌ Error fetching regions:', error);
+            
+            const regionSelect = document.getElementById('reorderRegion');
+            if (regionSelect) {
+                regionSelect.innerHTML = '<option value="">Unable to load regions - Please refresh</option>';
+            }
+            
+            showToast('Unable to load location data. Please refresh the page.', 'error');
+            reject(error);
+        });
     });
 }
 
 function fetchReorderProvinces(regionCode) {
     return new Promise((resolve, reject) => {
-        fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`)
-            .then(response => response.json())
-            .then(data => {
-                populateReorderSelect(document.getElementById('reorderProvince'), data, 'Select Province');
-                populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
-                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
-                resolve(data);
-            })
-            .catch(error => {
-                console.error('Error fetching provinces:', error);
-                reject(error);
-            });
+        // Check cache first
+        if (reorderLocationCache.provinces[regionCode]) {
+            populateReorderSelect(document.getElementById('reorderProvince'), 
+                                 reorderLocationCache.provinces[regionCode], 'Select Province');
+            resolve(reorderLocationCache.provinces[regionCode]);
+            return;
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`, {
+            signal: controller.signal,
+            mode: 'cors',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(response => {
+            clearTimeout(timeoutId);
+            if (!response.ok) throw new Error('Failed to fetch provinces');
+            return response.json();
+        })
+        .then(data => {
+            reorderLocationCache.provinces[regionCode] = data; // Cache
+            populateReorderSelect(document.getElementById('reorderProvince'), data, 'Select Province');
+            populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
+            populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+            console.log('✅ Provinces loaded successfully');
+            resolve(data);
+        })
+        .catch(error => {
+            clearTimeout(timeoutId);
+            console.error('❌ Error fetching provinces:', error);
+            
+            const provinceSelect = document.getElementById('reorderProvince');
+            if (provinceSelect) {
+                provinceSelect.innerHTML = '<option value="">Unable to load provinces - Try again</option>';
+            }
+            
+            reject(error);
+        });
     });
 }
 
+
 function fetchReorderCities(provinceCode) {
     return new Promise((resolve, reject) => {
-        fetch(`https://psgc.gitlab.io/api/provinces/${provinceCode}/cities-municipalities/`)
-            .then(response => response.json())
-            .then(data => {
-                populateReorderSelect(document.getElementById('reorderCity'), data, 'Select City');
-                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
-                resolve(data);
-            })
-            .catch(error => {
-                console.error('Error fetching cities:', error);
-                reject(error);
-            });
+        // Check cache first
+        if (reorderLocationCache.cities[provinceCode]) {
+            populateReorderSelect(document.getElementById('reorderCity'), 
+                                 reorderLocationCache.cities[provinceCode], 'Select City');
+            resolve(reorderLocationCache.cities[provinceCode]);
+            return;
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        fetch(`https://psgc.gitlab.io/api/provinces/${provinceCode}/cities-municipalities/`, {
+            signal: controller.signal,
+            mode: 'cors',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(response => {
+            clearTimeout(timeoutId);
+            if (!response.ok) throw new Error('Failed to fetch cities');
+            return response.json();
+        })
+        .then(data => {
+            reorderLocationCache.cities[provinceCode] = data; // Cache
+            populateReorderSelect(document.getElementById('reorderCity'), data, 'Select City');
+            populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+            console.log('✅ Cities loaded successfully');
+            resolve(data);
+        })
+        .catch(error => {
+            clearTimeout(timeoutId);
+            console.error('❌ Error fetching cities:', error);
+            
+            const citySelect = document.getElementById('reorderCity');
+            if (citySelect) {
+                citySelect.innerHTML = '<option value="">Unable to load cities - Try again</option>';
+            }
+            
+            reject(error);
+        });
     });
 }
 
 function fetchReorderBarangays(cityCode) {
     return new Promise((resolve, reject) => {
-        fetch(`https://psgc.gitlab.io/api/cities-municipalities/${cityCode}/barangays/`)
-            .then(response => response.json())
-            .then(data => {
-                populateReorderSelect(document.getElementById('reorderBarangay'), data, 'Select Barangay');
-                resolve(data);
-            })
-            .catch(error => {
-                console.error('Error fetching barangays:', error);
-                reject(error);
-            });
+        // Check cache first
+        if (reorderLocationCache.barangays[cityCode]) {
+            populateReorderSelect(document.getElementById('reorderBarangay'), 
+                                 reorderLocationCache.barangays[cityCode], 'Select Barangay');
+            resolve(reorderLocationCache.barangays[cityCode]);
+            return;
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        fetch(`https://psgc.gitlab.io/api/cities-municipalities/${cityCode}/barangays/`, {
+            signal: controller.signal,
+            mode: 'cors',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(response => {
+            clearTimeout(timeoutId);
+            if (!response.ok) throw new Error('Failed to fetch barangays');
+            return response.json();
+        })
+        .then(data => {
+            reorderLocationCache.barangays[cityCode] = data; // Cache
+            populateReorderSelect(document.getElementById('reorderBarangay'), data, 'Select Barangay');
+            console.log('✅ Barangays loaded successfully');
+            resolve(data);
+        })
+        .catch(error => {
+            clearTimeout(timeoutId);
+            console.error('❌ Error fetching barangays:', error);
+            
+            const barangaySelect = document.getElementById('reorderBarangay');
+            if (barangaySelect) {
+                barangaySelect.innerHTML = '<option value="">Unable to load barangays - Try again</option>';
+            }
+            
+            reject(error);
+        });
     });
 }
 

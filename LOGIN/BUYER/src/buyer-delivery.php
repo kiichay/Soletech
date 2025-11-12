@@ -125,7 +125,7 @@ while ($row = $deliveries->fetch_assoc()) {
 }
 
 $stmt->close();
-$conn->close();
+
 ?>
 <!doctype html>
 <html lang="en">
@@ -140,8 +140,8 @@ $conn->close();
 </head>
 
 <body>
-    <?php include './sidebar.php'; ?>
-
+    <?php include './sidebar.php';
+    $conn->close();?>
     <div class="main-content">
         <div class="container">
             <div class="header">
@@ -295,7 +295,7 @@ $conn->close();
                 header.className = 'delivery-header';
                 const idDiv = document.createElement('div');
                 idDiv.className = 'delivery-id';
-                idDiv.textContent = '#' + (delivery.checkout_id ?? delivery.delivery_id ?? '—');
+                idDiv.textContent = '#' + (delivery.checkout_id ?? delivery.checkout_id ?? '—');
 
                 const statusSpan = document.createElement('div');
                 statusSpan.className = 'status-badge ' + ('status-' + normStatus.replace(/\s+/g, '-'));

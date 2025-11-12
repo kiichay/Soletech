@@ -6,6 +6,7 @@ let currentImageIndex = 0;
 let currentModalItemId = null;
 let existingImagesToKeep = [];
 let uploadedFiles = [];
+let originalModalImages = [];
 
 // Color mapping
 const colorMapping = {
@@ -34,7 +35,7 @@ const nameToHexMapping = Object.fromEntries(
 
 // Pagination variables
 let currentPage = 1;
-let itemsPerPage = 5; // Number of items per page
+let itemsPerPage = 10; // Number of items per page
 let allItems = [];
 let filteredItems = [];
 
@@ -759,7 +760,7 @@ function openItemDetailsModal(itemId) {
 
 function populateItemDetailsModal(item) {
     // Set basic info
-    document.getElementById('modalItemTitle').textContent = item.shoe_name;
+    // document.getElementById('modalItemTitle').textContent = item.shoe_name;
     document.getElementById('modalItemName').textContent = item.shoe_name;
     document.getElementById('modalDescription').textContent = item.shoe_description || 'No description available';
     document.getElementById('modalMaterials').textContent = item.shoe_material || 'No materials specified';
@@ -811,6 +812,7 @@ function populateItemDetailsModal(item) {
     try {
         const images = JSON.parse(item.shoe_image) || [];
         currentModalImages = images;
+        originalModalImages = [...images];
         currentImageIndex = 0;
         
         if (images.length > 0) {
@@ -836,7 +838,7 @@ try {
     }
     
     if (colorNames && colorNames.length > 0) {
-        colorsContainer.innerHTML = colorNames.map(colorName => {
+        colorsContainer.innerHTML = colorNames.map((colorName, index) => {
             let hexColor;
             let displayName = colorName;
             
@@ -855,7 +857,7 @@ try {
                 hexColor = '#CCCCCC';
             }
             
-            return `<div class="color-display-item" style="background-color: ${hexColor}" title="${displayName}"></div>`;
+            return `<div class="color-display-item ${index === 0 ? 'selected' : ''}" style="background-color: ${hexColor}; cursor: pointer;" title="${displayName}" onclick="handleModalColorClick('${hexColor}')"></div>`;
         }).join('');
     } else {
         colorsContainer.innerHTML = '<p>No colors specified</p>';
@@ -945,6 +947,70 @@ function editItemFromModal() {
         closeItemDetailsModal();
         editItem(currentModalItemId);
     }
+}
+
+/**
+ * Handle color selection in item details modal
+ */
+function handleModalColorClick(colorHex) {
+    console.log('Modal color clicked:', colorHex);
+    
+    if (!currentModalItemId) {
+        console.error('No current item ID');
+        return;
+    }
+
+    // Visual feedback - highlight selected color
+    const colorItems = document.querySelectorAll('#modalColors .color-display-item');
+    colorItems.forEach(item => {
+        item.classList.remove('selected');
+        if (item.style.backgroundColor === colorHex || rgbToHex(item.style.backgroundColor) === colorHex) {
+            item.classList.add('selected');
+        }
+    });
+    
+    // Fetch color-specific images
+    fetch(`get_color_images.php?shoe_id=${currentModalItemId}&color=${encodeURIComponent(colorHex)}`)
+        .then(response => response.json())
+        .then(data => {
+            console.log('Color images response:', data);
+            
+            if (data.success && data.images && data.images.length > 0) {
+                const colorImages = data.images;
+                const remainingOriginals = originalModalImages.filter(img => !colorImages.includes(img));
+                
+                currentModalImages = [...colorImages, ...remainingOriginals];
+                currentImageIndex = 0;
+                updateModalImages();
+                // showNotification(`Showing images for selected color`, 'info');
+            } else {
+                console.log('No color-specific images, keeping original images');
+                currentModalImages = [...originalModalImages];
+                updateModalImages();
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching color images:', error);
+            currentModalImages = [...originalModalImages];
+            updateModalImages();
+            // showNotification('Failed to load color-specific images', 'error');
+        });
+}
+
+/**
+ * Convert RGB color to hex
+ */
+function rgbToHex(rgb) {
+    if (rgb.startsWith('#')) return rgb;
+    
+    const rgbMatch = rgb.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+    if (!rgbMatch) return rgb;
+    
+    const r = parseInt(rgbMatch[1]);
+    const g = parseInt(rgbMatch[2]);
+    const b = parseInt(rgbMatch[3]);
+    
+    return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
 }
 
 /**
@@ -1042,14 +1108,14 @@ function addImagesToPreview(inputId, previewId, isEdit = false) {
         currentCount = allPreviews.length;
     }
     
-    // Calculate how many we can add
+    // Calculate upload image limit 15
     const totalExisting = existingKeptCount + currentCount;
-    const remainingSlots = 9 - totalExisting;
+    const remainingSlots = 15 - totalExisting;
     
     console.log(`Edit mode: ${isEdit}, Existing kept: ${existingKeptCount}, Current new: ${currentCount}, Total: ${totalExisting}, Remaining: ${remainingSlots}`);
     
     if (remainingSlots <= 0) {
-        showNotification('Maximum 9 images reached', 'warning');
+        showNotification('Maximum 15 images reached', 'warning');
         input.value = ''; // Clear the input
         return;
     }
@@ -1099,6 +1165,13 @@ function addImagesToPreview(inputId, previewId, isEdit = false) {
     validFiles.forEach(file => {
         fileList.push(file);
     });
+
+    // NEW: Create color selector options from selected colors
+    const colorMapping = updateColorMappingWithCustom();
+    const colorOptions = selectedColors.map((color, colorIdx) => {
+        const colorName = colorMapping[color] || 'Custom';
+        return `<option value="${colorIdx}">${colorName}</option>`;
+    }).join('');
     
     // Create previews for ONLY the newly added files
     validFiles.forEach((file, idx) => {
@@ -1114,8 +1187,14 @@ function addImagesToPreview(inputId, previewId, isEdit = false) {
             
             div.innerHTML = `
                 <img src="${e.target.result}" alt="Image ${displayIndex}">
-                <div class="image-index">#${displayIndex}</div>
-                ${isEdit ? '<span class="image-label">New</span>' : ''}
+                <div class="image-index">${displayIndex}</div>
+                ${isEdit ? '<span class="image-label"></span>' : ''}
+                ${selectedColors.length > 0 ? `
+                    <select name="  image_color_${storageIndex}" class="image-color-selector" title="Select color for this image">
+                        <option value="">No specific color</option>
+                        ${colorOptions}
+                    </select>
+                ` : ''}
                 <button type="button" onclick="${isEdit ? 'removeEditImageNew' : 'removeImageNew'}(${storageIndex})" title="Remove image">
                     <i class="fas fa-times"></i>
                 </button>
@@ -1291,10 +1370,10 @@ function handleImageUpload(event, previewId, inputId, isEdit = false) {
     const currentAccumulatedCount = isEdit ? currentFiles.length : currentFiles.length;
     const totalImages = existingCount + currentAccumulatedCount + newFiles.length;
     
-    // Check if exceeding limit
-    if (totalImages > 9) {
-        const maxNew = 9 - existingCount - currentAccumulatedCount;
-        showNotification(`You can upload a maximum of 9 images. You already have ${existingCount + currentAccumulatedCount} image(s). Adding only ${maxNew} more.`, 'warning');
+    // Check if exceeding limit 15
+    if (totalImages > 15) {
+        const maxNew = 15 - existingCount - currentAccumulatedCount;
+        showNotification(`You can upload a maximum of 15 images. You already have ${existingCount + currentAccumulatedCount} image(s). Adding only ${maxNew} more.`, 'warning');
         newFiles = newFiles.slice(0, maxNew);
     }
     // If there are no new files after checking limits, return
@@ -1358,12 +1437,12 @@ function handleImageUpload(event, previewId, inputId, isEdit = false) {
 }
 
 /**
- * Update the image counter and slots display
+ * Update the image counter and slots display limit 15
  */
 function updateImageCounter(counterId = null, slotsId = null, count = 0) {
     const counterElem = document.querySelector(counterId ? `#${counterId}` : '.image-count');
     if (counterElem) {
-        counterElem.textContent = `(${count}/9)`;
+        counterElem.textContent = `(${count}/15)`;
     }
     
     // Update slots
@@ -1384,7 +1463,7 @@ function updateImageCounter(counterId = null, slotsId = null, count = 0) {
         `#${counterId}`.replace('Count', '') : '#uploadArea');
     
     if (uploadArea) {
-        if (count >= 9) {
+        if (count >= 15) {
             uploadArea.classList.add('limit-reached');
         } else {
             uploadArea.classList.remove('limit-reached');
@@ -2108,7 +2187,7 @@ function editItem(itemId) {
                             div.setAttribute('data-image-path', imagePath);
                             div.innerHTML = `
                                 <img src="${imagePath}" alt="Existing Image ${index + 1}">
-                                <div class="image-index">#${index + 1}</div>
+                                <div class="image-index">${index + 1}</div>
                                 <span class="image-label">Current</span>
                                 <button type="button" class="remove-existing-btn" onclick="removeExistingImage('${imagePath}', this)" title="Remove image">
                                     <i class="fas fa-times"></i>

@@ -4,6 +4,18 @@
     max-width: 90vw;
 }
 
+.notification-badge {
+    display: inline-block;
+    background: #f44336;
+    color: white;
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 0.75em;
+    font-weight: bold;
+    margin-left: 0px;
+    animation: pulse 2s infinite;
+}
+
 .delivery-tabs {
     display: flex;
     margin-bottom: 0px;
