@@ -7,6 +7,9 @@ if (!isset($profile_img_src)) {
 echo "<!-- DEBUG: profile_modal.php is rendering -->";
 ?>
 
+<head>
+</head>
+
 <!-- Profile Modal -->
 <div id="profileModal" class="modal-overlay hidden">
     <div class="modal-content profile-modal">
@@ -36,6 +39,13 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
                 <!-- Right side - Profile Information -->
                 <div class="profile-right">
                     <div class="profile-info-section">
+
+                        <div class="seller-details" style="margin-bottom: 20px;">
+                            <h4 class="seller-name" onclick="window.location.href='seller-my-shop.php'" 
+                            style="cursor: pointer; color: #8B4513; text-decoration: underline; font-size: 18px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px;">
+                            <i class="fas fa-store"></i> View My Shop
+                            </h4>
+                        </div>
                         
                         <div class="info-group">
                             <label class="info-label">Full Name:</label>
@@ -206,3 +216,5 @@ echo "<!-- DEBUG: profile_modal.php is rendering -->";
         </form>
     </div>
 </div>
+
+<script src="/LOGIN/BUYER/src/scripts/buyer-products.js"></script>

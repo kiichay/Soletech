@@ -73,6 +73,7 @@ try {
 <body class="flex h-screen bg-[#dbc4a1]">
     <?php include $_SERVER['DOCUMENT_ROOT'] . '/LOGIN/chatbot_widget.php'; ?>
     <?php include './sidebar.php'; ?>
+    <?php include './welcome_back_notification.php'; ?>
 
 
     <div class="flex-1 flex flex-col ml-1/5">

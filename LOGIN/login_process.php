@@ -14,19 +14,18 @@ if ($conn->connect_error) {
 
 // FUNCTION TO REDIRECT WITH ERROR
 function login_error() {
-    // Adds ?error=1 to the URL to signal a failed login
     header("Location: /LOGIN/login.php?error=1");
     exit();
 }
 
-// 3. CHECK FORM SUBMISSION
+// CHECK FORM SUBMISSION
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = $conn->real_escape_string($_POST['username']);
     $password = $_POST['password'];
 
     $user_found = false;
 
-    // 4. CHECK ADMIN TABLE
+    // CHECK ADMIN TABLE
     $stmt = $conn->prepare("SELECT admin_id, admin_username, admin_password FROM ADMIN WHERE admin_username = ?");
     $stmt->bind_param("s", $username);
     $stmt->execute();
@@ -44,7 +43,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
     $stmt->close();
 
-    // 5. IF NOT ADMIN, CHECK SELLER TABLE  
+    // IF NOT ADMIN, CHECK SELLER TABLE  
     if (!$user_found) {
         $stmt = $conn->prepare("SELECT seller_id, seller_username, seller_password, account_status FROM seller WHERE seller_username = ?");
         $stmt->bind_param("s", $username);
@@ -64,14 +63,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
             $stmt->close();
 
-            if ($password === $user['seller_password']){
+            if ($password === $user['seller_password']) {
                 
-                    //check if seller is verified
-                if ($is_verified){
+                // Check if seller is verified
+                if ($is_verified) {
 
-                    // CHECK AND REACTIVATE ACCOUNT IF INACTIVE (DO THIS FIRST!)
+                    // CHECK AND REACTIVATE ACCOUNT IF INACTIVE
                     if ($user['account_status'] === 'Inactive') {
-                        // Start transaction for reactivation
                         $conn->begin_transaction();
 
                         try {
@@ -87,25 +85,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             $status_insert_stmt->execute();
                             $status_insert_stmt->close();
                             
-                            // Commit transaction
                             $conn->commit();
-                            
-                            // Set session flag for welcome back message
                             $_SESSION['account_reactivated'] = true;
                             
                         } catch (Exception $e) {
-                            // Rollback on error
                             $conn->rollback();
                             error_log("Reactivation failed: " . $e->getMessage());
                         }
                     }
 
-                    // NOW set session variables
+                    // Set session variables
                     $_SESSION['user_id'] = $user['seller_id'];
                     $_SESSION['username'] = $user['seller_username'];
                     $_SESSION['role'] = 'seller';
 
-                    // ✅ Fetch seller's profile image
+                    // Fetch seller's profile image
                     $profile_stmt = $conn->prepare("SELECT seller_profileImage FROM seller WHERE seller_id = ?");
                     $profile_stmt->bind_param("i", $user['seller_id']);
                     $profile_stmt->execute();
@@ -117,12 +111,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                     // Fetch seller plan
                     $plan_query = "
-                    SELECT sp.name AS plan_name 
-                    FROM users u
-                    LEFT JOIN subscription_plans sp ON u.plan_id = sp.id
-                    WHERE u.seller_id = ?
-                    LIMIT 1
-                ";
+                        SELECT sp.name AS plan_name 
+                        FROM users u
+                        LEFT JOIN subscription_plans sp ON u.plan_id = sp.id
+                        WHERE u.seller_id = ?
+                        LIMIT 1
+                    ";
                     $plan_stmt = $conn->prepare($plan_query);
                     $plan_stmt->bind_param("i", $user['seller_id']);
                     $plan_stmt->execute();
@@ -151,29 +145,65 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
     }
 
-
-
-    // 6. IF NOT SELLER, CHECK BUYER TABLE
+    // IF NOT SELLER, CHECK BUYER TABLE
     if (!$user_found) {
-        $stmt = $conn->prepare("SELECT buyer_id, buyer_username, buyer_password FROM buyer WHERE buyer_username = ?");
+        // ✅ FIRST: Fetch buyer data
+        $stmt = $conn->prepare("SELECT buyer_id, buyer_username, buyer_password, account_status FROM buyer WHERE buyer_username = ?");
         $stmt->bind_param("s", $username);
         $stmt->execute();
         $result = $stmt->get_result();
 
         if ($result->num_rows === 1) {
             $user = $result->fetch_assoc();
+            
+            // ✅ Check password FIRST before doing anything else
             if ($password === $user['buyer_password']) {
+                
+                // ✅ NOW check if account needs reactivation
+                if ($user['account_status'] === 'Inactive') {
+                    $conn->begin_transaction();
+                    
+                    try {
+                        // Update buyer account_status to Active
+                        $reactivate_stmt = $conn->prepare("UPDATE buyer SET account_status = 'Active' WHERE buyer_id = ?");
+                        $reactivate_stmt->bind_param("i", $user['buyer_id']);
+                        $reactivate_stmt->execute();
+                        $reactivate_stmt->close();
+                        
+                        // Insert record into status_account table for tracking
+                        $status_insert_stmt = $conn->prepare("INSERT INTO status_account (status, status_date, seller_id, buyer_id) VALUES ('Active', NOW(), NULL, ?)");
+                        $status_insert_stmt->bind_param("i", $user['buyer_id']);
+                        $status_insert_stmt->execute();
+                        $status_insert_stmt->close();
+                        
+                        $conn->commit();
+                        $_SESSION['account_reactivated'] = true;
+                        
+                    } catch (Exception $e) {
+                        $conn->rollback();
+                        error_log("Buyer reactivation failed: " . $e->getMessage());
+                    }
+                }
+                
+                // ✅ Set session variables
                 $_SESSION['user_id'] = $user['buyer_id'];
-                $_SESSION['username'] = $user['username'];
+                $_SESSION['username'] = $user['buyer_username'];
                 $_SESSION['role'] = 'buyer';
+                
+                $conn->close();
                 header("Location: /LOGIN/BUYER/src/buyer-dashboard.php");
                 $user_found = true;
+            } else {
+                // Wrong password
+                $stmt->close();
+                $conn->close();
+                login_error();
             }
         }
         $stmt->close();
     }
     
-    // 7. IF USER WAS NEVER FOUND, OR PASSWORD WAS WRONG
+    // IF USER WAS NEVER FOUND, OR PASSWORD WAS WRONG
     if (!$user_found) {
         $conn->close();
         login_error();

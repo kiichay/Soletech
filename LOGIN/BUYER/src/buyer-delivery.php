@@ -295,7 +295,7 @@ $conn->close();
                 header.className = 'delivery-header';
                 const idDiv = document.createElement('div');
                 idDiv.className = 'delivery-id';
-                idDiv.textContent = '#' + (delivery.delivery_id ?? delivery.checkout_id ?? '—');
+                idDiv.textContent = '#' + (delivery.checkout_id ?? delivery.delivery_id ?? '—');
 
                 const statusSpan = document.createElement('div');
                 statusSpan.className = 'status-badge ' + ('status-' + normStatus.replace(/\s+/g, '-'));
@@ -439,7 +439,7 @@ $conn->close();
             const paymentDetails = document.getElementById("paymentDetails")
             const timeline = document.getElementById("deliveryTimeline")
 
-            modalTitle.textContent = `Delivery #${delivery.delivery_id}`
+            modalTitle.textContent = `Delivery #${delivery.checkout_id}`
             modalSub.textContent = `Checkout #${delivery.checkout_id} · ${delivery.payment || ""}`
 
             const shippingFee = Number.parseFloat(delivery.shipping_fee || 0)

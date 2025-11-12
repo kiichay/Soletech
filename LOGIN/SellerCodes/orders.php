@@ -6,6 +6,9 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+
 $seller_Id = $_SESSION["user_id"];
 
 //image handling function
@@ -423,8 +426,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     echo json_encode(['success' => true, 'message' => 'Order completed']);
                 } catch (Exception $e) {
                     // Log and return generic error to client
-                    error_log("Order completion error (checkout_id={$checkout_id}): " . $e->getMessage());
-                    echo json_encode(['success' => false, 'message' => 'Server error while completing order']);
+                    // error_log("Order completion error (checkout_id={$checkout_id}): " . $e->getMessage());
+                    // echo json_encode(['success' => false, 'message' => 'Server error while completing order']);
+                    echo json_encode([
+                        'success' => false,
+                        'message' => 'Error: ' . $e->getMessage()
+                    ]);
                 }
                 break;
 
