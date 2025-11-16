@@ -9,6 +9,53 @@ if (!isset($_SESSION['user_id'])) {
 
 $seller_Id = $_SESSION['user_id'];
 
+$mysqli = new mysqli('localhost', 'root', '1234', 'capstone');
+if ($mysqli->connect_error) {
+    die("DB Connection failed: " . $mysqli->connect_error);
+}
+
+// Fetch current plan and next billing
+$stmt = $mysqli->prepare("SELECT plan_id, status, next_billing FROM users WHERE seller_id = ?");
+$stmt->bind_param('i', $seller_Id);
+$stmt->execute();
+$user = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
+$today = new DateTime();
+$nextBilling = isset($user['next_billing']) ? new DateTime($user['next_billing']) : null;
+
+// Determine session plan and status
+if ($nextBilling && $today > $nextBilling) {
+    // Plan expired → downgrade to Free
+    $_SESSION['plan'] = 'Free';
+    $_SESSION['status'] = 'inactive';
+} else {
+    // Active plan
+    $_SESSION['plan'] = getPlanName($user['plan_id']);
+    $_SESSION['status'] = $user['status'];
+}
+
+// Optional: warning 3 days before next billing
+if ($nextBilling) {
+    $diff = (int)$today->diff($nextBilling)->format('%r%a'); // negative if past
+    if ($diff > 0 && $diff <= 3) {
+        $_SESSION['subscription_warning'] = "Your plan will expire on " . $nextBilling->format('Y-m-d');
+    } else {
+        unset($_SESSION['subscription_warning']);
+    }
+}
+
+// Helper function to convert plan_id to name
+function getPlanName($planId)
+{
+    $plans = [
+        1 => 'Free',
+        2 => 'Premium',
+        3 => 'Enterprise'
+    ];
+    return $plans[$planId] ?? 'Free';
+}
+
 function canAccess($feature)
 {
     $plan = $_SESSION['plan'] ?? 'Free';
@@ -55,6 +102,43 @@ function normalizeDate($d)
 // AJAX endpoint: fetch stats
 // -----------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action']) && $_POST['ajax_action'] === 'fetch_stats') {
+
+    $stmt = $mysqli->prepare("SELECT plan_id, status, next_billing FROM users WHERE seller_id = ?");
+    $stmt->bind_param('i', $seller_Id);
+    $stmt->execute();
+    $user = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    $today = new DateTime();
+    $nextBilling = isset($user['next_billing']) ? new DateTime($user['next_billing']) : null;
+
+    if ($nextBilling && $today > $nextBilling) {
+        $_SESSION['plan'] = 'Free';
+        $_SESSION['status'] = 'inactive';
+        $planExpired = true;
+
+        // Update database to reflect downgrade
+        $stmt = $mysqli->prepare("UPDATE users SET plan_id = 1, status = 'inactive' WHERE seller_id = ?");
+        $stmt->bind_param('i', $seller_Id);
+        $stmt->execute();
+        $stmt->close();
+    } else {
+        $_SESSION['plan'] = getPlanName($user['plan_id']);
+        $_SESSION['status'] = $user['status'];
+        $planExpired = false;
+    }
+
+    // Block access for Free/expired users
+    if ($_SESSION['plan'] === 'Free' || $_SESSION['status'] !== 'active') {
+        echo json_encode([
+            'status' => 'blocked',
+            'message' => $planExpired
+                ? 'Your plan has expired. Please upgrade to access premium features.'
+                : 'You need to upgrade your plan to access these features.'
+        ]);
+        exit;
+    }
+
     // read dates
     $start_date = normalizeDate($_POST['start_date'] ?? '');
     $end_date = normalizeDate($_POST['end_date'] ?? '');
@@ -364,6 +448,11 @@ $unreadStmt->close();
         </aside>
 
         <div class="seller-dashboard-column">
+            <?php if (!empty($_SESSION['subscription_warning'])): ?>
+                <div class="alert alert-warning">
+                    <?= $_SESSION['subscription_warning']; ?>
+                </div>
+            <?php endif; ?>
 
             <!-- Subscription (Top Section) -->
             <div class="row-container">
@@ -579,6 +668,29 @@ $unreadStmt->close();
 
         let subscriptionData = null;
 
+        fetch('home.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: new URLSearchParams({
+                    ajax_action: 'fetch_stats',
+                    start_date: startDate,
+                    end_date: endDate
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'blocked') {
+                    alert(data.message); // or show in a nice UI component
+                    return;
+                }
+
+                // Otherwise render charts, tables, etc.
+                renderStats(data);
+            });
+
+
         // Load subscription data when page loads
         document.addEventListener('DOMContentLoaded', function() {
             loadSubscriptionData();
@@ -588,6 +700,8 @@ $unreadStmt->close();
             try {
                 const response = await fetch('get_subscription_data.php');
                 const data = await response.json();
+
+                console.log("Current subscription:", data.current_subscription);
 
                 if (data.error) {
                     console.error('Error loading subscription data:', data.error);
@@ -602,6 +716,8 @@ $unreadStmt->close();
                 console.error('Error:', error);
             }
         }
+
+
 
         function displaySubscriptionSummary(subscription) {
             const planNameEl = document.getElementById('plan-name-summary');
@@ -698,7 +814,7 @@ $unreadStmt->close();
                     planDiv.classList.add('current');
                     planDiv.style.cursor = "default";
                 } else {
-                    planDiv.onclick = () => subscribeToPlan(plan.id, plan.name);
+                    planDiv.onclick = () => subscribeToPlan(plan.id, plan.name, plan.price);
                 }
 
                 plansContainer.appendChild(planDiv);
@@ -713,34 +829,45 @@ $unreadStmt->close();
             document.getElementById('current-plan').style.display = 'block';
         }
 
-        async function subscribeToPlan(planId, planName) {
-            if (confirm(`Subscribe to ${planName} plan?`)) {
-                try {
-                    const response = await fetch('update_subscription.php', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({
-                            plan_id: planId,
-                            action: 'subscribe'
-                        })
-                    });
+        async function subscribeToPlan(planId, planName, planPrice) {
 
-                    const result = await response.json();
+            // If the plan is FREE → directly update subscription (no payment)
+            if (parseFloat(planPrice) === 0) {
 
-                    if (result.success) {
-                        alert('Subscription updated successfully!');
-                        loadSubscriptionData();
-                        hidePlans();
-                    } else {
-                        alert('Error updating subscription: ' + result.error);
+                if (confirm(`Activate the FREE plan: ${planName}?`)) {
+                    try {
+                        const response = await fetch('update_subscription.php', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                plan_id: planId,
+                                action: 'subscribe'
+                            })
+                        });
+
+                        const result = await response.json();
+
+                        if (result.success) {
+                            alert('Free plan activated successfully!');
+                            window.location.reload();
+                        } else {
+                            alert('Error updating subscription: ' + result.error);
+                        }
+
+                    } catch (error) {
+                        console.error('Error:', error);
+                        alert('Error updating subscription');
                     }
-
-                } catch (error) {
-                    console.error('Error:', error);
-                    alert('Error updating subscription');
                 }
+
+                return; // stop here, do NOT go to payment
+            }
+
+            // Otherwise → Paid plan → go to payment page
+            if (confirm(`Proceed to payment for the ${planName} plan?`)) {
+                window.location.href = `payment.php?plan_id=${planId}`;
             }
         }
 
@@ -762,7 +889,7 @@ $unreadStmt->close();
 
                     if (result.success) {
                         alert('Subscription cancelled successfully!');
-                        loadSubscriptionData();
+                        window.location.reload();
                     } else {
                         alert('Error cancelling subscription: ' + result.error);
                     }
@@ -792,7 +919,7 @@ $unreadStmt->close();
 
                     if (result.success) {
                         alert('Subscription reactivated successfully!');
-                        loadSubscriptionData();
+                        window.location.reload();
                     } else {
                         alert('Error reactivating subscription: ' + result.error);
                     }
@@ -801,13 +928,6 @@ $unreadStmt->close();
                     console.error('Error:', error);
                     alert('Error reactivating subscription');
                 }
-            }
-        }
-
-        async function subscribeToPlan(planId, planName) {
-            if (confirm(`Proceed to payment for ${planName} plan?`)) {
-                // Example: Redirect to payment page
-                window.location.href = `payment.php?plan_id=${planId}`;
             }
         }
     </script>

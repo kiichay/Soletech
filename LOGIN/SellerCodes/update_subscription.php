@@ -23,15 +23,20 @@ try {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
     if ($action === 'cancel') {
-        // Cancel subscription (keep plan_id but set status)
+
+        // Cancel subscription
         $stmt = $pdo->prepare("
             UPDATE users 
             SET status = 'cancelled', next_billing = NULL 
             WHERE seller_id = ?
         ");
         $stmt->execute([$user_id]);
+
+        // 🔥 Update SESSION immediately
+        $_SESSION['status'] = 'cancelled';
+        $_SESSION['next_billing'] = null;
     } elseif ($action === 'reactivate') {
-        // Get current plan_id
+
         $stmt = $pdo->prepare("SELECT plan_id FROM users WHERE seller_id = ?");
         $stmt->execute([$user_id]);
         $currentPlan = $stmt->fetchColumn();
@@ -49,13 +54,23 @@ try {
             WHERE seller_id = ?
         ");
         $stmt->execute([$next_billing, $user_id]);
+
+        // 🔥 Update SESSION
+        $_SESSION['status'] = 'active';
+        $_SESSION['next_billing'] = $next_billing;
     } else {
-        // Subscribe to new plan
+
+        // Subscribe to a new plan
         if (!$plan_id) {
             http_response_code(400);
             echo json_encode(['error' => 'Plan ID required for subscription']);
             exit;
         }
+
+        // Get plan details for storing in session
+        $planStmt = $pdo->prepare("SELECT name, price FROM subscription_plans WHERE id = ?");
+        $planStmt->execute([$plan_id]);
+        $planDetails = $planStmt->fetch(PDO::FETCH_ASSOC);
 
         $next_billing = date('Y-m-d', strtotime('+1 month'));
         $stmt = $pdo->prepare("
@@ -64,6 +79,13 @@ try {
             WHERE seller_id = ?
         ");
         $stmt->execute([$plan_id, $next_billing, $user_id]);
+
+        // 🔥 Update SESSION immediately
+        $_SESSION['plan_id'] = $plan_id;
+        $_SESSION['plan_name'] = $planDetails['name'];
+        $_SESSION['plan_price'] = $planDetails['price'];
+        $_SESSION['status'] = 'active';
+        $_SESSION['next_billing'] = $next_billing;
     }
 
     echo json_encode(['success' => true, 'message' => 'Subscription updated successfully']);
