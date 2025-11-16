@@ -1,5 +1,5 @@
 <?php
-// seller-home.php
+//home.php
 session_start();
 
 if (!isset($_SESSION['user_id'])) {
@@ -9,21 +9,28 @@ if (!isset($_SESSION['user_id'])) {
 
 $seller_Id = $_SESSION['user_id'];
 
-// Plan helper (keeps your original logic)
 function canAccess($feature)
 {
     $plan = $_SESSION['plan'] ?? 'Free';
+    $status = $_SESSION['status']; // 'active', 'inactive', 'cancelled'
+
+    // If account is Free or inactive/cancelled, lock premium features
+    if ($plan === 'Free' || $status === 'cancelled') {
+        return false;
+    }
+
     $features = [
-        'Free' => ['inventory', 'orders', 'message', 'create_item'],
         'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
         'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
     ];
-    return in_array($feature, $features[$plan]);
+
+    return isset($features[$plan]) && in_array($feature, $features[$plan]);
 }
+
+
 $plan = $_SESSION['plan'] ?? 'Free';
 $is_free = ($plan === 'Free');
 
-// DB config - adjust if needed
 $db_host = 'localhost';
 $db_user = 'root';
 $db_pass = '1234';
@@ -325,7 +332,6 @@ $unreadStmt->close();
     <?php include 'welcome_back_notification.php'; ?>
 
     <div class="app-container">
-        <?php include $_SERVER['DOCUMENT_ROOT'] . '/LOGIN/chatbot_widget.php'; ?>
         <?php include 'loyalty_customer.php'; ?>
 
         <aside class="sidebar">

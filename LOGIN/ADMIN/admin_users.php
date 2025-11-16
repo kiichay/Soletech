@@ -20,7 +20,6 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
 <body>
     <?php include './sidebar.php'; ?>
     <?php include './admin_account.php'; ?>
-    <?php include $_SERVER['DOCUMENT_ROOT'] . '/LOGIN/chatbot_widget.php'; ?>
 
     <div class="bar-home">
         <h1>Users</h1>

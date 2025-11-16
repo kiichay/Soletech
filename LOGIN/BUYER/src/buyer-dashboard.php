@@ -71,7 +71,6 @@ try {
 </head>
 
 <body class="flex h-screen bg-[#dbc4a1]">
-    <?php include $_SERVER['DOCUMENT_ROOT'] . '/LOGIN/chatbot_widget.php'; ?>
     <?php include './sidebar.php'; ?>
 
 

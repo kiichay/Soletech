@@ -117,7 +117,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                     // Fetch seller plan
                     $plan_query = "
-                    SELECT sp.name AS plan_name 
+                    SELECT sp.name AS plan_name, u.status AS status
                     FROM users u
                     LEFT JOIN subscription_plans sp ON u.plan_id = sp.id
                     WHERE u.seller_id = ?
@@ -128,8 +128,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     $plan_stmt->execute();
                     $plan_result = $plan_stmt->get_result();
                     $plan = $plan_result->fetch_assoc();
-
-                    $_SESSION['plan'] = $plan['plan_name'] ?? 'Free';
+                    if ($plan) {
+                        $_SESSION['plan'] = $plan['plan_name'] ?? 'Free';
+                        $_SESSION['status'] = strtolower($plan['status']); // status is guaranteed to exist here
+                    } else {
+                        $_SESSION['plan'] = 'Free';
+                        $_SESSION['status'] = 'active';
+                    }
                     $plan_stmt->close();
                     
                     $conn->close();
