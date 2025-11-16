@@ -172,7 +172,6 @@
   }
 })();
 
-// ------- Helpers to open/close modals -------
 // ------- Helpers to open/close modals with accessibility -------
 function openModal(el) {
   if (!el) return;
@@ -247,6 +246,88 @@ function closeModal(el) {
   });
 })();
 
+// ------- Profile Image Change (for camera button in view modal) -------
+function handleProfileImageChange(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  
+  console.log('Profile image selected:', file.name, file.type, file.size);
+  
+  // Validate file type
+  if (!file.type.match('image.*')) {
+    showAlert('Please select an image file');
+    return;
+  }
+  
+  // Validate file size (5MB max)
+  if (file.size > 5 * 1024 * 1024) {
+    showAlert('Image size must be less than 5MB');
+    return;
+  }
+  
+  // Preview the image immediately
+  const url = URL.createObjectURL(file);
+  const profileImg = document.getElementById('profileImg');
+  const profileIcon = document.getElementById('profileIcon');
+  const avatarPreview = document.getElementById('avatarPreview');
+  
+  if (profileImg) profileImg.src = url;
+  if (profileIcon) profileIcon.src = url;
+  if (avatarPreview) avatarPreview.src = url;
+  
+  // Upload to server
+  showAlert('Uploading image...');
+  
+  const formData = new FormData();
+  formData.append('profile_image', file);
+  
+  fetch('./Backend/upload_profile_image.php', {
+    method: 'POST',
+    body: formData
+  })
+  .then(response => {
+    console.log('Image upload response status:', response.status);
+    return response.json();
+  })
+  .then(result => {
+    console.log('Image upload result:', result);
+    
+    if (result.success) {
+      const timestamp = Date.now();
+      if (profileImg) profileImg.src = result.image_path + '?t=' + timestamp;
+      if (profileIcon) profileIcon.src = result.image_path + '?t=' + timestamp;
+      if (avatarPreview) avatarPreview.src = result.image_path + '?t=' + timestamp;
+      
+      showAlert('Profile image updated successfully!');
+    } else {
+      showAlert(result.error || 'Failed to upload image');
+    }
+  })
+  .catch(error => {
+    console.error('Error uploading image:', error);
+    showAlert('Error uploading image. Please try again.');
+  });
+}
+
+// ------- Password visibility toggle -------
+function togglePasswordVisibility(inputId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  
+  const button = input.parentElement.querySelector('.toggle-password i');
+  if (!button) return;
+  
+  if (input.type === 'password') {
+    input.type = 'text';
+    button.classList.remove('fa-eye');
+    button.classList.add('fa-eye-slash');
+  } else {
+    input.type = 'password';
+    button.classList.remove('fa-eye-slash');
+    button.classList.add('fa-eye');
+  }
+}
+
 // Show alert banner with the given message and hide it after 5 seconds
 function showAlert(message) {
     const alertBanner = document.getElementById('alertBanner');
@@ -266,34 +347,24 @@ function showAlert(message) {
     }, 4000); // Time before it starts fading out (5 seconds)
 }
 
-// // Close the alert banner when the user clicks the close button
-// function closeAlert() {
-//     const alertBanner = document.getElementById('alertBanner');
-//     alertBanner.style.opacity = 0;  // Fade out the banner
-//     setTimeout(() => {
-//         alertBanner.style.display = 'none';  // Hide the banner after fade-out
-//     }, 500);  // Match the fade-out time (0.5s)
-// }
-
 // ------- Form Validation: contact number and password -------
-
 (function () {
     const form = document.getElementById('editAccountForm');
     const phone = document.getElementById('contactnumber');
     const password = document.getElementById('password');
 
     // Validate phone number format
-    phone.addEventListener('input', () => {
-    let digits = phone.value.replace(/\D/g, '');
+    phone?.addEventListener('input', () => {
+      let digits = phone.value.replace(/\D/g, '');
 
-    // Ensure starts with 09
-    if (!digits.startsWith('0')) digits = '0' + digits;
+      // Ensure starts with 09
+      if (!digits.startsWith('0')) digits = '0' + digits;
 
-    // Limit to PH full number
-    digits = digits.slice(0, 11);
+      // Limit to PH full number
+      digits = digits.slice(0, 11);
 
-    phone.value = digits;
-});
+      phone.value = digits;
+    });
 
     // Validate on form submission
     form?.addEventListener('submit', (e) => {
@@ -305,7 +376,7 @@ function showAlert(message) {
             return;
         }
 
-        // Check if the password contains at least one special character
+        // Check if the password contains at least one special character (only if password is filled)
         if (password.value && !/[!@#$%^&*(),.?":{}|<>]/.test(password.value)) {
             e.preventDefault();  // Prevent form submission
             showAlert('Password must contain at least one special character.');
@@ -314,3 +385,90 @@ function showAlert(message) {
         }
     });
 })();
+
+// ------- Deactivate Account Modal -------
+(function () {
+  const deactivateBtn = document.getElementById('deactivateAccountBtn');
+  const profileModal = document.getElementById('profileModal');
+  const deactivateModal = document.getElementById('deactivateAccountModal');
+  const closeDeactivate = document.getElementById('closeDeactivateModal');
+  const cancelDeactivate = document.getElementById('cancelDeactivateBtn');
+
+  deactivateBtn?.addEventListener('click', () => {
+    closeModal(profileModal);
+    openModal(deactivateModal);
+    // Clear password field
+    const passwordField = document.getElementById('deactivatePassword');
+    if (passwordField) passwordField.value = '';
+  });
+
+  closeDeactivate?.addEventListener('click', () => closeModal(deactivateModal));
+  cancelDeactivate?.addEventListener('click', () => {
+    closeModal(deactivateModal);
+    openModal(profileModal);
+  });
+  deactivateModal?.addEventListener('click', (e) => { 
+    if (e.target === deactivateModal) closeModal(deactivateModal); 
+  });
+})();
+
+// ------- Confirm Deactivate Account -------
+function confirmDeactivateAccount(event) {
+  event.preventDefault();
+  console.log('Confirming account deactivation...');
+  
+  const passwordField = document.getElementById('deactivatePassword');
+  const password = passwordField ? passwordField.value.trim() : '';
+  
+  if (!password) {
+    showAlert('Please enter your password');
+    return;
+  }
+  
+  // Get submit button
+  const form = event.target;
+  const submitBtn = form.querySelector('button[type="submit"]');
+  const originalBtnText = submitBtn.innerHTML;
+  
+  // Disable button and show loading
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Deactivating...';
+  
+  // Send deactivation request
+  fetch('./Backend/deactivate_account.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: password })
+  })
+  .then(response => {
+    console.log('Deactivation response status:', response.status);
+    return response.text();
+  })
+  .then(result => {
+    console.log('Deactivation raw result:', result);
+    try {
+      const jsonResult = JSON.parse(result);
+      console.log('Deactivation result:', jsonResult);
+      
+      if (jsonResult.success) {
+        alert(jsonResult.message || 'Your account has been deactivated. You can reactivate it by logging in at any time.');
+        window.location.href = '/LOGIN/login.php';
+      } else {
+        showAlert(jsonResult.error || 'Failed to deactivate account');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+      }
+    } catch (error) {
+      console.error('Error parsing JSON:', error);
+      showAlert('Failed to parse server response. Please try again.');
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalBtnText;
+    }
+  })
+  .catch(error => {
+    console.error('Error deactivating account:', error);
+    showAlert('Error deactivating account. Please try again.');
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = originalBtnText;
+  });
+}

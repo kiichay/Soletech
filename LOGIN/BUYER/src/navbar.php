@@ -86,21 +86,44 @@ $scriptPath = './scripts/navbar.js';
 
     <div class="modal-body">
       <div class="profile-info">
-        <img id="profileImg" src="<?php echo $imgPath; ?>" alt="Profile photo" class="avatar">
+        <div class="profile-image-container">
+          <img id="profileImg" src="<?php echo $imgPath; ?>" alt="Profile photo" class="avatar">
+          <button class="change-photo-btn" onclick="document.getElementById('profileImageInput').click()">
+            <i class="fas fa-camera"></i>
+          </button>
+          <input type="file" id="profileImageInput" accept="image/*" style="display: none;" onchange="handleProfileImageChange(event)">
+        </div>
         <div class="handle"><?php echo $handle; ?></div>
         <?php if ($phone): ?><div class="phone"><?php echo $phone; ?></div><?php endif; ?>
       </div>
 
-      <div class="line-divider"></div>
-
       <div class="account-details">
-        <p><strong>Full Name:</strong> <?php echo $fullName ?: '—'; ?></p>
-        <p class="email-line"><strong>Email Address:</strong> <?php echo $email ?: '—'; ?></p>
+        <p>
+          <strong>Full Name:</strong>
+          <span><?php echo $fullName ?: '—'; ?></span>
+        </p>
+        <p class="email-line">
+          <strong>Email address:</strong>
+          <span><?php echo $email ?: '—'; ?></span>
+        </p>
+        <p>
+          <strong>Address:</strong>
+          <span><?php echo $address ?: '—'; ?></span>
+        </p>
+        
+        <div class="account-actions">
+          <button class="btn btn-primary" id="editAccountBtn">
+            <i class="fas fa-edit"></i> Edit Account
+          </button>
+          <button class="btn btn-danger deactivate-account-btn" id="deactivateAccountBtn">
+            <i class="fas fa-user-slash"></i> Deactivate Account
+          </button>
+        </div>
       </div>
     </div>
 
-    <div class="modal-footer">
-      <button class="btn" id="editAccountBtn">Edit Account</button>
+    <div class="modal-footer" style="display: none;">
+      <!-- Footer hidden - buttons moved to right side -->
     </div>
   </div>
 </div>
@@ -110,13 +133,9 @@ $scriptPath = './scripts/navbar.js';
   <div class="modal-content edit-card">
     <button class="close" id="closeEditModal" aria-label="Close">×</button>
 
-    <div class="edit-avatar-wrap">
-      <img id="avatarPreview" src="<?php echo $imgPath; ?>" alt="Avatar" class="profile-avatar">
-      <button type="button" class="change-avatar-btn" id="changeAvatarBtn">Change Avatar</button>
-      <input type="file" id="avatarInput" name="avatar" accept="image/*" class="file-input-hidden" form="editAccountForm">
+    <div class="modal-header">
+      <h2>Edit Profile</h2>
     </div>
-
-    <h2 class="edit-title">Edit Account</h2>
 
     <form action="./Backend/update_account.php" method="POST" id="editAccountForm" enctype="multipart/form-data">
       <input type="hidden" name="buyer_id" value="<?php echo e($buyer['buyer_id']); ?>">
@@ -125,6 +144,7 @@ $scriptPath = './scripts/navbar.js';
       <div class="form-field">
         <label for="username">Username</label>
         <input id="username" name="username" type="text" required value="<?php echo e($buyer['buyer_username']); ?>">
+        <small class="form-hint">Username must be unique</small>
       </div>
 
       <div class="form-row">
@@ -139,29 +159,60 @@ $scriptPath = './scripts/navbar.js';
       </div>
 
       <div class="form-field">
-        <label for="address">Address</label>
-        <input id="address" name="address" type="text" required value="<?php echo $address; ?>">
+        <label for="contactnumber">Contact Number</label>
+        <input id="contactnumber" name="contactnumber" type="text" required pattern="[0-9]{11}" maxlength="11" value="<?php echo $phone; ?>" placeholder="09XXXXXXXXX">
       </div>
 
-      <div class="form-row">
-        <div class="form-field">
-          <label for="contactnumber">Contact Number</label>
-          <input id="contactnumber" name="contactnumber" type="text" required value="<?php echo $phone; ?>">
-        </div>
-        <div class="form-field">
-          <label for="email">Email</label>
-          <input id="email" name="email" type="email" required value="<?php echo $email; ?>">
+      <div class="form-field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" required value="<?php echo $email; ?>">
+      </div>
+
+      <div class="form-field">
+        <label for="address">Address</label>
+        <textarea id="address" name="address" required rows="3"><?php echo $address; ?></textarea>
+      </div>
+
+      <!-- Password Section -->
+      <div class="form-section-divider">
+        <h3 class="section-title">Change Password (Optional)</h3>
+        <p class="section-description">Leave blank if you don't want to change your password</p>
+      </div>
+
+      <div class="form-field">
+        <label for="currentPassword">Current Password</label>
+        <div class="password-input-wrapper">
+          <input id="currentPassword" name="currentPassword" type="password" placeholder="Enter current password">
+          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('currentPassword')">
+            <i class="fas fa-eye"></i>
+          </button>
         </div>
       </div>
 
       <div class="form-field">
-        <label for="password">Password <span class="muted">(leave blank to keep current)</span></label>
-        <input id="password" name="password" type="password" placeholder="************">
+        <label for="password">New Password</label>
+        <div class="password-input-wrapper">
+          <input id="password" name="password" type="password" placeholder="Enter new password (min. 8 characters)" minlength="8">
+          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('password')">
+            <i class="fas fa-eye"></i>
+          </button>
+        </div>
+        <small class="form-hint">Password must be at least 8 characters</small>
+      </div>
+
+      <div class="form-field">
+        <label for="confirmPassword">Confirm New Password</label>
+        <div class="password-input-wrapper">
+          <input id="confirmPassword" name="confirmPassword" type="password" placeholder="Confirm new password">
+          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('confirmPassword')">
+            <i class="fas fa-eye"></i>
+          </button>
+        </div>
       </div>
 
       <div class="form-actions">
-        <button type="button" class="btn btn-secondary" id="backFromEditBtn">Back</button>
-        <button type="submit" class="btn">Update Account</button>
+        <button type="button" class="btn btn-secondary" id="backFromEditBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
       </div>
     </form>
   </div>
@@ -170,6 +221,49 @@ $scriptPath = './scripts/navbar.js';
 <!-- ============ Alert Banner ============ -->
 <div id="alertBanner" class="alert-banner" style="display: none;">
   <span id="alertMessage"></span>
+</div>
+
+<!-- ============ Deactivate Account Confirmation Modal ============ -->
+<div id="deactivateAccountModal" class="modal" aria-hidden="true" inert>
+  <div class="modal-content">
+    <button class="close" id="closeDeactivateModal" aria-label="Close">×</button>
+    
+    <div class="modal-header">
+      <h2>Deactivate Account</h2>
+    </div>
+    
+    <form id="deactivateAccountForm" onsubmit="confirmDeactivateAccount(event)">
+      <div class="modal-body">
+        <p class="warning-text">
+          <i class="fas fa-exclamation-triangle"></i> 
+          <span>Are you sure you want to deactivate your account?</span>
+        </p>
+        
+        <div class="form-field">
+          <label for="deactivatePassword">ENTER YOUR PASSWORD TO CONFIRM:</label>
+          <div class="password-input-wrapper">
+            <input 
+              type="password" 
+              id="deactivatePassword" 
+              placeholder="Enter your password" 
+              required
+              autocomplete="current-password"
+            >
+            <button type="button" class="toggle-password" onclick="togglePasswordVisibility('deactivatePassword')">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
+        </div>
+        
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="cancelDeactivateBtn">Cancel</button>
+          <button type="submit" class="btn btn-danger">
+            <i class="fas fa-user-slash"></i> Deactivate Account
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
 </div>
 
 <script src="<?php echo $scriptPath; ?>"></script>
