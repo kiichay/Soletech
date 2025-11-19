@@ -24,6 +24,17 @@ $res = $stmt->get_result();
 $buyer = $res->fetch_assoc();
 $stmt->close();
 
+// === Fetch unread notification count ===
+$notifCountSql = "SELECT COUNT(*) as unread_count FROM buyer_notifications 
+                  WHERE buyer_id = ? AND notif_status = 'unread'";
+$notifStmt = $conn->prepare($notifCountSql);
+$notifStmt->bind_param("i", $buyer_id);
+$notifStmt->execute();
+$notifResult = $notifStmt->get_result();
+$notifData = $notifResult->fetch_assoc();
+$unreadCount = $notifData['unread_count'] ?? 0;
+$notifStmt->close();
+
 function e($s)
 {
   return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
@@ -51,7 +62,10 @@ $scriptPath = './scripts/navbar.js';
 <header class="navbar">
   <div class="left-section">
     <a href="./buyer-notification.php" class="notification-icon" title="Notifications">
-      <img src="./img/bell.png" alt="Notifications">
+      <img src="./img/bell.png" alt="Notifications" class="notification-icon">
+      <?php if ($unreadCount > 0): ?>
+        <span class="notification-badge" id="notificationBadge"><?php echo $unreadCount > 99 ? '99+' : $unreadCount; ?></span>
+      <?php endif; ?>
     </a>
 
     <form action="<?php echo e($_SERVER['PHP_SELF']); ?>" method="GET" class="search-form" id="searchForm">
