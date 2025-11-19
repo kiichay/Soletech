@@ -137,30 +137,58 @@ include './sidebar.php';
         </div>
     </div>
 
-  <!-- Rating Modal -->
-  <div id="ratingModal" class="modal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3 class="modal-title">Rate Your Order</h3>
-        <button class="close-btn" onclick="closeRatingModal()">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="rating-container">
-          <div class="rating-stars" id="rating-stars">
-            <span class="star" data-rating="1">★</span>
-            <span class="star" data-rating="2">★</span>
-            <span class="star" data-rating="3">★</span>
-            <span class="star" data-rating="4">★</span>
-            <span class="star" data-rating="5">★</span>
-          </div>
-          <textarea class="rating-textarea" id="rating-comment" placeholder="Write your thoughts about this product..."></textarea>
+<!-- Rating Modal -->
+<div id="ratingModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 class="modal-title">Rate Your Order</h3>
+      <button class="close-btn" onclick="closeRatingModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="rating-container">
+        <!-- Star Rating -->
+        <div class="rating-stars" id="rating-stars">
+          <span class="star" data-rating="1">★</span>
+          <span class="star" data-rating="2">★</span>
+          <span class="star" data-rating="3">★</span>
+          <span class="star" data-rating="4">★</span>
+          <span class="star" data-rating="5">★</span>
+        </div>
+        
+        <!-- Review Text -->
+        <textarea class="rating-textarea" id="rating-comment" 
+                  placeholder="Write your thoughts about this product..."></textarea>
+        
+        <!-- File Upload Section -->
+        <div class="media-upload-section">
+          <label class="media-upload-label">
+            <span style="font-weight: 600; color: #5d4037; margin-bottom: 8px; display: block;">
+              📷 Add Photos (Optional)
+            </span>
+            <div class="media-upload-box">
+              <div class="upload-icon">📁</div>
+              <div class="upload-text">
+                <span class="upload-main-text">Click to upload</span>
+                <span class="upload-sub-text">Max 5 images • Max 10MB each</span>
+              </div>
+            </div>
+            <input type="file" 
+                   id="ratingMediaInput" 
+                   accept="image/jpeg,image/jpg,image/png,image/gif,video/mp4,video/quicktime" 
+                   multiple 
+                   style="display: none;">
+          </label>
+          
+          <!-- Preview Container -->
+          <div id="ratingMediaPreview" class="rating-media-preview"></div>
         </div>
       </div>
-      <div class="modal-actions">
-        <button class="btn btn-rate" onclick="submitRating()">Submit Rating</button>
-      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-rate" onclick="submitRating()">Submit Rating</button>
     </div>
   </div>
+</div>
 
   <!-- Receipt Upload Modal -->
   <div id="receiptModal" class="modal">

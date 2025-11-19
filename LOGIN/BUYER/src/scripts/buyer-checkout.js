@@ -610,6 +610,142 @@ function openCheckoutModal(orderId) {
     document.body.style.overflow = 'hidden';
 }
 
+// =====================================================
+// RATING MEDIA UPLOAD FUNCTIONS
+// =====================================================
+
+// Initialize file preview when rating modal opens
+let ratingMediaFiles = [];
+
+function initializeRatingMediaPreview() {
+    const fileInput = document.getElementById('ratingMediaInput');
+    const previewContainer = document.getElementById('ratingMediaPreview');
+    
+    if (!fileInput || !previewContainer) return;
+    
+    fileInput.addEventListener('change', function(e) {
+        const newFiles = Array.from(e.target.files);
+        
+        // Validate file limits
+        const imageCount = ratingMediaFiles.filter(f => f.type.startsWith('image/')).length + 
+                          newFiles.filter(f => f.type.startsWith('image/')).length;
+        const videoCount = ratingMediaFiles.filter(f => f.type.startsWith('video/')).length + 
+                          newFiles.filter(f => f.type.startsWith('video/')).length;
+        
+        if (imageCount > 5) {
+            showToast('Maximum 5 images allowed', 'warning');
+            fileInput.value = '';
+            return;
+        }
+        
+        if (videoCount > 2) {
+            showToast('Maximum 2 videos allowed', 'warning');
+            fileInput.value = '';
+            return;
+        }
+        
+        // Validate individual file sizes
+        for (const file of newFiles) {
+            if (file.size > 10 * 1024 * 1024) {
+                showToast(`File ${file.name} is too large (Max 10MB)`, 'error');
+                fileInput.value = '';
+                return;
+            }
+        }
+        
+        // Add new files to array
+        ratingMediaFiles = [...ratingMediaFiles, ...newFiles];
+        
+        // Clear input
+        fileInput.value = '';
+        
+        // Render preview
+        renderRatingMediaPreview();
+    });
+}
+
+// Render media preview
+function renderRatingMediaPreview() {
+    const previewContainer = document.getElementById('ratingMediaPreview');
+    if (!previewContainer) return;
+    
+    previewContainer.innerHTML = '';
+    
+    if (ratingMediaFiles.length === 0) {
+        return;
+    }
+    
+    ratingMediaFiles.forEach((file, index) => {
+        const reader = new FileReader();
+        const previewItem = document.createElement('div');
+        previewItem.className = 'rating-media-preview-item';
+        previewItem.style.cssText = `
+            position: relative; 
+            width: 90px; 
+            height: 90px; 
+            border-radius: 8px; 
+            overflow: hidden; 
+            border: 2px solid #8B4513;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        `;
+        
+        reader.onload = function(e) {
+            if (file.type.startsWith('image/')) {
+                previewItem.innerHTML = `
+                    <img src="${e.target.result}" 
+                         style="width: 100%; height: 100%; object-fit: cover;"
+                         alt="Preview ${index + 1}">
+                    <button onclick="removeRatingFile(${index})" 
+                            class="remove-media-btn"
+                            style="position: absolute; top: 4px; right: 4px; 
+                                   background: rgba(220, 53, 69, 0.9); color: white; 
+                                   border: none; border-radius: 50%; width: 24px; 
+                                   height: 24px; cursor: pointer; font-size: 14px;
+                                   font-weight: bold; display: flex; align-items: center;
+                                   justify-content: center; transition: all 0.2s;"
+                            onmouseover="this.style.background='rgba(220, 53, 69, 1)'; this.style.transform='scale(1.1)'"
+                            onmouseout="this.style.background='rgba(220, 53, 69, 0.9)'; this.style.transform='scale(1)'">×</button>
+                `;
+            } else if (file.type.startsWith('video/')) {
+                previewItem.innerHTML = `
+                    <video style="width: 100%; height: 100%; object-fit: cover;">
+                        <source src="${e.target.result}" type="${file.type}">
+                    </video>
+                    <div style="position: absolute; top: 50%; left: 50%; 
+                               transform: translate(-50%, -50%); color: white; 
+                               font-size: 28px; text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+                               pointer-events: none;">▶</div>
+                    <div style="position: absolute; bottom: 4px; left: 4px; right: 4px;
+                               background: rgba(0,0,0,0.7); color: white; font-size: 9px;
+                               padding: 2px 4px; border-radius: 3px; text-align: center;">VIDEO</div>
+                    <button onclick="removeRatingFile(${index})" 
+                            class="remove-media-btn"
+                            style="position: absolute; top: 4px; right: 4px; 
+                                   background: rgba(220, 53, 69, 0.9); color: white; 
+                                   border: none; border-radius: 50%; width: 24px; 
+                                   height: 24px; cursor: pointer; font-size: 14px;
+                                   font-weight: bold; display: flex; align-items: center;
+                                   justify-content: center; transition: all 0.2s;"
+                            onmouseover="this.style.background='rgba(220, 53, 69, 1)'; this.style.transform='scale(1.1)'"
+                            onmouseout="this.style.background='rgba(220, 53, 69, 0.9)'; this.style.transform='scale(1)'">×</button>
+                `;
+            }
+        };
+        
+        reader.readAsDataURL(file);
+        previewContainer.appendChild(previewItem);
+    });
+}
+
+// Remove file from preview
+function removeRatingFile(index) {
+    ratingMediaFiles.splice(index, 1);
+    renderRatingMediaPreview();
+    showToast('File removed', 'info');
+}
+
+window.removeRatingFile = removeRatingFile;
+
 // Close order details popup
 function closeCheckoutModal() {
     document.getElementById('orderModal').classList.remove('show');
@@ -921,6 +1057,15 @@ function openRatingModal() {
         star.classList.remove('active');
     });
     document.getElementById('rating-comment').value = '';
+    
+    // 📷 NEW: Reset file input and preview
+    const fileInput = document.getElementById('ratingMediaInput');
+    const previewContainer = document.getElementById('ratingMediaPreview');
+    if (fileInput) fileInput.value = '';
+    if (previewContainer) previewContainer.innerHTML = '';
+    
+    // Initialize file preview
+    initializeRatingMediaPreview();
 }
 
 // Close rating popup
@@ -981,6 +1126,7 @@ function updateStarDisplay(rating) {
 }
 
 // Submit rating to server
+// Submit rating to server
 function submitRating() {
     const comment = document.getElementById('rating-comment').value;
 
@@ -992,17 +1138,36 @@ function submitRating() {
     console.log('Submitting rating:', {
         checkout_id: currentOrderId,
         rating: currentRating,
-        comment: comment
+        comment: comment,
+        media_count: ratingMediaFiles.length
     });
 
+    // 📦 Use FormData
+    const formData = new FormData();
+    formData.append('checkout_id', currentOrderId);
+    formData.append('rating', currentRating);
+    formData.append('comment', comment);
+    
+    // 📷 Append media files from global array (NOT from input)
+    if (ratingMediaFiles && ratingMediaFiles.length > 0) {
+        for (let i = 0; i < ratingMediaFiles.length; i++) {
+            formData.append('media[]', ratingMediaFiles[i]);
+        }
+        console.log(`📎 Attaching ${ratingMediaFiles.length} files`);
+    }
+
+    // Disable submit button
+    const submitBtn = document.querySelector('.btn-rate');
+    const originalText = submitBtn?.textContent || '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+    }
+
+    // 📤 Send FormData
     fetch('./Backend/submit-rating.php', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            checkout_id: currentOrderId,
-            rating: currentRating,
-            comment: comment
-        })
+        body: formData
     })
         .then(response => response.json())
         .then(data => {
@@ -1010,24 +1175,16 @@ function submitRating() {
             if (data.success) {
                 showToast('Thank you for your feedback!', 'success');
 
-                // Update the order's has_feedback status - new added
+                // Update the order's has_feedback status
                 if (ordersData[currentOrderId]) {
                     ordersData[currentOrderId].has_feedback = 1;
                 }
 
-                closeRatingModal();
-                fetchOrders('completed-order');
+                // Reset media files
+                ratingMediaFiles = [];
 
-                // If modal is still open, update the buttons
-                // const modalActions = document.getElementById('modal-actions');
-                // if (modalActions) {
-                //     modalActions.innerHTML = `
-                //         <button class="btn btn-rated" disabled style="background: #28a745; cursor: not-allowed; opacity: 0.7;">
-                //             ✓ Rated
-                //         </button>
-                //         <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
-                //     `;
-                // }
+                closeRatingModal();
+                fetchOrders('completed');
             } else {
                 showToast('Failed to submit rating: ' + data.message, 'error');
             }
@@ -1035,6 +1192,12 @@ function submitRating() {
         .catch(error => {
             console.error('Error submitting rating:', error);
             showToast('Error submitting rating. Please try again later.', 'error');
+        })
+        .finally(() => {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalText || 'Submit Rating';
+            }
         });
 }
 
@@ -3323,6 +3486,7 @@ function loadReorderProductReviews(productId) {
 
 
 // SHOW PRODUCT REVIEWS
+// SHOW PRODUCT REVIEWS IN REORDER MODAL
 function showReorderReviews(reviews, averageRating) {
     const container = document.getElementById('reorderReviewsContainer');
     if (!container) return;
@@ -3348,7 +3512,7 @@ function showReorderReviews(reviews, averageRating) {
         let profileHTML = '';
         if (review.buyer_profile_image) {
             profileHTML = `
-                <img src="${review.buyer_profile_image}" alt="${review.buyer_name}" 
+                <img src="${review.buyer_profile_image}" alt="${escapeHtml(review.buyer_name)}" 
                      style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; 
                             border: 2px solid #8B4513; display: block;"
                      onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
@@ -3364,22 +3528,95 @@ function showReorderReviews(reviews, averageRating) {
             `;
         }
 
+        // ✅ BUILD MEDIA GALLERY FOR REORDER MODAL
+        let mediaHTML = '';
+        if (review.media && review.media.length > 0) {
+            mediaHTML = `
+                <div style="margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); 
+                           gap: 8px; max-width: 400px;">
+            `;
+
+            review.media.forEach((item, mediaIndex) => {
+                let mediaPath = item.path;
+                if (mediaPath.startsWith('./')) {
+                    mediaPath = mediaPath.substring(2);
+                }
+                const fullMediaPath = './' + mediaPath;
+
+                if (item.type === 'image') {
+                    mediaHTML += `
+                        <div class="reorder-review-media-item" 
+                             style="position: relative; width: 100%; padding-bottom: 100%; 
+                                   border-radius: 8px; overflow: hidden; cursor: pointer;
+                                   border: 2px solid #e0d0b8; background: #f5f5f5;
+                                   transition: transform 0.2s, box-shadow 0.2s;"
+                             onclick="window.openReorderMediaViewer(${review.feedback_id}, ${mediaIndex})"
+                             onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.15)';"
+                             onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none';">
+                            <img src="${fullMediaPath}" 
+                                 style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+                                       object-fit: cover;"
+                                 loading="lazy"
+                                 onerror="console.error('Failed to load:', this.src); this.parentElement.innerHTML='<div style=\\'position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #999; font-size: 11px;\\'>Failed to load</div>';">
+                            <div style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); 
+                                       color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px;">
+                                📷
+                            </div>
+                        </div>
+                    `;
+                } else if (item.type === 'video') {
+                    mediaHTML += `
+                        <div class="reorder-review-media-item" 
+                             style="position: relative; width: 100%; padding-bottom: 100%; 
+                                   border-radius: 8px; overflow: hidden; cursor: pointer;
+                                   border: 2px solid #e0d0b8; background: #f5f5f5;
+                                   transition: transform 0.2s, box-shadow 0.2s;"
+                             onclick="window.openReorderMediaViewer(${review.feedback_id}, ${mediaIndex})"
+                             onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.15)';"
+                             onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none';">
+                            <video style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+                                         object-fit: cover;" muted>
+                                <source src="${fullMediaPath}" type="video/mp4">
+                            </video>
+                            <div style="position: absolute; inset: 0; display: flex; align-items: center; 
+                                       justify-content: center; background: rgba(0,0,0,0.3);">
+                                <div style="width: 36px; height: 36px; border-radius: 50%; 
+                                           background: rgba(255,255,255,0.95); display: flex; 
+                                           align-items: center; justify-content: center;
+                                           box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+                                    ▶
+                                </div>
+                            </div>
+                            <div style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); 
+                                       color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px;">
+                                🎥
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            mediaHTML += '</div>';
+        }
+
         html += `
             <div class="reorder-review-slide" data-slide="${index}" 
+                 data-review-id="${review.feedback_id}"
                  style="display: ${index === 0 ? 'block' : 'none'}; padding: 15px 0;">
                 <div style="display: flex; gap: 12px;">
                     <div style="flex-shrink: 0;">${profileHTML}</div>
                     <div style="flex: 1;">
                         <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-                            <div style="font-weight: 600; color: #5d4037;">${review.buyer_name}</div>
+                            <div style="font-weight: 600; color: #5d4037;">${escapeHtml(review.buyer_name)}</div>
                             <div style="font-size: 12px; color: #999;">${date}</div>
                         </div>
                         <div style="color: #ffd700; font-size: 16px; margin-bottom: 8px;">${reviewStars}</div>
                         ${review.review ? `
-                            <p style="color: #5d4037; line-height: 1.6; margin: 0; font-size: 14px;">
+                            <p style="color: #5d4037; line-height: 1.6; margin: 0 0 8px 0; font-size: 14px;">
                                 ${escapeHtml(review.review)}
                             </p>
                         ` : ''}
+                        ${mediaHTML}
                     </div>
                 </div>
             </div>
@@ -3407,10 +3644,146 @@ function showReorderReviews(reviews, averageRating) {
 
     container.innerHTML = html;
 
+    // ✅ Store reviews data globally for media viewer
+    window.reorderReviewsData = reviews;
+
     if (reviews.length > 1) {
         initializeReorderReviewCarousel(reviews.length);
     }
 }
+
+
+// ✅ MEDIA VIEWER FOR REORDER MODAL REVIEWS
+window.openReorderMediaViewer = function(reviewId, mediaIndex) {
+    const review = window.reorderReviewsData?.find(r => r.feedback_id === reviewId);
+    if (!review || !review.media || !review.media[mediaIndex]) {
+        console.error('Review or media not found:', reviewId, mediaIndex);
+        return;
+    }
+
+    const media = review.media;
+    let currentMediaIndex = mediaIndex;
+
+    const modal = document.createElement('div');
+    modal.id = 'reorderMediaViewerModal';
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+        background: rgba(0,0,0,0.95); z-index: 100001; display: flex;
+        align-items: center; justify-content: center; padding: 20px;
+        animation: fadeIn 0.3s ease;
+    `;
+
+    function renderMedia() {
+        const currentMedia = media[currentMediaIndex];
+
+        let mediaPath = currentMedia.path;
+        if (mediaPath.startsWith('./')) {
+            mediaPath = mediaPath.substring(2);
+        }
+        const fullMediaPath = './' + mediaPath;
+
+        let mediaContent = '';
+
+        if (currentMedia.type === 'image') {
+            mediaContent = `
+                <img src="${fullMediaPath}" 
+                     style="max-width: 90vw; max-height: 90vh; object-fit: contain; 
+                           border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);"
+                     onerror="this.src='./assets/images/placeholder-image.jpg'; console.error('Failed to load:', '${fullMediaPath}')">
+            `;
+        } else if (currentMedia.type === 'video') {
+            mediaContent = `
+                <video controls autoplay 
+                       style="max-width: 90vw; max-height: 90vh; border-radius: 8px;
+                             box-shadow: 0 8px 32px rgba(0,0,0,0.5);">
+                    <source src="${fullMediaPath}" type="video/mp4">
+                    Your browser does not support video playback.
+                </video>
+            `;
+        }
+
+        const navButtons = media.length > 1 ? `
+            <button onclick="window.changeReorderMedia(-1)" 
+                    style="position: absolute; left: 20px; top: 50%; transform: translateY(-50%);
+                           background: rgba(255,255,255,0.95); border: none; width: 48px; height: 48px;
+                           border-radius: 50%; cursor: pointer; font-size: 24px; color: #333;
+                           display: ${currentMediaIndex > 0 ? 'flex' : 'none'};
+                           align-items: center; justify-content: center;
+                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s;">
+                ‹
+            </button>
+            <button onclick="window.changeReorderMedia(1)" 
+                    style="position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+                           background: rgba(255,255,255,0.95); border: none; width: 48px; height: 48px;
+                           border-radius: 50%; cursor: pointer; font-size: 24px; color: #333;
+                           display: ${currentMediaIndex < media.length - 1 ? 'flex' : 'none'};
+                           align-items: center; justify-content: center;
+                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s;">
+                ›
+            </button>
+            <div style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+                       color: white; background: rgba(0,0,0,0.7); padding: 8px 16px; 
+                       border-radius: 20px; font-size: 14px; font-weight: 500;
+                       box-shadow: 0 2px 8px rgba(0,0,0,0.3);">
+                ${currentMediaIndex + 1} / ${media.length}
+            </div>
+        ` : '';
+
+        modal.innerHTML = `
+            <button onclick="window.closeReorderMediaViewer()" 
+                    style="position: absolute; top: 20px; right: 20px; 
+                           background: rgba(255,255,255,0.95); border: none; 
+                           width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
+                           font-size: 24px; color: #333; z-index: 10;
+                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s;
+                           display: flex; align-items: center; justify-content: center;">
+                ✕
+            </button>
+            ${mediaContent}
+            ${navButtons}
+        `;
+    }
+
+    window.changeReorderMedia = function(direction) {
+        currentMediaIndex += direction;
+        if (currentMediaIndex < 0) currentMediaIndex = 0;
+        if (currentMediaIndex >= media.length) currentMediaIndex = media.length - 1;
+        renderMedia();
+    };
+
+    window.closeReorderMediaViewer = function() {
+        modal.style.animation = 'fadeOut 0.3s ease';
+        setTimeout(() => {
+            modal.remove();
+            delete window.changeReorderMedia;
+            delete window.closeReorderMediaViewer;
+        }, 300);
+    };
+
+    renderMedia();
+    document.body.appendChild(modal);
+
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) window.closeReorderMediaViewer();
+    });
+
+    const handleEscape = function(e) {
+        if (e.key === 'Escape') {
+            window.closeReorderMediaViewer();
+            document.removeEventListener('keydown', handleEscape);
+        }
+    };
+    document.addEventListener('keydown', handleEscape);
+
+    const handleArrows = function(e) {
+        if (e.key === 'ArrowLeft' && currentMediaIndex > 0) {
+            window.changeReorderMedia(-1);
+        } else if (e.key === 'ArrowRight' && currentMediaIndex < media.length - 1) {
+            window.changeReorderMedia(1);
+        }
+    };
+    document.addEventListener('keydown', handleArrows);
+};
 
 
 // INITIALIZE REVIEW CAROUSEL

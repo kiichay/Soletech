@@ -1,4 +1,5 @@
 <?php
+// get-product-reviews.php
 session_start();
 header('Content-Type: application/json');
 
@@ -15,6 +16,7 @@ $query = "SELECT
             f.feedback_id,
             f.rating,
             f.review,
+            f.feedback_media,
             f.feedback_date,
             f.buyer_id,
             b.BUYER_FIRSTNAME,
@@ -35,6 +37,7 @@ $reviews = [];
 
 while ($row = $result->fetch_assoc()) {
     
+    // Determine buyer name
     $buyer_name = 'Anonymous';
     if (!empty($row['BUYER_USERNAME'])) {
         $buyer_name = $row['BUYER_USERNAME'];
@@ -44,15 +47,31 @@ while ($row = $result->fetch_assoc()) {
         $buyer_name = $row['BUYER_FIRSTNAME'];
     }
     
-    // Path construction for images viewed from LOGIN/BUYER/src/
+    // Path construction for profile images
     $profile_image = null;
     if (!empty($row['BUYER_PROFILEIMAGE'])) {
         $image_path = trim($row['BUYER_PROFILEIMAGE']);
         $image_path = str_replace('\\', '/', $image_path);
         $image_path = ltrim($image_path, './');
-        
-        // From LOGIN/BUYER/src/ to LOGIN/uploads/ = ../../uploads/
         $profile_image = '../../' . $image_path;
+    }
+    
+    // ✅ FIXED: Parse feedback media - KEEP ORIGINAL PATH
+    $media = [];
+    if (!empty($row['feedback_media'])) {
+        $decoded_media = json_decode($row['feedback_media'], true);
+        if (is_array($decoded_media)) {
+            foreach ($decoded_media as $item) {
+                if (isset($item['path']) && isset($item['type'])) {
+                    // ✅ Just pass the raw path - JavaScript will handle it
+                    $media[] = [
+                        'path' => $item['path'],
+                        'type' => $item['type'],
+                        'size' => $item['size'] ?? 0
+                    ];
+                }
+            }
+        }
     }
     
     $reviews[] = [
@@ -62,10 +81,12 @@ while ($row = $result->fetch_assoc()) {
         'feedback_date' => $row['feedback_date'],
         'buyer_id' => $row['buyer_id'],
         'buyer_name' => $buyer_name,
-        'buyer_profile_image' => $profile_image
+        'buyer_profile_image' => $profile_image,
+        'media' => $media
     ];
 }
 
+// Calculate average rating
 $avg_query = "SELECT AVG(rating) as avg_rating FROM feedbacks WHERE shoe_id = ?";
 $avg_stmt = $conn->prepare($avg_query);
 $avg_stmt->bind_param("i", $product_id);
