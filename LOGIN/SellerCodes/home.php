@@ -284,7 +284,7 @@ function fetch_initial($seller_id, $start_date, $end_date, $mysqli)
     $stats_sql = "
         SELECT 
             COUNT(DISTINCT c.checkout_id) AS total_orders,
-            IFNULL(SUM(ci.item_subtotal),0) AS total_income,
+            IFNULL(SUM(ci.item_subtotal + ci.customization_fee),0) AS total_income,
             IFNULL(SUM(ci.quantity),0) AS total_quantity,
             IFNULL(COUNT(DISTINCT ci.product_id),0) AS total_products
         FROM checkout c

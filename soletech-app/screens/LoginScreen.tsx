@@ -24,24 +24,37 @@ const LoginScreen = ({ navigation, onLoginSuccess }: { navigation: any; onLoginS
   const [loading, setLoading] = useState(false)
   const [forgotModalVisible, setForgotModalVisible] = useState(false)
   const [roleModalVisible, setRoleModalVisible] = useState(false)
+  const [errorPopupVisible, setErrorPopupVisible] = useState(false)
+  const [errorMessage, setErrorMessage] = useState("")
 
   const handleLogin = async () => {
-    if (!username || !password) {
-      Alert.alert("Error", "Please enter username and password")
+    if (!username.trim() || !password.trim()) {
+      setErrorMessage("Please enter both username and password.")
+      setErrorPopupVisible(true)
       return
     }
 
     setLoading(true)
     try {
-      const data = await loginUser(username, password)
+      const data = await loginUser(username.trim(), password)
 
       if (data.status === "success") {
-        onLoginSuccess(data.user, data.role)
+        onLoginSuccess(data, data.role)
       } else {
-        Alert.alert("Error", data.message || "Invalid username or password")
+        if (data.message === "Seller account not verified") {
+          setErrorMessage(
+            "Your seller account is not verified. Please check your email."
+          )
+          setErrorPopupVisible(true)
+        } else {
+          setErrorMessage(data.message || "Invalid username or password.")
+          setErrorPopupVisible(true)
+        }
       }
-    } catch (error) {
-      Alert.alert("Error", "Failed to connect to server")
+    } catch (error: any) {
+      console.error("Login Error:", error)
+      setErrorMessage("Unable to connect to the server. Please check your connection.")
+      setErrorPopupVisible(true)
     } finally {
       setLoading(false)
     }
@@ -50,85 +63,121 @@ const LoginScreen = ({ navigation, onLoginSuccess }: { navigation: any; onLoginS
   const handleSignupPress = () => setRoleModalVisible(true)
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-      {/* Branding Section */}
-      <View style={styles.brandingContainer}>
-        <Image source={require("../assets/logo.png")} style={styles.logo} resizeMode="contain" />
-        <Text style={styles.brandTitle}>Comfort is everything</Text>
-        <Text style={styles.brandSubtitle}>
-          Find the best shoes for comfort in your daily activities
-        </Text>
-      </View>
-
-      {/* Form Section */}
-      <View style={styles.formContainer}>
-        <Text style={styles.formTitle}>Login</Text>
-
-        {/* Username Input */}
-        <Text style={styles.label}>Username :</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Username"
-          placeholderTextColor="#999"
-          value={username}
-          onChangeText={setUsername}
-          editable={!loading}
-        />
-
-        {/* Password Input */}
-        <Text style={styles.label}>Password :</Text>
-        <View style={styles.passwordContainer}>
-          <TextInput
-            style={styles.passwordInput}
-            placeholder="••••••"
-            placeholderTextColor="#999"
-            secureTextEntry={!showPassword}
-            value={password}
-            onChangeText={setPassword}
-            editable={!loading}
-          />
-          <TouchableOpacity style={styles.toggleButton} onPress={() => setShowPassword(!showPassword)}>
-            <Ionicons name={showPassword ? "eye-off" : "eye"} size={20} color="#4a2c2a" />
-          </TouchableOpacity>
+    <View style={{ flex: 1 }}>
+      {/* Error Popup Modal */}
+      {errorPopupVisible && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <Text style={styles.modalTitle}>Login Error</Text>
+            <Text style={styles.modalMessage}>{errorMessage}</Text>
+            <TouchableOpacity
+              style={styles.modalButton}
+              onPress={() => setErrorPopupVisible(false)}
+            >
+              <Text style={styles.modalButtonText}>OK</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+      )}
 
-        {/* Login Button */}
-        <TouchableOpacity
-          style={[styles.loginButton, loading && styles.loginButtonDisabled]}
-          onPress={handleLogin}
-          disabled={loading}
-        >
-          {loading ? <ActivityIndicator color="white" /> : <Text style={styles.loginButtonText}>Login</Text>}
-        </TouchableOpacity>
-
-        {/* Forgot Password Link */}
-        <TouchableOpacity onPress={() => setForgotModalVisible(true)}>
-          <Text style={styles.forgotLink}>Forgot Password?</Text>
-        </TouchableOpacity>
-
-        {/* Signup Section */}
-        <View style={styles.signupSection}>
-          <Text style={styles.signupText}>
-            Don't have an account?{" "}
-            <Text style={styles.signupLink} onPress={handleSignupPress}>
-              Signup
-            </Text>
+      <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
+        {/* Branding Section */}
+        <View style={styles.brandingContainer}>
+          <Image
+            source={require("../assets/logo.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.brandTitle}>Comfort is everything</Text>
+          <Text style={styles.brandSubtitle}>
+            Find the best shoes for comfort in your daily activities
           </Text>
         </View>
-      </View>
 
-      {/* Modals */}
-      <ForgotPasswordModal visible={forgotModalVisible} onClose={() => setForgotModalVisible(false)} />
-      <RoleSelectionModal
-        visible={roleModalVisible}
-        onClose={() => setRoleModalVisible(false)}
-        onSelectRole={(role) => {
-          setRoleModalVisible(false)
-          if (role === "buyer") navigation.navigate("BuyerRegister")
-          else if (role === "seller") navigation.navigate("SellerRegister")
-        }}
-      />
-    </ScrollView>
+        {/* Form Section */}
+        <View style={styles.formContainer}>
+          <Text style={styles.formTitle}>Login</Text>
+
+          {/* Username Input */}
+          <Text style={styles.label}>Username :</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Username"
+            placeholderTextColor="#999"
+            value={username}
+            onChangeText={setUsername}
+            editable={!loading}
+          />
+
+          {/* Password Input */}
+          <Text style={styles.label}>Password :</Text>
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="••••••"
+              placeholderTextColor="#999"
+              secureTextEntry={!showPassword}
+              value={password}
+              onChangeText={setPassword}
+              editable={!loading}
+            />
+            <TouchableOpacity
+              style={styles.toggleButton}
+              onPress={() => setShowPassword(!showPassword)}
+            >
+              <Ionicons
+                name={showPassword ? "eye-off" : "eye"}
+                size={20}
+                color="#4a2c2a"
+              />
+            </TouchableOpacity>
+          </View>
+
+          {/* Login Button */}
+          <TouchableOpacity
+            style={[styles.loginButton, loading && styles.loginButtonDisabled]}
+            onPress={handleLogin}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.loginButtonText}>Login</Text>
+            )}
+          </TouchableOpacity>
+
+          {/* Forgot Password Link */}
+          <TouchableOpacity onPress={() => setForgotModalVisible(true)}>
+            <Text style={styles.forgotLink}>Forgot Password?</Text>
+          </TouchableOpacity>
+
+          {/* Signup Section */}
+          <View style={styles.signupSection}>
+            <Text style={styles.signupText}>
+              Don't have an account?{" "}
+              <Text style={styles.signupLink} onPress={handleSignupPress}>
+                Signup
+              </Text>
+            </Text>
+          </View>
+        </View>
+
+        {/* Modals */}
+        <ForgotPasswordModal
+          visible={forgotModalVisible}
+          onClose={() => setForgotModalVisible(false)}
+        />
+        <RoleSelectionModal
+          visible={roleModalVisible}
+          onClose={() => setRoleModalVisible(false)}
+          onSelectRole={(role) => {
+            setRoleModalVisible(false)
+            if (role === "buyer") navigation.navigate("BuyerRegister")
+            else if (role === "seller") navigation.navigate("SellerRegister")
+          }}
+        />
+      </ScrollView>
+    </View>
   )
 }
 
@@ -162,6 +211,40 @@ const styles = StyleSheet.create({
   signupSection: { marginTop: 20, alignItems: "center" },
   signupText: { fontSize: 14, color: "#000" },
   signupLink: { color: "#4a2c2a", fontWeight: "700", textDecorationLine: "underline" },
+  
+  modalOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  modalContainer: {
+    width: "80%",
+    backgroundColor: "#fff",
+    borderRadius: 15,
+    padding: 20,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  modalTitle: { fontSize: 18, fontWeight: "700", marginBottom: 10 },
+  modalMessage: { fontSize: 16, textAlign: "center", marginBottom: 20 },
+  modalButton: {
+    backgroundColor: "#4a2c2a",
+    paddingVertical: 10,
+    paddingHorizontal: 25,
+    borderRadius: 8,
+  },
+  modalButtonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
+
 })
 
 export default LoginScreen

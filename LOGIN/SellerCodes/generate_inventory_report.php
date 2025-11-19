@@ -49,7 +49,7 @@ function writeCsv($output, $row)
 }
 
 if ($reportType === 'inventory') {
-    // INVENTORY SUMMARY REPORT
+    // INVENTORY SUMMARY REPORT -----------------------------------------
     $stmt = $pdo->prepare("
         SELECT 
             i.shoe_id,
@@ -118,7 +118,7 @@ if ($reportType === 'inventory') {
         ]);
     }
 } elseif ($reportType === 'stock_movement') {
-    // STOCK MOVEMENT REPORT
+    // STOCK MOVEMENT REPORT -----------------------------------------
     $rangeStmt = $pdo->prepare("
         SELECT 
             MIN(created_at) as first_movement,
@@ -133,13 +133,14 @@ if ($reportType === 'inventory') {
         SELECT 
             i.shoe_name, 
             i.shoe_category, 
+            i.shoe_price,
             SUM(sm.restock_quantity) as total_quantity,
             DATE(sm.created_at) as movement_date
         FROM stock_in_out sm
         JOIN items i ON sm.shoe_id = i.shoe_id
         WHERE sm.seller_id = ? 
           AND sm.movement_type = 'IN'
-        GROUP BY i.shoe_id, i.shoe_name, i.shoe_category, DATE(sm.created_at)
+        GROUP BY i.shoe_id, i.shoe_name, i.shoe_category, i.shoe_price, DATE(sm.created_at)
         ORDER BY DATE(sm.created_at) DESC, i.shoe_name ASC
     ");
     $stmtIn->execute([$seller_Id]);
@@ -149,13 +150,14 @@ if ($reportType === 'inventory') {
         SELECT 
             i.shoe_name, 
             i.shoe_category, 
+            i.shoe_price,
             SUM(sm.restock_quantity) as total_quantity,
             DATE(sm.created_at) as movement_date
         FROM stock_in_out sm
         JOIN items i ON sm.shoe_id = i.shoe_id
         WHERE sm.seller_id = ? 
           AND sm.movement_type = 'OUT'
-        GROUP BY i.shoe_id, i.shoe_name, i.shoe_category, DATE(sm.created_at)
+        GROUP BY i.shoe_id, i.shoe_name, i.shoe_category, i.shoe_price, DATE(sm.created_at)
         ORDER BY DATE(sm.created_at) DESC, i.shoe_name ASC
     ");
     $stmtOut->execute([$seller_Id]);
@@ -163,6 +165,12 @@ if ($reportType === 'inventory') {
 
     $totalStockIn = array_sum(array_column($stockIn, 'total_quantity'));
     $totalStockOut = array_sum(array_column($stockOut, 'total_quantity'));
+    
+    // Calculate total sales value from stock out
+    $totalSalesValue = 0;
+    foreach ($stockOut as $item) {
+        $totalSalesValue += ($item['shoe_price'] * $item['total_quantity']);
+    }
 
     // HEADER
     writeCsv($output, ['COMPLETE STOCK MOVEMENT REPORT']);
@@ -181,24 +189,26 @@ if ($reportType === 'inventory') {
     writeCsv($output, ['MOVEMENT SUMMARY']);
     writeCsv($output, ['Total Stock In:', $totalStockIn . ' units']);
     writeCsv($output, ['Total Stock Out:', $totalStockOut . ' units']);
+    writeCsv($output, ['Total Sales Value:', '₱' . number_format($totalSalesValue, 2)]);
     writeCsv($output, ['Stock In Transactions:', count($stockIn)]);
     writeCsv($output, ['Stock Out Transactions:', count($stockOut)]);
     writeCsv($output, []);
 
     // STOCK IN
     writeCsv($output, ['STOCK IN (Restocking)']);
-    writeCsv($output, ['Item Name', 'Category', 'Quantity', 'Date']);
+    writeCsv($output, ['Item Name', 'Category', 'Price', 'Quantity', 'Date']);
     if (!empty($stockIn)) {
         foreach ($stockIn as $log) {
             writeCsv($output, [
                 $log['shoe_name'],
                 ucfirst($log['shoe_category']),
+                '₱' . number_format($log['shoe_price'], 2),
                 $log['total_quantity'],
                 date('M j, Y', strtotime($log['movement_date']))
             ]);
         }
         writeCsv($output, []);
-        writeCsv($output, ['TOTAL STOCK IN:', '', $totalStockIn . ' units', '']);
+        writeCsv($output, ['TOTAL STOCK IN:', '', '', $totalStockIn . ' units', '']);
     } else {
         writeCsv($output, ['No stock-in records found']);
     }
@@ -208,18 +218,21 @@ if ($reportType === 'inventory') {
 
     // STOCK OUT
     writeCsv($output, ['STOCK OUT (Sales)']);
-    writeCsv($output, ['Item Name', 'Category', 'Quantity', 'Date']);
+    writeCsv($output, ['Item Name', 'Category', 'Price', 'Quantity', 'Sales Value', 'Date']);
     if (!empty($stockOut)) {
         foreach ($stockOut as $log) {
+            $itemSalesValue = $log['shoe_price'] * $log['total_quantity'];
             writeCsv($output, [
                 $log['shoe_name'],
                 ucfirst($log['shoe_category']),
+                '₱' . number_format($log['shoe_price'], 2),
                 $log['total_quantity'],
+                '₱' . number_format($itemSalesValue, 2),
                 date('M j, Y', strtotime($log['movement_date']))
             ]);
         }
         writeCsv($output, []);
-        writeCsv($output, ['TOTAL STOCK OUT:', '', $totalStockOut . ' units', '']);
+        writeCsv($output, ['TOTAL STOCK OUT:', '', '', $totalStockOut . ' units', '₱' . number_format($totalSalesValue, 2), '']);
     } else {
         writeCsv($output, ['No stock-out records found']);
     }
