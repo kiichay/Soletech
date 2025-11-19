@@ -920,19 +920,55 @@ $is_free = ($plan === 'Free');
                         <label class="form-label">Type</label>
                         <select name="type" required class="form-select">
                             <option value="">Select type...</option>
-                            <option value="Sandals">Sandals</option>
-                            <option value="Sneakers">Sneakers</option>
-                            <option value="Loafers">Loafers</option>
-                            <option value="Slip-ons">Slip-ons</option>
-                            <option value="Espadrilles">Espadrilles</option>
-                            <option value="Flats">Flats</option>
-                            <option value="Slides">Slides</option>
-                            <option value="Clogs">Clogs</option>
-                            <option value="Heeled shoes">Heeled shoes</option>
-                            <option value="Moccasins">Moccasins</option>
+                            <option value="Ankle boots">Ankle boots</option>
+                            <option value="Army boots">Army boots</option>
+                            <option value="Athletic shoes">Athletic shoes</option>
+                            <option value="Ballet flats">Ballet flats</option>
+                            <option value="Boat shoes">Boat shoes</option>
+                            <option value="Brogues">Brogues</option>
                             <option value="Boots">Boots</option>
-                            <option value="Peep toes">Peep toes</option>
+                            <option value="Chelsea boots">Chelsea boots</option>
+                            <option value="Chukka boots">Chukka boots</option>
+                            <option value="Clogs">Clogs</option>
+                            <option value="Combat boots">Combat boots</option>
+                            <option value="Cowboy boots">Cowboy boots</option>
+                            <option value="Derby shoes">Derby shoes</option>
+                            <option value="Dress shoes">Dress shoes</option>
+                            <option value="Espadrilles">Espadrilles</option>
+                            <option value="Figure skates">Figure skates</option>
+                            <option value="Flats">Flats</option>
+                            <option value="Flip flops">Flip flops</option>
                             <option value="Formal shoes">Formal shoes</option>
+                            <option value="Golf shoes">Golf shoes</option>
+                            <option value="Heeled shoes">Heeled shoes</option>
+                            <option value="High tops">High tops</option>
+                            <option value="Hiking shoes">Hiking shoes</option>
+                            <option value="Jelly shoes">Jelly shoes</option>
+                            <option value="Loafers">Loafers</option>
+                            <option value="Mary Janes">Mary Janes</option>
+                            <option value="Moccasins">Moccasins</option>
+                            <option value="Monk strap shoes">Monk strap shoes</option>
+                            <option value="Mules">Mules</option>
+                            <option value="Oxford shoes">Oxford shoes</option>
+                            <option value="Peep toes">Peep toes</option>
+                            <option value="Platform shoes">Platform shoes</option>
+                            <option value="Pumps">Pumps</option>
+                            <option value="Rain boots">Rain boots</option>
+                            <option value="Running shoes">Running shoes</option>
+                            <option value="Sandals">Sandals</option>
+                            <option value="School shoes">School shoes</option>
+                            <option value="Skate shoes">Skate shoes</option>
+                            <option value="Slip-ons">Slip-ons</option>
+                            <option value="Slides">Slides</option>
+                            <option value="Slippers">Slippers</option>
+                            <option value="Sneakers">Sneakers</option>
+                            <option value="Soccer shoes">Soccer shoes</option>
+                            <option value="Stilettos">Stilettos</option>
+                            <option value="Tap shoes">Tap shoes</option>
+                            <option value="Training shoes">Training shoes</option>
+                            <option value="Trekking shoes">Trekking shoes</option>
+                            <option value="Wedges">Wedges</option>
+                            <option value="Work boots">Work boots</option>
                         </select>
                     </div>
                 </div>
@@ -943,7 +979,7 @@ $is_free = ($plan === 'Free');
                         <input type="number" name="stock" required min="0" class="form-input" placeholder="0">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Sale (%)</label>
+                        <label class="form-label">Sale (%) optional</label>
                         <input type="number" name="sale" min="0" max="100" step="0.01" class="form-input" placeholder="0">
                     </div>
                 </div>
@@ -955,7 +991,7 @@ $is_free = ($plan === 'Free');
 
                 <!-- Wholesale Tiers Section -->
                 <div class="form-group">
-                    <label class="form-label">Wholesale Pricing</label>
+                    <label class="form-label">Wholesale Pricing (Optional)</label>
                     <div class="wholesale-tiers-container" id="wholesaleTiersContainer">
                         <div class="tier-headers">
                             <span>Min Order</span>
@@ -1010,7 +1046,7 @@ $is_free = ($plan === 'Free');
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Sizes</label>
+                    <label class="form-label">Sizes (EU)</label>
                     <div class="size-grid" id="sizeOptions">
                         <?php for ($size = 16; $size <= 50; $size++): ?>
                             <div class="size-option" data-size="<?php echo $size; ?>"><?php echo $size; ?></div>
@@ -1082,19 +1118,55 @@ $is_free = ($plan === 'Free');
                         <label class="form-label">Type</label>
                         <select name="type" required class="form-select">
                             <option value="">Select type...</option>
-                            <option value="Sandals">Sandals</option>
-                            <option value="Sneakers">Sneakers</option>
-                            <option value="Loafers">Loafers</option>
-                            <option value="Slip-ons">Slip-ons</option>
-                            <option value="Espadrilles">Espadrilles</option>
-                            <option value="Flats">Flats</option>
-                            <option value="Slides">Slides</option>
-                            <option value="Clogs">Clogs</option>
-                            <option value="Heeled shoes">Heeled shoes</option>
-                            <option value="Moccasins">Moccasins</option>
+                            <option value="Ankle boots">Ankle boots</option>
+                            <option value="Army boots">Army boots</option>
+                            <option value="Athletic shoes">Athletic shoes</option>
+                            <option value="Ballet flats">Ballet flats</option>
+                            <option value="Boat shoes">Boat shoes</option>
+                            <option value="Brogues">Brogues</option>
                             <option value="Boots">Boots</option>
-                            <option value="Peep toes">Peep toes</option>
+                            <option value="Chelsea boots">Chelsea boots</option>
+                            <option value="Chukka boots">Chukka boots</option>
+                            <option value="Clogs">Clogs</option>
+                            <option value="Combat boots">Combat boots</option>
+                            <option value="Cowboy boots">Cowboy boots</option>
+                            <option value="Derby shoes">Derby shoes</option>
+                            <option value="Dress shoes">Dress shoes</option>
+                            <option value="Espadrilles">Espadrilles</option>
+                            <option value="Figure skates">Figure skates</option>
+                            <option value="Flats">Flats</option>
+                            <option value="Flip flops">Flip flops</option>
                             <option value="Formal shoes">Formal shoes</option>
+                            <option value="Golf shoes">Golf shoes</option>
+                            <option value="Heeled shoes">Heeled shoes</option>
+                            <option value="High tops">High tops</option>
+                            <option value="Hiking shoes">Hiking shoes</option>
+                            <option value="Jelly shoes">Jelly shoes</option>
+                            <option value="Loafers">Loafers</option>
+                            <option value="Mary Janes">Mary Janes</option>
+                            <option value="Moccasins">Moccasins</option>
+                            <option value="Monk strap shoes">Monk strap shoes</option>
+                            <option value="Mules">Mules</option>
+                            <option value="Oxford shoes">Oxford shoes</option>
+                            <option value="Peep toes">Peep toes</option>
+                            <option value="Platform shoes">Platform shoes</option>
+                            <option value="Pumps">Pumps</option>
+                            <option value="Rain boots">Rain boots</option>
+                            <option value="Running shoes">Running shoes</option>
+                            <option value="Sandals">Sandals</option>
+                            <option value="School shoes">School shoes</option>
+                            <option value="Skate shoes">Skate shoes</option>
+                            <option value="Slip-ons">Slip-ons</option>
+                            <option value="Slides">Slides</option>
+                            <option value="Slippers">Slippers</option>
+                            <option value="Sneakers">Sneakers</option>
+                            <option value="Soccer shoes">Soccer shoes</option>
+                            <option value="Stilettos">Stilettos</option>
+                            <option value="Tap shoes">Tap shoes</option>
+                            <option value="Training shoes">Training shoes</option>
+                            <option value="Trekking shoes">Trekking shoes</option>
+                            <option value="Wedges">Wedges</option>
+                            <option value="Work boots">Work boots</option>
                         </select>
                     </div>
                 </div>
@@ -1105,7 +1177,7 @@ $is_free = ($plan === 'Free');
                         <input type="number" name="stock" required min="0" class="form-input" placeholder="0">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Sale (%)</label>
+                        <label class="form-label">Sale (%) optional</label>
                         <input type="number" name="sale" min="0" max="100" step="0.01" class="form-input" placeholder="0">
                     </div>
                 </div>
@@ -1117,7 +1189,7 @@ $is_free = ($plan === 'Free');
 
                 <!-- Edit Wholesale Tiers Section -->
                 <div class="form-group">
-                    <label class="form-label">Wholesale Pricing</label>
+                    <label class="form-label">Wholesale Pricing (Optional)</label>
                     <div class="wholesale-tiers-container" id="editWholesaleTiersContainer">
                         <div class="tier-headers">
                             <span>Min Order</span>
@@ -1165,7 +1237,7 @@ $is_free = ($plan === 'Free');
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Sizes</label>
+                    <label class="form-label">Sizes (EU)</label>
                     <div class="size-grid" id="sizeOptions">
                         <?php for ($size = 16; $size <= 50; $size++): ?>
                             <div class="size-option" data-size="<?php echo $size; ?>"><?php echo $size; ?></div>
