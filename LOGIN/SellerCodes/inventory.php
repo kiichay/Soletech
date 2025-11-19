@@ -172,7 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 }
 
-// Fetch inventory data with sold quantities - ALL ITEMS (for myitems.php compatibility)
+// Fetch inventory data with sold quantities - ALL ITEMS
 $stmt = $pdo->prepare("
     SELECT 
         i.shoe_id,
@@ -183,7 +183,8 @@ $stmt = $pdo->prepare("
         i.shoe_image,
         i.shoe_status,
         i.created_at,
-        COALESCE(sold.total_sold, 0) as shoe_sold
+        COALESCE(sold.total_sold, 0) as shoe_sold,
+        COALESCE(sales.total_sales, 0) as actual_total_sales
     FROM items i
     LEFT JOIN (
         SELECT 
@@ -194,13 +195,27 @@ $stmt = $pdo->prepare("
         AND seller_id = ?
         GROUP BY shoe_id
     ) sold ON i.shoe_id = sold.shoe_id
+    LEFT JOIN (
+        SELECT 
+            ci.product_id,
+            SUM(c.total) as total_sales
+        FROM checkout_items ci
+        INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
+        WHERE c.status IN ('Completed-order')
+        AND EXISTS (
+            SELECT 1 FROM items 
+            WHERE shoe_id = ci.product_id 
+            AND seller_id = ?
+        )
+        GROUP BY ci.product_id
+    ) sales ON i.shoe_id = sales.product_id
     WHERE i.seller_id = ?
     ORDER BY 
         CASE WHEN i.shoe_stock > 0 THEN 0 ELSE 1 END,
         i.shoe_stock DESC,
         i.created_at DESC
 ");
-$stmt->execute([$seller_Id, $seller_Id]);
+$stmt->execute([$seller_Id, $seller_Id, $seller_Id]);
 $allItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Filter only active items for inventory display
@@ -394,10 +409,13 @@ $is_free = ($plan === 'Free');
                         <div class="overview-card total-value">
                             <i class="fas fa-peso-sign"></i>
                             <div class="card-info">
-                                <h3>₱<?php echo number_format(array_sum(array_map(function ($item) {
-                                            return $item['shoe_price'] * $item['shoe_stock'];
-                                        }, $items)), 2); ?></h3>
-                                <p>Total Value</p>
+                                <h3>₱<?php 
+                                    $totalSales = array_sum(array_map(function ($item) {
+                                        return floatval($item['actual_total_sales']);
+                                    }, $items));
+                                    echo number_format($totalSales, 2); 
+                                ?></h3>
+                                <p>All Total Sales</p>
                             </div>
                         </div>
                         <!-- Download Report Card -->
@@ -454,6 +472,7 @@ $is_free = ($plan === 'Free');
                                         <th>Price</th>
                                         <th>Current Stocks</th>
                                         <th>Sold</th>
+                                        <th>Total Sales</th>
                                         <!-- <th>Last Restock</th> -->
                                         <th>Status</th>
                                         <th></th>
@@ -486,6 +505,11 @@ $is_free = ($plan === 'Free');
                                                 <td>
                                                     <span class="sold-quantity">
                                                         <?php echo $item['shoe_sold']; ?> pcs
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <span class="total-sales">
+                                                        ₱<?php echo number_format(floatval($item['actual_total_sales']), 2); ?>
                                                     </span>
                                                 </td>
                                                 <!-- <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td> -->
@@ -541,7 +565,12 @@ $is_free = ($plan === 'Free');
                                                     <?php echo $item['shoe_sold']; ?> pcs
                                                 </span>
                                             </td>
-                                            <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td>
+                                            <td>
+                                                <span class="total-sales">
+                                                    ₱<?php echo number_format(floatval($item['actual_total_sales']), 2); ?>
+                                                </span>
+                                            </td>
+                                            <!-- <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td> -->
                                             <td>
                                                 <span class="status-badge inactive">Inactive</span>
                                             </td>
