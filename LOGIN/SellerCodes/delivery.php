@@ -1,6 +1,7 @@
 <?php
 session_start();
 
+
 // If session expired and this is an AJAX request, return JSON instead of redirect
 if (!isset($_SESSION['user_id'])) {
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
@@ -159,7 +160,8 @@ if ($status === 'Cancelled') {
                 MAX(c.payment_method) AS payment,
                 MAX(c.full_name) AS buyer,
                 MAX(c.total) AS total_price,
-                MAX(d.delivery_status) AS delivery_status
+                MAX(d.delivery_status) AS delivery_status,
+                MAX(d.retrieved) AS retrieved
             FROM deliveries d
             JOIN checkout c ON c.checkout_id = d.checkout_id
             JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
@@ -217,6 +219,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         if (in_array($payment_method, $validPickup)) {
             $shipping_fee = 0.0;
             $driverName = ''; // store empty string to avoid null-binding issues
+        }
+
+        // HANDLE RETRIEVE ACTION BEFORE ANY STATUS UPDATE
+        if ($new_status === 'retrieve') {
+
+            // --- RESTORE STOCK ---
+            $get_items = $conn->prepare("
+                SELECT ci.product_id, ci.quantity
+                FROM checkout_items ci
+                JOIN items i ON ci.product_id = i.shoe_id
+                WHERE ci.checkout_id = ? AND i.seller_id = ?
+            ");
+            $get_items->bind_param("ii", $checkout_id, $seller_id);
+            $get_items->execute();
+            $items = $get_items->get_result();
+            $get_items->close();
+
+            while ($row = $items->fetch_assoc()) {
+                $product_id = (int)$row['product_id'];
+                $quantity   = (int)$row['quantity'];
+
+                $restore = $conn->prepare("UPDATE items SET shoe_stock = shoe_stock + ? WHERE shoe_id = ?");
+                $restore->bind_param("ii", $quantity, $product_id);
+                $restore->execute();
+                $restore->close();
+
+                // Insert stock movement log for each item
+                $stmt = $conn->prepare("
+                    INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at) 
+                    VALUES (?, ?, 'IN', ?, NOW())
+                ");
+                $stmt->bind_param("iii", $product_id, $seller_id, $quantity);
+                $stmt->execute();
+                $stmt->close();
+            }
+
+            // --- MARK RETRIEVED ---
+            $mark = $conn->prepare("UPDATE deliveries SET retrieved = 1 WHERE delivery_id = ?");
+            $mark->bind_param("i", $delivery_id);
+            $mark->execute();
+            $mark->close();
+
+            echo json_encode([
+                'success' => true,
+                'message' => 'Items retrieved successfully.'
+            ]);
+            exit;
         }
 
         $update_sql = "UPDATE deliveries SET delivery_status = ?, shipping_fee = ?, driver_name = ? WHERE delivery_id = ?";
@@ -492,6 +541,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             } else {
                 error_log('Prepare failed (checkout cancel): ' . $conn->error);
             }
+            // HANDLE RETRIEVE ACTION SEPARATELY
         }
 
         $update_stmt->close();
@@ -646,7 +696,6 @@ $msgStmt->close();
                                         echo '<td>' . htmlspecialchars($row['delivery_date']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['payment']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['buyer']) . '</td>';
-                                        echo '<td>—</td>';
                                         echo '<td>₱' . number_format($row['total_price'], 2) . '</td>';
                                         // echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
                                         echo '</tr>';
@@ -720,7 +769,7 @@ $msgStmt->close();
     </div>
 
     <?php include 'profile_modal.php'; ?>
-    
+
     <script src="js/profile.js"></script>
     <script>
         let currentDelivery = null;
@@ -764,7 +813,12 @@ $msgStmt->close();
 
             const itemPrice = parseFloat(delivery.total_price) || 0;
             const shipFee = parseFloat(delivery.shipping_fee) || 0;
+            const retrieve = parseInt(delivery.retrieved);
             let totalPrice = itemPrice + shipFee;
+
+            if (retrieve === 1){
+                yesRetrieved = "Yes";
+            }
 
             let detailsHTML = `
             <div class="detail-row"><span class="detail-label">Delivery ID:</span> <span>#${delivery.delivery_id}</span></div>
@@ -817,6 +871,20 @@ $msgStmt->close();
                 confirmBtn.onclick = () => updateDeliveryStatus("Delivered");
                 confirmBtn.style.display = "inline-block";
                 cancelBtn.style.display = "inline-block";
+            } else if (currentStatus === "Cancelled") {
+                if (Number(currentDelivery.retrieved) === 1) {
+                    detailsHTML += `
+                    <div class="detail-row"><span class="detail-label">Retrieved:</span> <span>${yesRetrieved}</span></div>
+                    `;
+                    cancelBtn.style.display = "none";
+                    confirmBtn.style.display = "none";
+                } else {
+                    confirmBtn.textContent = "Retrieve";
+                    confirmBtn.disabled = false;
+                    confirmBtn.onclick = () => updateDeliveryStatus("retrieve");
+                    confirmBtn.style.display = "inline-block";
+                    cancelBtn.style.display = "none";
+                }
             } else {
                 confirmBtn.style.display = "none";
                 cancelBtn.style.display = "none";

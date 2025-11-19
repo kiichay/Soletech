@@ -249,16 +249,24 @@ function renderOrderModal(order) {
                     <!-- ✅ FIXED: Shipping Fee -->
                     <div class="info-item">
                         <span class="info-label">Shipping Fee:</span>
-                        ${order.status.toLowerCase() === 'pending' ? `
-                            <input type="number" id="shippingFeeInput" 
-                                value="${order.shipping_fee || 0}" 
-                                min="0" 
-                                step="0.01" 
-                                onchange="updateShippingFee('${order.checkout_id}', this.value)" 
-                                style="width:100px; padding:3px; border:1px solid #ccc; border-radius:5px;">
-                        ` : `
-                            <span class="info-value">₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                        `}
+                        ${
+                            order.status.toLowerCase() === 'pending' &&
+                            (order.payment_method.toLowerCase() !== 'gcash-pickup' &&
+                            order.payment_method.toLowerCase() !== 'cash-pickup')
+                            ? `
+                                <input type="number" id="shippingFeeInput"
+                                    value="${order.shipping_fee || 0}"
+                                    min="0"
+                                    step="0.01"
+                                    onchange="updateShippingFee('${order.checkout_id}', this.value)"
+                                    style="width:100px; padding:3px; border:1px solid #ccc; border-radius:5px;">
+                            `
+                            : `
+                                <span class="info-value">
+                                    ₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </span>
+                            `
+                        }
                     </div>
                 </div>
             </div>
