@@ -2091,6 +2091,7 @@ function loadProductReviews(productId) {
     fetch('./Backend/get-product-reviews.php?product_id=' + productId)
         .then(response => response.json())
         .then(data => {
+            console.log('✅ Reviews loaded:', data); // Debug log
             if (data.success) {
                 showReviews(data.reviews, data.average_rating);
             } else {
@@ -2099,7 +2100,7 @@ function loadProductReviews(productId) {
             }
         })
         .catch(error => {
-            console.error('Error loading reviews:', error);
+            console.error('❌ Error loading reviews:', error);
             document.getElementById('reviewsContainer').innerHTML = 
                 '<p style="text-align: center; color: #dc3545; padding: 20px;">Error loading reviews</p>';
         });
@@ -2126,6 +2127,7 @@ function showReviews(reviews, averageRating) {
         const date = formatDate(review.feedback_date);
         const initials = getInitials(review.buyer_name);
         
+        // Profile image HTML
         let profileHTML = '';
         if (review.buyer_profile_image) {
             profileHTML = `
@@ -2145,44 +2147,335 @@ function showReviews(reviews, averageRating) {
             `;
         }
         
+        // ✅ BUILD CLEAN MEDIA GALLERY
+        let mediaHTML = '';
+        if (review.media && review.media.length > 0) {
+            mediaHTML = `
+                <div style="margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); 
+                           gap: 8px; max-width: 400px;">
+            `;
+            
+            review.media.forEach((item, mediaIndex) => {
+                // ✅ CORRECT PATH: Remove leading './' if present
+                let mediaPath = item.path;
+                if (mediaPath.startsWith('./')) {
+                    mediaPath = mediaPath.substring(2);
+                }
+                const fullMediaPath = './' + mediaPath;
+                
+                if (item.type === 'image') {
+                    mediaHTML += `
+                        <div class="review-media-item" 
+                             style="position: relative; width: 100%; padding-bottom: 100%; 
+                                   border-radius: 8px; overflow: hidden; cursor: pointer;
+                                   border: 2px solid #e0d0b8; background: #f5f5f5;
+                                   transition: transform 0.2s, box-shadow 0.2s;"
+                             onclick="window.openMediaViewer(${review.feedback_id}, ${mediaIndex})"
+                             onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.15)';"
+                             onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none';">
+                            <img src="${fullMediaPath}" 
+                                 style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+                                       object-fit: cover;"
+                                 loading="lazy"
+                                 onerror="console.error('Failed to load:', this.src); this.parentElement.innerHTML='<div style=\\'position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #999; font-size: 11px;\\'>Failed to load</div>';">
+                            <div style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); 
+                                       color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px;">
+                                <i class="fas fa-image"></i>
+                            </div>
+                        </div>
+                    `;
+                } else if (item.type === 'video') {
+                    mediaHTML += `
+                        <div class="review-media-item" 
+                             style="position: relative; width: 100%; padding-bottom: 100%; 
+                                   border-radius: 8px; overflow: hidden; cursor: pointer;
+                                   border: 2px solid #e0d0b8; background: #f5f5f5;
+                                   transition: transform 0.2s, box-shadow 0.2s;"
+                             onclick="window.openMediaViewer(${review.feedback_id}, ${mediaIndex})"
+                             onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.15)';"
+                             onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none';">
+                            <video style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+                                         object-fit: cover;"
+                                   muted
+                                   onerror="console.error('Failed to load video:', this.src); this.parentElement.innerHTML='<div style=\\'position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #999; font-size: 11px;\\'>Failed to load</div>';">
+                                <source src="${fullMediaPath}" type="video/mp4">
+                            </video>
+                            <div style="position: absolute; inset: 0; display: flex; align-items: center; 
+                                       justify-content: center; background: rgba(0,0,0,0.3);">
+                                <div style="width: 36px; height: 36px; border-radius: 50%; 
+                                           background: rgba(255,255,255,0.95); display: flex; 
+                                           align-items: center; justify-content: center;
+                                           box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+                                    <i class="fas fa-play" style="color: #8B4513; font-size: 14px; margin-left: 2px;"></i>
+                                </div>
+                            </div>
+                            <div style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); 
+                                       color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px;">
+                                <i class="fas fa-video"></i>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+            
+            mediaHTML += '</div>';
+        }
+        
+        // Build review slide HTML
         html += `
             <div class="review-slide" data-slide="${index}" 
+                 data-review-id="${review.feedback_id}"
                  style="display: ${index === 0 ? 'block' : 'none'}; padding: 15px 0;">
                 <div style="display: flex; gap: 12px;">
                     <div style="flex-shrink: 0;">${profileHTML}</div>
                     <div style="flex: 1;">
-                        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-                            <div style="font-weight: 600; color: #5d4037;">${review.buyer_name}</div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 5px; flex-wrap: wrap; gap: 8px;">
+                            <div style="font-weight: 600; color: #5d4037; font-size: 15px;">${review.buyer_name}</div>
                             <div style="font-size: 12px; color: #999;">${date}</div>
                         </div>
                         <div style="color: #ffd700; font-size: 16px; margin-bottom: 8px;">${reviewStars}</div>
                         ${review.review ? `
-                            <p style="color: #5d4037; line-height: 1.6; margin: 0; font-size: 14px;">
-                                ${review.review}
+                            <p style="color: #5d4037; line-height: 1.6; margin: 0 0 8px 0; font-size: 14px;">
+                                ${escapeHtml(review.review)}
                             </p>
                         ` : ''}
+                        ${mediaHTML}
                     </div>
                 </div>
             </div>
         `;
     });
     
-    html += '</div><div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px;">';
+    html += '</div>';
     
-    for (let i = 0; i < reviews.length; i++) {
-        html += `
-            <div class="review-dot" data-dot="${i}" 
-                 style="width: 8px; height: 8px; border-radius: 50%; 
-                        background: ${i === 0 ? '#8B4513' : '#e0d0b8'}; 
-                        cursor: pointer; transition: background 0.3s;"></div>
+    // Add carousel dots if multiple reviews
+    if (reviews.length > 1) {
+        html += '<div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px;">';
+        
+        for (let i = 0; i < reviews.length; i++) {
+            html += `
+                <div class="review-dot" data-dot="${i}" 
+                     style="width: 8px; height: 8px; border-radius: 50%; 
+                            background: ${i === 0 ? '#8B4513' : '#e0d0b8'}; 
+                            cursor: pointer; transition: background 0.3s;"></div>
+            `;
+        }
+        
+        html += '</div>';
+    }
+    
+    html += '</div>';
+    
+    container.innerHTML = html;
+    
+    // Store reviews data globally for media viewer
+    window.reviewsData = reviews;
+    
+    if (reviews.length > 1) {
+        initializeCarousel(reviews.length);
+    }
+}
+
+// Media viewer functionality
+window.openMediaViewer = function(reviewId, mediaIndex) {
+    const review = window.reviewsData.find(r => r.feedback_id === reviewId);
+    if (!review || !review.media || !review.media[mediaIndex]) return;
+    
+    const media = review.media;
+    let currentMediaIndex = mediaIndex;
+    
+    // Create modal backdrop
+    const modal = document.createElement('div');
+    modal.id = 'mediaViewerModal';
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+        background: rgba(0,0,0,0.95); z-index: 100000; display: flex;
+        align-items: center; justify-content: center; padding: 20px;
+        animation: fadeIn 0.3s ease;
+    `;
+    
+    function renderMedia() {
+        const currentMedia = media[currentMediaIndex];
+        
+        // ✅ CORRECT PATH CONSTRUCTION
+        let mediaPath = currentMedia.path;
+        if (mediaPath.startsWith('./')) {
+            mediaPath = mediaPath.substring(2);
+        }
+        const fullMediaPath = './' + mediaPath;
+        
+        let mediaContent = '';
+        
+        if (currentMedia.type === 'image') {
+            mediaContent = `
+                <img src="${fullMediaPath}" 
+                     style="max-width: 90vw; max-height: 90vh; object-fit: contain; 
+                           border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);"
+                     onerror="this.src='./images/placeholder.jpg'; console.error('Failed to load:', '${fullMediaPath}')">
+            `;
+        } else if (currentMedia.type === 'video') {
+            mediaContent = `
+                <video controls autoplay 
+                       style="max-width: 90vw; max-height: 90vh; border-radius: 8px;
+                             box-shadow: 0 8px 32px rgba(0,0,0,0.5);">
+                    <source src="${fullMediaPath}" type="video/mp4">
+                    Your browser does not support video playback.
+                </video>
+            `;
+        }
+        
+        // Navigation buttons (only if multiple media)
+        const navButtons = media.length > 1 ? `
+            <button onclick="window.changeMedia(-1)" 
+                    ${currentMediaIndex === 0 ? 'disabled' : ''}
+                    style="position: absolute; left: 20px; top: 50%; transform: translateY(-50%);
+                           background: rgba(255,255,255,0.95); border: none; width: 48px; height: 48px;
+                           border-radius: 50%; cursor: pointer; font-size: 24px; color: #333;
+                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s;
+                           display: ${currentMediaIndex > 0 ? 'flex' : 'none'};
+                           align-items: center; justify-content: center;">
+                ‹
+            </button>
+            <button onclick="window.changeMedia(1)" 
+                    ${currentMediaIndex >= media.length - 1 ? 'disabled' : ''}
+                    style="position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+                           background: rgba(255,255,255,0.95); border: none; width: 48px; height: 48px;
+                           border-radius: 50%; cursor: pointer; font-size: 24px; color: #333;
+                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s;
+                           display: ${currentMediaIndex < media.length - 1 ? 'flex' : 'none'};
+                           align-items: center; justify-content: center;">
+                ›
+            </button>
+            <div style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+                       color: white; background: rgba(0,0,0,0.7); padding: 8px 16px; 
+                       border-radius: 20px; font-size: 14px; font-weight: 500;
+                       box-shadow: 0 2px 8px rgba(0,0,0,0.3);">
+                ${currentMediaIndex + 1} / ${media.length}
+            </div>
+        ` : '';
+        
+        modal.innerHTML = `
+            <button onclick="window.closeMediaViewer()" 
+                    style="position: absolute; top: 20px; right: 20px; 
+                           background: rgba(255,255,255,0.95); border: none; 
+                           width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
+                           font-size: 24px; color: #333; z-index: 10;
+                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s;
+                           display: flex; align-items: center; justify-content: center;">
+                ✕
+            </button>
+            ${mediaContent}
+            ${navButtons}
         `;
     }
     
-    html += '</div></div>';
+    // Change media function
+    window.changeMedia = function(direction) {
+        currentMediaIndex += direction;
+        if (currentMediaIndex < 0) currentMediaIndex = 0;
+        if (currentMediaIndex >= media.length) currentMediaIndex = media.length - 1;
+        renderMedia();
+    };
     
-    container.innerHTML = html;
-    initializeCarousel(reviews.length);
+    // Close viewer function
+    window.closeMediaViewer = function() {
+        modal.style.animation = 'fadeOut 0.3s ease';
+        setTimeout(() => {
+            modal.remove();
+            delete window.changeMedia;
+            delete window.closeMediaViewer;
+        }, 300);
+    };
+    
+    renderMedia();
+    document.body.appendChild(modal);
+    
+    // Close on background click
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) window.closeMediaViewer();
+    });
+    
+    // Close on Escape key
+    const handleEscape = function(e) {
+        if (e.key === 'Escape') {
+            window.closeMediaViewer();
+            document.removeEventListener('keydown', handleEscape);
+        }
+    };
+    document.addEventListener('keydown', handleEscape);
+    
+    // Arrow key navigation
+    const handleArrows = function(e) {
+        if (e.key === 'ArrowLeft' && currentMediaIndex > 0) {
+            window.changeMedia(-1);
+        } else if (e.key === 'ArrowRight' && currentMediaIndex < media.length - 1) {
+            window.changeMedia(1);
+        }
+    };
+    document.addEventListener('keydown', handleArrows);
+};
+
+// Add fade animations
+if (!document.querySelector('#media-viewer-styles')) {
+    const style = document.createElement('style');
+    style.id = 'media-viewer-styles';
+    style.textContent = `
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        
+        .review-media-item:hover {
+            transform: scale(1.05);
+        }
+        
+        #mediaViewerModal button:hover:not(:disabled) {
+            background: white !important;
+            transform: scale(1.1);
+        }
+    `;
+    document.head.appendChild(style);
 }
+
+// function initializeCarousel(totalSlides) {
+//     let currentSlide = 0;
+//     const slides = document.querySelectorAll('.review-slide');
+//     const dots = document.querySelectorAll('.review-dot');
+    
+//     function showSlide(index) {
+//         slides.forEach((slide, i) => {
+//             slide.style.display = i === index ? 'block' : 'none';
+//         });
+//         dots.forEach((dot, i) => {
+//             dot.style.background = i === index ? '#8B4513' : '#e0d0b8';
+//         });
+//         currentSlide = index;
+//     }
+    
+//     function nextSlide() {
+//         const next = (currentSlide + 1) % totalSlides;
+//         showSlide(next);
+//     }
+    
+//     dots.forEach((dot, index) => {
+//         dot.addEventListener('click', () => {
+//             showSlide(index);
+//             clearInterval(reviewCarouselInterval);
+//             reviewCarouselInterval = setInterval(nextSlide, 5000);
+//         });
+//     });
+    
+//     if (reviewCarouselInterval) {
+//         clearInterval(reviewCarouselInterval);
+//     }
+//     reviewCarouselInterval = setInterval(nextSlide, 5000);
+// }
+
 
 function initializeCarousel(totalSlides) {
     let currentSlide = 0;
@@ -2235,6 +2528,27 @@ function getInitials(name) {
     if (parts.length >= 2) return parts[0][0] + parts[1][0];
     return name[0];
 }
+
+
+
+
+// function createStars(rating) {
+//     const fullStars = Math.floor(rating);
+//     const emptyStars = 5 - fullStars;
+//     return '★'.repeat(fullStars) + '☆'.repeat(emptyStars);
+// }
+
+// function formatDate(dateString) {
+//     const date = new Date(dateString);
+//     return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+// }
+
+// function getInitials(name) {
+//     if (!name || name === 'Anonymous') return 'A';
+//     const parts = name.split(' ');
+//     if (parts.length >= 2) return parts[0][0] + parts[1][0];
+//     return name[0];
+// }
 
 // =====================================================
 // CHECKOUT SYSTEM 
