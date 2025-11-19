@@ -51,10 +51,6 @@ export const logoutUser = async () => {
   await AsyncStorage.removeItem("userRole")
 }
 
-// === Registration ===
-export const registerBuyer = async (buyerData: any) => apiCall("/register_buyer.php", "POST", buyerData)
-export const registerSeller = async (sellerData: any) => apiCall("/register_seller.php", "POST", sellerData)
-
 // === Dashboard & Data ===
 export const getDashboardData = async () => apiCall("/dashboard.php", "GET")
 export const getSubscriptionData = async () => apiCall("/subscription_data.php", "GET")
@@ -182,6 +178,99 @@ export const getStatistics = async (month?: string) => {
     throw error; // rethrow so calling code can handle it
   }
 };
+
+export const fetchStatisticsWithDateRange = async (
+  startDate: string,
+  endDate: string
+) => {
+  try {
+    const userDataStr = await AsyncStorage.getItem("userData")
+    if (!userDataStr) throw new Error("User not logged in")
+
+    const userObj = JSON.parse(userDataStr)
+    const userId = userObj.user_id ?? userObj.id
+
+    const response = await fetch("http://192.168.1.10:8000/API/stats.php", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        start_date: startDate,
+        end_date: endDate,
+      }),
+    })
+
+    if (!response.ok) throw new Error("Failed to fetch statistics")
+    return await response.json()
+  } catch (error) {
+    console.error("Error fetching statistics:", error)
+    throw error
+  }
+}
+
+export const fetchRecentSales = async (startDate: string, endDate: string) => {
+  try {
+    const userDataStr = await AsyncStorage.getItem("userData")
+    if (!userDataStr) throw new Error("User not logged in")
+
+    const userObj = JSON.parse(userDataStr)
+    const userId = userObj.user_id ?? userObj.id
+
+    const response = await fetch("http://192.168.1.10:8000/API/recent_sales.php", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        start_date: startDate,
+        end_date: endDate,
+      }),
+    })
+
+    if (!response.ok) throw new Error("Failed to fetch recent sales")
+    return await response.json()
+  } catch (error) {
+    console.error("Error fetching recent sales:", error)
+    throw error
+  }
+}
+
+export const fetchItemSalesSummary = async (
+  startDate: string,
+  endDate: string
+) => {
+  try {
+    const userDataStr = await AsyncStorage.getItem("userData")
+    if (!userDataStr) throw new Error("User not logged in")
+
+    const userObj = JSON.parse(userDataStr)
+    const userId = userObj.user_id ?? userObj.id
+
+    const response = await fetch("http://192.168.1.10:8000/API/item_summary.php", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        start_date: startDate,
+        end_date: endDate,
+      }),
+    })
+
+    if (!response.ok) throw new Error("Failed to fetch item summary")
+    return await response.json()
+  } catch (error) {
+    console.error("Error fetching item summary:", error)
+    throw error
+  }
+}
 
 // === Pickup & Latest Orders ===
 export const getPickupOrders = async (userId: number) =>
