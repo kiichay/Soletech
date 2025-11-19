@@ -128,7 +128,7 @@ unset($_SESSION['success']);
 
         link.onclick = (e) => {
             e.preventDefault();
-            modal.style.display = "block";
+            modal.style.display = "flex";
         };
         closeBtn.onclick = () => {
             modal.style.display = "none";
