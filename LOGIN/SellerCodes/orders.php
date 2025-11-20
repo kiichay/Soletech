@@ -344,6 +344,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $checkDelivery->execute([$checkout_id]);
                     $existingDelivery = $checkDelivery->fetch(PDO::FETCH_ASSOC);
 
+                    $delivery_id = $existingDelivery['delivery_id'];
+
                     if (!isset($seller_id)) {
                         // fallback: if you have $seller_Id (camel), set $seller_id to it
                         if (isset($seller_Id)) $seller_id = $seller_Id;
@@ -391,6 +393,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             $insertDelivery = $conn->prepare("INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) VALUES (?, ?, ?, ?, ?)");
                             $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, 'Pending', null]);
                         }
+                    } else{
+                        $insertDelivery = $conn->prepare("UPDATE deliveries SET delivery_status = ? WHERE seller_id = ? AND delivery_id = ?");
+                        $insertDelivery->execute(['Pending',$seller_id, $delivery_id]);
                     }
 
                     // 4) Create buyer notifications (guard against duplicates)
