@@ -339,13 +339,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $buyerIdFromCheckout = isset($checkoutRow['buyer_id']) ? $checkoutRow['buyer_id'] : null;
                     }
 
-                    // 3) Prevent duplicate delivery row: fetch existing delivery (use fetch instead of rowCount for portability)
-                    $checkDelivery = $conn->prepare("SELECT delivery_id FROM deliveries WHERE checkout_id = ? LIMIT 1");
-                    $checkDelivery->execute([$checkout_id]);
-                    $existingDelivery = $checkDelivery->fetch(PDO::FETCH_ASSOC);
-
-                    $delivery_id = $existingDelivery['delivery_id'];
-
                     if (!isset($seller_id)) {
                         // fallback: if you have $seller_Id (camel), set $seller_id to it
                         if (isset($seller_Id)) $seller_id = $seller_Id;
@@ -384,19 +377,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         }
                     }
 
-                    if (!$existingDelivery) {
-                        // decide initial delivery_status based on payment method
-                        if (in_array($paymentMethod, ['gcash-pickup', 'cash-pickup'])) {
-                            $insertDelivery = $conn->prepare("INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) VALUES (?, ?, ?, ?, ?)");
-                            $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, 'Pickup Pending', null]);
+                        $checkDelivery = $conn->prepare("SELECT delivery_id FROM deliveries WHERE checkout_id = ? LIMIT 1");
+                        $checkDelivery->execute([$checkout_id]);
+                        $existingDelivery = $checkDelivery->fetch(PDO::FETCH_ASSOC);
+
+                        // Extract delivery_id safely
+                        $delivery_id = $existingDelivery ? $existingDelivery['delivery_id'] : null;
+
+                        // Insert or update
+                        if (!$existingDelivery) {
+                            if (in_array($paymentMethod, ['gcash-pickup', 'cash-pickup'])) {
+                                $insertDelivery = $conn->prepare("
+                                    INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) 
+                                    VALUES (?, ?, ?, 'Pickup Pending', ?)
+                                ");
+                                $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
+                            } else {
+                                $insertDelivery = $conn->prepare("
+                                    INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) 
+                                    VALUES (?, ?, ?, 'Pending', ?)
+                                ");
+                                $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
+                            }
                         } else {
-                            $insertDelivery = $conn->prepare("INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) VALUES (?, ?, ?, ?, ?)");
-                            $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, 'Pending', null]);
+                            $updateDelivery = $conn->prepare("
+                                UPDATE deliveries 
+                                SET delivery_status = 'Pending' 
+                                WHERE seller_id = ? AND delivery_id = ?
+                            ");
+                            $updateDelivery->execute([$seller_id, $delivery_id]);
                         }
-                    } else{
-                        $insertDelivery = $conn->prepare("UPDATE deliveries SET delivery_status = ? WHERE seller_id = ? AND delivery_id = ?");
-                        $insertDelivery->execute(['Pending',$seller_id, $delivery_id]);
-                    }
+
 
                     // 4) Create buyer notifications (guard against duplicates)
                     if ($checkoutRow && $buyerIdFromCheckout) {

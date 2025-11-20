@@ -874,12 +874,14 @@ $msgStmt->close();
                 confirmBtn.style.display = "inline-block";
                 cancelBtn.style.display = "inline-block";
             } else if ((currentStatus || "").toLowerCase() === "cancelled") {
-                if (Number(currentDelivery.retrieved) !== 1) {
+                if (Number(currentDelivery.retrieved) === 1) {
                     detailsHTML += `
                     <div class="detail-row"><span class="detail-label">Retrieved:</span> <span>${yesRetrieved}</span></div>`;
                     cancelBtn.style.display = "none";
                     confirmBtn.style.display = "none";
                 } else {
+                    detailsHTML += `
+                    <div class="detail-row"><span class="detail-label">Retrieved:</span> <span>${yesRetrieved}</span></div>`;
                     confirmBtn.textContent = "Retrieve";
                     confirmBtn.disabled = false;
                     confirmBtn.onclick = () => updateDeliveryStatus("retrieve");
