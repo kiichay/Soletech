@@ -7,6 +7,9 @@ let currentOrderData = {};
 let ordersData = {};
 let selectedCancelReason = '';
 
+let isEditingRating = false;
+let existingFeedbackData = null;
+
 // Reorder system variables
 let currentReorderProduct = null;
 let currentReorderImageIndex = 0;
@@ -595,10 +598,18 @@ function openCheckoutModal(orderId) {
             <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Upload Receipt</button>
             <button class="btn btn-received" onclick="markAsReceived()">Received</button>`;
     } else if (status === 'completed-order') {
-        modalActions.innerHTML = `
-            <button class="btn btn-rate" onclick="openRatingModal()">Rate</button>
-            <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
-        `;
+        // Check if feedback already exists
+        if (orderData.has_feedback == 1) {
+            modalActions.innerHTML = `
+                <button class="btn btn-edit-rating" onclick="editRating()">✏️ Edit Rating</button>
+                <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
+            `;
+        } else {
+            modalActions.innerHTML = `
+                <button class="btn btn-rate" onclick="openRatingModal()">Rate</button>
+                <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
+            `;
+        }
     } else if (status === 'cancelled') {
         modalActions.innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
     } else {
@@ -1072,6 +1083,21 @@ function openRatingModal() {
 function closeRatingModal() {
     document.getElementById('ratingModal').classList.remove('show');
     document.body.style.overflow = 'auto';
+
+    // Reset edit state
+    isEditingRating = false;
+    existingFeedbackData = null;
+    
+    // Reset modal title and button text
+    const modalTitle = document.querySelector('#ratingModal .modal-title');
+    if (modalTitle) {
+        modalTitle.textContent = 'Rate Your Order';
+    }
+    
+    const submitBtn = document.querySelector('.btn-rate');
+    if (submitBtn) {
+        submitBtn.textContent = 'Submit Rating';
+  }
 }
 
 
@@ -1126,7 +1152,6 @@ function updateStarDisplay(rating) {
 }
 
 // Submit rating to server
-// Submit rating to server
 function submitRating() {
     const comment = document.getElementById('rating-comment').value;
 
@@ -1139,7 +1164,8 @@ function submitRating() {
         checkout_id: currentOrderId,
         rating: currentRating,
         comment: comment,
-        media_count: ratingMediaFiles.length
+        media_count: ratingMediaFiles.length,
+        is_edit: isEditingRating  // ✅ NEW
     });
 
     // 📦 Use FormData
@@ -1147,6 +1173,7 @@ function submitRating() {
     formData.append('checkout_id', currentOrderId);
     formData.append('rating', currentRating);
     formData.append('comment', comment);
+     formData.append('is_edit', isEditingRating ? 'true' : 'false');  // NEW
     
     // 📷 Append media files from global array (NOT from input)
     if (ratingMediaFiles && ratingMediaFiles.length > 0) {
@@ -1161,7 +1188,8 @@ function submitRating() {
     const originalText = submitBtn?.textContent || '';
     if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Submitting...';
+        submitBtn.textContent = isEditingRating ? 'Updating...' : 'Submitting...';  // UPDATED
+        // submitBtn.textContent = 'Submitting...';
     }
 
     // 📤 Send FormData
@@ -1171,20 +1199,25 @@ function submitRating() {
     })
         .then(response => response.json())
         .then(data => {
-            console.log('Response data:', data);
-            if (data.success) {
-                showToast('Thank you for your feedback!', 'success');
+        console.log('Response data:', data);
+        if (data.success) {
+            // Show different toast style for edit vs new
+            const toastType = (data.data && data.data.is_edit) ? 'info' : 'success';
+            showToast(data.message, toastType);
 
-                // Update the order's has_feedback status
-                if (ordersData[currentOrderId]) {
-                    ordersData[currentOrderId].has_feedback = 1;
-                }
+            // Update the order's has_feedback status
+            if (ordersData[currentOrderId]) {
+                ordersData[currentOrderId].has_feedback = 1;
+            }
 
-                // Reset media files
-                ratingMediaFiles = [];
+            // Reset media files
+            ratingMediaFiles = [];
+            isEditingRating = false;
+            existingFeedbackData = null;
 
-                closeRatingModal();
-                fetchOrders('completed');
+            closeRatingModal();
+            fetchOrders('completed');
+        
             } else {
                 showToast('Failed to submit rating: ' + data.message, 'error');
             }
@@ -1198,8 +1231,13 @@ function submitRating() {
                 submitBtn.disabled = false;
                 submitBtn.textContent = originalText || 'Submit Rating';
             }
+             // Reset edit state
+            isEditingRating = false;
+            existingFeedbackData = null;
         });
 }
+
+
 
 // Show notification message
 function showToast(message, type = 'success') {
@@ -1680,6 +1718,13 @@ function updateReorderImages() {
         const imageUrl = currentReorderImageArray[currentReorderImageIndex] || './assets/images/placeholder-image.jpg';
         mainImg.src = imageUrl;
         mainImg.alt = currentReorderProduct.name;
+        
+        // image clickable for fullscreen view
+        mainImg.style.cursor = 'zoom-in';
+        mainImg.onclick = function () {
+            openReorderImageViewer(currentReorderImageArray, currentReorderImageIndex);
+        };
+        
         mainImg.onerror = function () {
             console.warn('❌ Image failed to load:', this.src);
             this.src = './assets/images/placeholder-image.jpg';
@@ -1709,6 +1754,153 @@ function updateReorderImages() {
         });
     }
 }
+
+// =====================================================
+// REORDER PRODUCT IMAGE VIEWER (FULLSCREEN)
+// =====================================================
+
+/**
+ * Open fullscreen image viewer for reorder product images
+ */
+function openReorderImageViewer(images, startIndex = 0) {
+    if (!images || images.length === 0) {
+        showToast('No images available', 'info');
+        return;
+    }
+
+    // Prevent duplicate modals
+    if (document.getElementById('reorderImageViewerModal')) return;
+
+    let currentViewerIndex = startIndex;
+
+    // Create modal backdrop
+    const modal = document.createElement('div');
+    modal.id = 'reorderImageViewerModal';
+    modal.style.cssText = `
+        position: fixed; 
+        top: 0; 
+        left: 0; 
+        width: 100vw; 
+        height: 100vh;
+        background: rgba(0,0,0,0.95); 
+        z-index: 100003; 
+        display: flex;
+        align-items: center; 
+        justify-content: center; 
+        padding: 20px;
+        animation: fadeIn 0.3s ease;
+    `;
+
+    function renderReorderImage() {
+        const currentImage = images[currentViewerIndex] || './assets/images/placeholder-image.jpg';
+
+        // Navigation buttons (only if multiple images)
+        const navButtons = images.length > 1 ? `
+            <button onclick="window.changeReorderImageViewer(-1)" 
+                    style="position: absolute; left: 20px; top: 50%; transform: translateY(-50%);
+                           background: rgba(255,255,255,0.95); border: none; width: 50px; height: 50px;
+                           border-radius: 50%; cursor: pointer; font-size: 24px; color: #333;
+                           display: ${currentViewerIndex > 0 ? 'flex' : 'none'};
+                           align-items: center; justify-content: center;
+                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); 
+                           transition: all 0.3s;
+                           font-weight: bold;"
+                    onmouseover="this.style.background='white'; this.style.transform='translateY(-50%) scale(1.1)'"
+                    onmouseout="this.style.background='rgba(255,255,255,0.95)'; this.style.transform='translateY(-50%) scale(1)'">
+                ‹
+            </button>
+            <button onclick="window.changeReorderImageViewer(1)" 
+                    style="position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+                           background: rgba(255,255,255,0.95); border: none; width: 50px; height: 50px;
+                           border-radius: 50%; cursor: pointer; font-size: 24px; color: #333;
+                           display: ${currentViewerIndex < images.length - 1 ? 'flex' : 'none'};
+                           align-items: center; justify-content: center;
+                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); 
+                           transition: all 0.3s;
+                           font-weight: bold;"
+                    onmouseover="this.style.background='white'; this.style.transform='translateY(-50%) scale(1.1)'"
+                    onmouseout="this.style.background='rgba(255,255,255,0.95)'; this.style.transform='translateY(-50%) scale(1)'">
+                ›
+            </button>
+            <div style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+                       color: white; background: rgba(0,0,0,0.7); padding: 8px 16px; 
+                       border-radius: 20px; font-size: 14px; font-weight: 500;
+                       box-shadow: 0 2px 8px rgba(0,0,0,0.3);">
+                ${currentViewerIndex + 1} / ${images.length}
+            </div>
+        ` : '';
+
+        modal.innerHTML = `
+            <button onclick="window.closeReorderImageViewer()" 
+                    style="position: absolute; top: 20px; right: 20px; 
+                           background: rgba(255,255,255,0.95); border: none; 
+                           width: 45px; height: 45px; border-radius: 50%; cursor: pointer;
+                           font-size: 24px; color: #333; z-index: 10;
+                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); 
+                           transition: all 0.3s;
+                           display: flex; align-items: center; justify-content: center;
+                           font-weight: bold;"
+                    onmouseover="this.style.background='white'; this.style.transform='scale(1.1) rotate(90deg)'"
+                    onmouseout="this.style.background='rgba(255,255,255,0.95)'; this.style.transform='scale(1) rotate(0deg)'">
+                ✕
+            </button>
+            
+            <img src="${currentImage}" 
+                 style="max-width: 90vw; max-height: 90vh; object-fit: contain; 
+                       border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+                       animation: zoomIn 0.3s ease;"
+                 alt="${currentReorderProduct?.name || 'Product Image'}"
+                 onerror="this.src='./assets/images/placeholder-image.jpg';">
+            
+            ${navButtons}
+        `;
+    }
+
+    // Change image function
+    window.changeReorderImageViewer = function(direction) {
+        currentViewerIndex += direction;
+        if (currentViewerIndex < 0) currentViewerIndex = 0;
+        if (currentViewerIndex >= images.length) currentViewerIndex = images.length - 1;
+        renderReorderImage();
+    };
+
+    // Close viewer function
+    window.closeReorderImageViewer = function() {
+        modal.style.animation = 'fadeOut 0.3s ease';
+        setTimeout(() => {
+            modal.remove();
+            delete window.changeReorderImageViewer;
+            delete window.closeReorderImageViewer;
+            // Keep reorder modal scroll locked
+            document.body.style.overflow = 'hidden';
+        }, 300);
+    };
+
+    renderReorderImage();
+    document.body.appendChild(modal);
+    document.body.style.overflow = 'hidden';
+
+    // Close on background click
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) window.closeReorderImageViewer();
+    });
+
+    // Keyboard controls
+    const handleKeyboard = function(e) {
+        if (e.key === 'Escape') {
+            window.closeReorderImageViewer();
+            document.removeEventListener('keydown', handleKeyboard);
+        } else if (e.key === 'ArrowLeft' && currentViewerIndex > 0) {
+            window.changeReorderImageViewer(-1);
+        } else if (e.key === 'ArrowRight' && currentViewerIndex < images.length - 1) {
+            window.changeReorderImageViewer(1);
+        }
+    };
+    document.addEventListener('keydown', handleKeyboard);
+}
+
+// Export to window
+window.openReorderImageViewer = openReorderImageViewer;
 
 // Previous image navigation
 window.previousReorderImage = function () {
