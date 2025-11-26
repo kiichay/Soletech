@@ -2707,25 +2707,27 @@ background-color: #9b724c;
 
 /* ===== EDIT RATING BUTTON ===== */
 .btn-edit-rating {
-    background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+    background: #4b341e;
     color: white;
+    box-shadow: 0 4px 15px rgba(75, 52, 30, 0.3);
     border: none;
-    padding: 10px 20px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 14px;
+    padding: 12px 18px;
+    border-radius: 12px;
+    font-size: 1rem;
     font-weight: 600;
+    cursor: pointer;
     transition: all 0.3s ease;
-    box-shadow: 0 2px 8px rgba(255, 152, 0, 0.2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 .btn-edit-rating:hover {
-    background: linear-gradient(135deg, #f57c00 0%, #e65100 100%);
+    background: #3e2a1f;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(255, 152, 0, 0.4);
+    box-shadow: 0 6px 20px rgba(75, 52, 30, 0. 4);
 }
 
 .btn-edit-rating:active {
     transform: translateY(0);
-    box-shadow: 0 2px 6px rgba(255, 152, 0, 0.3);
+    box-shadow: 0 4px 15px rgba(75, 52, 30, 0.3);
 }

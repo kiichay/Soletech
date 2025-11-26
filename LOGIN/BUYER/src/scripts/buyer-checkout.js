@@ -62,7 +62,8 @@ function fetchOrders(status) {
         container.innerHTML = '<div class="loading">Loading orders...</div>';
     }
 
-    fetch('./Backend/fetch-checkoutOrders.php?status=' + status, {
+    // Return the fetch promise so we can use . then() when calling it
+    return fetch('./Backend/fetch-checkoutOrders.php? status=' + status, {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' }
     })
@@ -74,30 +75,29 @@ function fetchOrders(status) {
             console.log(`Fetch response for ${status}:`, data);
 
             if (data.success) {
-                // Store all orders for this status
                 allOrdersData[status] = data.orders;
-                ordersData = { ...ordersData, ...data.orders };
+                ordersData = { ...ordersData, ...data. orders };
                 
-                // Calculate total pages
                 const orderCount = Object.keys(data.orders).length;
                 totalPages[status] = Math.ceil(orderCount / ITEMS_PER_PAGE);
-                
-                // Reset to page 1
                 currentPage[status] = 1;
                 
-                // Render first page
                 renderOrders(status);
+                
+                return data; // Return the data
             } else {
                 if (container) {
                     container.innerHTML = `<div class="error-message">${data.message || 'Failed to load orders'}</div>`;
                 }
+                throw new Error(data.message || 'Failed to load orders');
             }
         })
         .catch(error => {
             console.error('Error fetching orders:', error);
             if (container) {
-                container.innerHTML = '<div class="error-message">Error loading orders. Please try again later.</div>';
+                container.innerHTML = '<div class="error-message">Error loading orders.  Please try again later.</div>';
             }
+            throw error;
         });
 }
 // Display orders on page
@@ -176,7 +176,7 @@ function renderOrders(status) {
             ? `Multiple Items - ${order.items.length} Products`
             : order.items[0].product_name;
             
-        // ✅ Shipping fee line
+        // Shipping fee line
         const shipping = document.createElement('p');
         shipping.className = 'shipping-fee';
         shipping.textContent = `Shipping Fee: ₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, {
@@ -492,7 +492,7 @@ function openCheckoutModal(orderId) {
                     ${item.product_brand ? `<div class="product-item-details">${item.product_brand}</div>` : ''}
                     <div class="product-item-details">
                         ${item.selected_size ? `Size: ${item.selected_size}` : ''} 
-                        ${item.selected_color ? `Color: ${item.selected_color.split('|')[0]}` : ''}
+                        ${item. selected_color ? `Color: ${item.selected_color. split('|')[0]}` : ''}
                     </div>
                     ${item.general_customization ? `<div class="product-item-details">Customization: ${item.general_customization}</div>` : ''}
                     <div class="product-item-quantity">Qty: ${item.quantity}x</div>
@@ -522,9 +522,9 @@ function openCheckoutModal(orderId) {
             ` : ''}
             <div class="product-detail-item">
                 <span class="detail-label">Payment Method:</span>
-                <span class="detail-value">${orderData.payment_method.toUpperCase()}</span>
+                <span class="detail-value">${orderData.payment_method. toUpperCase()}</span>
             </div>
-            ${(orderData.payment_method.toLowerCase() === 'gcash-pickup' || orderData.payment_method.toLowerCase() === 'cash-pickup') ? `
+            ${(orderData.payment_method. toLowerCase() === 'gcash-pickup' || orderData.payment_method.toLowerCase() === 'cash-pickup') ? `
                 <div class="product-detail-item">
                     <span class="detail-label">Seller Infos:</span>
                     <span class="detail-value">${orderData.pickup_location || 'N/A'}</span>
@@ -532,7 +532,7 @@ function openCheckoutModal(orderId) {
             ` : ''}
             ${orderData.receipt_image ? `
                 <div class="product-detail-item">
-                   <button class="detail-label" style="background: #635942ff; padding= 30px; color: #f1edecff; width: 120px; border-radius: 5px;" onclick="payReceipt()">Show Receipt</button>
+                   <button class="detail-label" style="background: #635942ff; padding: 30px; color: #f1edecff; width: 120px; border-radius: 5px;" onclick="payReceipt()">Show Receipt</button>
                 </div>
             ` : ''}
             ${orderData.customization_fee && parseFloat(orderData.customization_fee) > 0 ? `
@@ -565,7 +565,7 @@ function openCheckoutModal(orderId) {
                 </div>
     `;
 
-    if (orderData.status.toLowerCase() === 'cancelled' && orderData.decline_reason) {
+    if (orderData.status. toLowerCase() === 'cancelled' && orderData.decline_reason) {
         modalContent += `
             <div class="product-detail-item decline-reason">
                 <span class="detail-label">Decline Reason:</span>
@@ -598,10 +598,22 @@ function openCheckoutModal(orderId) {
             <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Upload Receipt</button>
             <button class="btn btn-received" onclick="markAsReceived()">Received</button>`;
     } else if (status === 'completed-order') {
-        // Check if feedback already exists
-        if (orderData.has_feedback == 1) {
+        // Check has_feedback properly 
+        const hasFeedback = orderData.has_feedback == 1 || 
+                           orderData.has_feedback === 1 || 
+                           orderData.has_feedback === '1';
+        
+        console.log('🔍 Order feedback status:', {
+            checkout_id: orderData.checkout_id,
+            has_feedback: orderData.has_feedback,
+            has_feedback_type: typeof orderData.has_feedback,
+            hasFeedback: hasFeedback
+        });
+        
+        // Show Edit Rating button if already rated, Rate button if not
+        if (hasFeedback) {
             modalActions.innerHTML = `
-                <button class="btn btn-edit-rating" onclick="editRating()">✏️ Edit Rating</button>
+                <button class="btn btn-edit-rating" onclick="editRating()">Edit Rating</button>
                 <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
             `;
         } else {
@@ -611,7 +623,7 @@ function openCheckoutModal(orderId) {
             `;
         }
     } else if (status === 'cancelled') {
-        modalActions.innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
+        modalActions. innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
     } else {
         modalActions.innerHTML = '';
         console.warn('Unknown status:', orderData.status);
@@ -1069,7 +1081,7 @@ function openRatingModal() {
     });
     document.getElementById('rating-comment').value = '';
     
-    // 📷 NEW: Reset file input and preview
+    // Reset file input and preview
     const fileInput = document.getElementById('ratingMediaInput');
     const previewContainer = document.getElementById('ratingMediaPreview');
     if (fileInput) fileInput.value = '';
@@ -1097,9 +1109,153 @@ function closeRatingModal() {
     const submitBtn = document.querySelector('.btn-rate');
     if (submitBtn) {
         submitBtn.textContent = 'Submit Rating';
-  }
+        submitBtn.removeAttribute('data-editing');
+    }
 }
 
+// Edit existing rating
+window.editRating = function() {
+    if (!currentOrderId) {
+        showToast('No order selected', 'error');
+        return;
+    }
+    
+    console.log('📝 Editing rating for order:', currentOrderId);
+    
+    // Set edit mode BEFORE any async operations
+    isEditingRating = true;
+    
+    // Fetch existing feedback
+    fetch(`./Backend/get-existing-feedback.php?checkout_id=${currentOrderId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.feedback) {
+                existingFeedbackData = data.feedback;
+                
+                console.log('📋 Existing feedback loaded:', existingFeedbackData);
+                
+                // Close checkout modal first
+                closeCheckoutModal();
+                
+                // Open rating modal
+                document.getElementById('ratingModal').classList.add('show');
+                document.body.style.overflow = 'hidden';
+                
+                // Change modal title and button text
+                const modalTitle = document.querySelector('#ratingModal .modal-title');
+                if (modalTitle) {
+                    modalTitle.textContent = 'Update your Rating';
+                }
+                
+                const submitBtn = document.querySelector('.btn-rate');
+                if (submitBtn) {
+                    submitBtn.textContent = 'Update Rating';
+                    submitBtn.setAttribute('data-editing', 'true');
+                }
+                
+                // Pre-fill rating stars
+                if (data.feedback.rating) {
+                    currentRating = Math.floor(data.feedback.rating);
+                    updateStarDisplay(currentRating);
+                }
+                
+                // Pre-fill review text
+                const commentBox = document.getElementById('rating-comment');
+                if (commentBox && data.feedback.review) {
+                    commentBox.value = data.feedback.review;
+                }
+                
+                // Don't convert to File objects, just display URLs             
+                // Display existing media as image/video previews (NOT as Files)
+                const previewContainer = document.getElementById('ratingMediaPreview');
+                if (previewContainer && data.feedback.media && data.feedback.media.length > 0) {
+                    previewContainer.innerHTML = ''; // Clear first
+                    
+                    data.feedback.media.forEach((item, index) => {
+                        const previewItem = document.createElement('div');
+                        previewItem.className = 'rating-media-preview-item existing-media';
+                        previewItem.setAttribute('data-existing-path', item.path);
+                        previewItem.style.cssText = `
+                            position: relative; 
+                            width: 90px; 
+                            height: 90px; 
+                            border-radius: 8px; 
+                            overflow: hidden; 
+                            border: 2px solid #8B4513;
+                            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                        `;
+                        
+                        const mediaUrl = './' + item.path;
+                        
+                        if (item.type === 'image') {
+                            previewItem.innerHTML = `
+                                <img src="${mediaUrl}" 
+                                     style="width: 100%; height: 100%; object-fit: cover;"
+                                     alt="Existing media ${index + 1}"
+                                     onerror="this.parentElement.innerHTML='<div style=\\'display:flex;align-items:center;justify-content:center;height:100%;color:#999;font-size:10px;\\'>Failed</div>'">
+                                <button onclick="removeExistingMedia(this)" 
+                                        class="remove-media-btn"
+                                        style="position: absolute; top: 4px; right: 4px; 
+                                               background: rgba(220, 53, 69, 0.9); color: white; 
+                                               border: none; border-radius: 50%; width: 24px; 
+                                               height: 24px; cursor: pointer; font-size: 14px;
+                                               font-weight: bold; display: flex; align-items: center;
+                                               justify-content: center; transition: all 0.2s;"
+                                        onmouseover="this.style.background='rgba(220, 53, 69, 1)'; this.style.transform='scale(1.1)'"
+                                        onmouseout="this.style.background='rgba(220, 53, 69, 0.9)'; this.style.transform='scale(1)'">×</button>
+                            `;
+                        } else if (item.type === 'video') {
+                            previewItem.innerHTML = `
+                                <video style="width: 100%; height: 100%; object-fit: cover;" muted>
+                                    <source src="${mediaUrl}" type="video/mp4">
+                                </video>
+                                <div style="position: absolute; top: 50%; left: 50%; 
+                                           transform: translate(-50%, -50%); color: white; 
+                                           font-size: 28px; text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+                                           pointer-events: none;">▶</div>
+                                <button onclick="removeExistingMedia(this)" 
+                                        class="remove-media-btn"
+                                        style="position: absolute; top: 4px; right: 4px; 
+                                               background: rgba(220, 53, 69, 0.9); color: white; 
+                                               border: none; border-radius: 50%; width: 24px; 
+                                               height: 24px; cursor: pointer; font-size: 14px;
+                                               font-weight: bold; display: flex; align-items: center;
+                                               justify-content: center; transition: all 0.2s;"
+                                        onmouseover="this.style.background='rgba(220, 53, 69, 1)'; this.style.transform='scale(1.1)'"
+                                        onmouseout="this.style.background='rgba(220, 53, 69, 0.9)'; this.style.transform='scale(1)'">×</button>
+                            `;
+                        }
+                        
+                        previewContainer.appendChild(previewItem);
+                    });
+                } else if (previewContainer) {
+                    previewContainer.innerHTML = ''; // Clear if no media
+                }
+                
+                // Initialize file preview handlers (for NEW uploads)
+                initializeRatingMediaPreview();
+                
+                console.log('✅ Rating modal opened in EDIT mode');
+            } else {
+                showToast('Failed to load existing rating', 'error');
+                isEditingRating = false;
+            }
+        })
+        .catch(error => {
+            console.error('Error loading rating:', error);
+            showToast('Error loading rating data', 'error');
+            isEditingRating = false;
+        });
+};
+
+// Function to remove existing media (mark for deletion)
+window.removeExistingMedia = function(button) {
+    const previewItem = button.closest('.rating-media-preview-item');
+    if (previewItem) {
+        previewItem.remove();
+        // showToast('Existing media removed', 'info');
+    }
+};
 
 // Handle star clicks
 document.querySelectorAll('.star').forEach(star => {
@@ -1160,90 +1316,168 @@ function submitRating() {
         return;
     }
 
-    console.log('Submitting rating:', {
+    // Get the actual current order data
+    const currentOrder = ordersData[currentOrderId];
+    
+    // Check has_feedback as number (1), string ("1"), or boolean (true)
+    const hasFeedbackInData = currentOrder?. has_feedback == 1 || 
+                              currentOrder?.has_feedback === 1 || 
+                              currentOrder?.has_feedback === '1';
+    
+    const isActuallyEditing = isEditingRating || 
+                              (existingFeedbackData !== null) || 
+                              hasFeedbackInData;
+
+    // DETECT CHANGES IF EDITING
+    if (isActuallyEditing && existingFeedbackData) {
+        const hasRatingChanged = currentRating !== Math.floor(existingFeedbackData.rating);
+        const hasReviewChanged = comment. trim() !== (existingFeedbackData.review || ''). trim();
+        
+        // Check if media changed
+        const existingMediaPaths = [];
+        document.querySelectorAll('.rating-media-preview-item.existing-media').forEach(item => {
+            const path = item.getAttribute('data-existing-path');
+            if (path) existingMediaPaths.push(path);
+        });
+        
+        const originalMediaPaths = (existingFeedbackData.media || []).map(m => m.path);
+        const hasMediaRemoved = originalMediaPaths.length !== existingMediaPaths.length;
+        const hasNewMedia = ratingMediaFiles.length > 0;
+        
+        const hasAnyChanges = hasRatingChanged || hasReviewChanged || hasMediaRemoved || hasNewMedia;
+        
+        // IF NO CHANGES, JUST CLOSE MODAL
+        if (! hasAnyChanges) {
+            showToast('No changes detected', 'info');
+            setTimeout(() => closeRatingModal(), 1000);
+            return;
+        }
+    }
+
+    // debug
+    console.log('📝 Submitting rating:', {
         checkout_id: currentOrderId,
         rating: currentRating,
         comment: comment,
         media_count: ratingMediaFiles.length,
-        is_edit: isEditingRating  // ✅ NEW
+        is_edit: isActuallyEditing,
+        '---DEBUG---': '---',
+        isEditingRating: isEditingRating,
+        existingFeedbackData: existingFeedbackData,
+        currentOrder: currentOrder,
+        has_feedback_value: currentOrder?.has_feedback,
+        has_feedback_type: typeof currentOrder?.has_feedback,
+        hasFeedbackInData: hasFeedbackInData,
+        '🎯 WILL_SEND_TO_BACKEND': isActuallyEditing ?  'EDIT MODE' : 'NEW MODE'
     });
 
-    // 📦 Use FormData
+    // Use FormData
     const formData = new FormData();
     formData.append('checkout_id', currentOrderId);
     formData.append('rating', currentRating);
     formData.append('comment', comment);
-     formData.append('is_edit', isEditingRating ? 'true' : 'false');  // NEW
+    formData.append('is_edit', isActuallyEditing ?  'true' : 'false');
     
-    // 📷 Append media files from global array (NOT from input)
+    // Collect existing media paths (ones that weren't removed)
+    const existingMediaPaths = [];
+    document.querySelectorAll('.rating-media-preview-item.existing-media'). forEach(item => {
+        const path = item.getAttribute('data-existing-path');
+        if (path) existingMediaPaths. push(path);
+    });
+
+    // Send existing media paths to keep
+    if (existingMediaPaths.length > 0) {
+        formData.append('existing_media', JSON.stringify(existingMediaPaths));
+    }
+
+    // Append media files
     if (ratingMediaFiles && ratingMediaFiles.length > 0) {
         for (let i = 0; i < ratingMediaFiles.length; i++) {
-            formData.append('media[]', ratingMediaFiles[i]);
+            formData. append('media[]', ratingMediaFiles[i]);
         }
         console.log(`📎 Attaching ${ratingMediaFiles.length} files`);
     }
 
     // Disable submit button
     const submitBtn = document.querySelector('.btn-rate');
-    const originalText = submitBtn?.textContent || '';
+    const originalText = submitBtn?. textContent || '';
     if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = isEditingRating ? 'Updating...' : 'Submitting...';  // UPDATED
-        // submitBtn.textContent = 'Submitting...';
+        submitBtn. disabled = true;
+        submitBtn.textContent = isActuallyEditing ? 'Updating...' : 'Submitting...';
     }
 
-    // 📤 Send FormData
+    // Send FormData
     fetch('./Backend/submit-rating.php', {
         method: 'POST',
         body: formData
     })
         .then(response => response.json())
         .then(data => {
-        console.log('Response data:', data);
-        if (data.success) {
-            // Show different toast style for edit vs new
-            const toastType = (data.data && data.data.is_edit) ? 'info' : 'success';
-            showToast(data.message, toastType);
-
-            // Update the order's has_feedback status
-            if (ordersData[currentOrderId]) {
-                ordersData[currentOrderId].has_feedback = 1;
+            console.log('✅ Response from backend:', data);
+            
+            if (data.data) {
+                console.log('🔍 Backend says:', {
+                    was_edit: data.data.is_edit,
+                    message: data.message,
+                    products_rated: data.data.products_rated
+                });
             }
+            
+            if (data.success) {
+                // Show correct message based on backend response
+                const message = data.data && data.data.is_edit ?  
+                    'Feedback updated successfully!' : 
+                    'Thank you for your feedback!';
+                const toastType = data.data && data.data.is_edit ? 'success' : 'success';
+                
+                showToast(message, toastType);
 
-            // Reset media files
-            ratingMediaFiles = [];
-            isEditingRating = false;
-            existingFeedbackData = null;
+                // Update has_feedback in ordersData
+                if (ordersData[currentOrderId]) {
+                    ordersData[currentOrderId].has_feedback = 1;
+                    console.log('✅ Updated ordersData[' + currentOrderId + ']. has_feedback = 1');
+                }
 
-            closeRatingModal();
-            fetchOrders('completed');
-        
+                // Update allOrdersData too
+                const status = currentOrder?.status?. toLowerCase() || 'completed';
+                const statusKey = status === 'completed-order' ? 'completed' : status;
+                if (allOrdersData[statusKey] && allOrdersData[statusKey][currentOrderId]) {
+                    allOrdersData[statusKey][currentOrderId].has_feedback = 1;
+                    console. log('✅ Updated allOrdersData[' + statusKey + '][' + currentOrderId + '].has_feedback = 1');
+                }
+
+                // Reset state
+                ratingMediaFiles = [];
+                isEditingRating = false;
+                existingFeedbackData = null;
+
+                closeRatingModal();
+                
+                // Refresh to get updated data from server
+                fetchOrders('completed'). then(() => {
+                    console.log('✅ Orders refreshed from server');
+                });
             } else {
                 showToast('Failed to submit rating: ' + data.message, 'error');
             }
         })
         .catch(error => {
-            console.error('Error submitting rating:', error);
-            showToast('Error submitting rating. Please try again later.', 'error');
+            console.error('❌ Error submitting rating:', error);
+            showToast('Error submitting rating.  Please try again later.', 'error');
         })
         .finally(() => {
             if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = originalText || 'Submit Rating';
             }
-             // Reset edit state
-            isEditingRating = false;
-            existingFeedbackData = null;
         });
 }
 
-
-
 // Show notification message
 function showToast(message, type = 'success') {
-    const existingToast = document.querySelector('.toast-notification');
+    const existingToast = document.querySelector('.toast-notification'); 
     if (existingToast) {
-        existingToast.remove();
+        existingToast. remove();
     }
 
     const toast = document.createElement('div');
@@ -1254,9 +1488,10 @@ function showToast(message, type = 'success') {
         error: { bg: '#dc3545', icon: '✕' },
         warning: { bg: '#ffc107', icon: '⚠' },
         info: { bg: '#17a2b8', icon: 'ℹ' }
+        // info: { bg: '#28a745', icon: '✓' }
     };
 
-    const color = colors[type] || colors.success;
+    const color = colors[type] || colors. success;
 
     toast.style.cssText = `
         position: fixed;
@@ -1282,10 +1517,10 @@ function showToast(message, type = 'success') {
         <span>${message}</span>
     `;
 
-    if (!document.querySelector('#toast-styles')) {
+    if (! document.querySelector('#toast-styles')) {  // ✅ FIXED: No space
         const style = document.createElement('style');
         style.id = 'toast-styles';
-        style.textContent = `
+        style. textContent = `
             @keyframes slideIn {
                 from {
                     transform: translateX(400px);
@@ -1308,13 +1543,13 @@ function showToast(message, type = 'success') {
                 }
             }
         `;
-        document.head.appendChild(style);
+        document.head. appendChild(style);
     }
 
     document.body.appendChild(toast);
 
     setTimeout(() => {
-        toast.style.animation = 'slideOut 0.3s ease-out';
+        toast.style.animation = 'slideOut 0. 3s ease-out';
         setTimeout(() => toast.remove(), 400);
     }, 4000);
 }

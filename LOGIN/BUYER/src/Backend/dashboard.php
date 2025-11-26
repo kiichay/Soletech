@@ -89,6 +89,8 @@ function buildProductQuery($type, $searchTerm = '') {
             
             -- Calculate average rating from feedbacks
             COALESCE(AVG(f.rating), 0) AS average_rating,
+
+            COUNT(DISTINCT f.feedback_id) AS total_reviews,
             
             -- Days since product was created
             DATEDIFF(NOW(), s.created_at) as days_since_created,
@@ -252,6 +254,9 @@ function prepareProductData($row) {
         'created_at' => $row['created_at'] ?? date('Y-m-d H:i:s'),
         'seller_id' => $row['seller_id'] ?? '',
         'average_rating' => $row['average_rating'] ?? '0',
+
+        'total_reviews' => $row['total_reviews'] ?? '0',
+
         'shoe_sold' => $row['shoe_sold'] ?? '0', 
         'total_sales_quantity' => $row['total_sales_quantity'] ?? '0',
         // Seller information

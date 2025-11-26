@@ -121,8 +121,13 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                         $allImages = getAllImages($productData['shoe_image']);
                         $firstImage = getFirstImage($productData['shoe_image']);
                         $sellerDisplayName = getSellerDisplayName($productData);
-                        $sellerFullName = getSellerFullName($productData);
+                        
+                        $averageRating = (float)($productData['average_rating'] ??  0);
+                        $totalReviews = (int)($productData['total_reviews'] ?? 0);
+                        $isNew = (strtotime($productData['created_at']) > strtotime('-7 days'));
+                        $showMostRated = ($averageRating >= 4.5 && $totalReviews >= 5);
                         ?>
+                        
 
                         <!-- Product Card -->
                         <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative"
@@ -133,6 +138,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                             data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
                             data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
                             data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
+                             data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
                             data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
                             data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
                             data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
@@ -148,14 +154,26 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                             data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
                             onclick="openProductModal(this)">
 
-                            <!-- FIRE BADGE HERE -->
+                            <!-- MOST RATED BADGE  -->
+                            <?php if ($showMostRated): ?>
+                                <div class="most-rated-badge">MOST RATED</div>
+                            <?php endif; ?>
+
+                            <!-- NEW BADGE (Stacked below if Most Rated exists, otherwise Top-Left) -->
+                            <?php if ($isNew && ! $showMostRated): ?>
+                                <div class="new-badge">NEW</div>
+                            <?php elseif ($isNew && $showMostRated): ?>
+                                <div class="new-badge-stacked">NEW</div>
+                            <?php endif; ?>
+
+                            <!-- FIRE BADGE -->
                             <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
                                 <div class="fire-badge">HOT</div>
                             <?php endif; ?>
 
                             <?php if ($isOnSale): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                    Sale <?= number_format($discountPercentage, 0) ?>% OFF
+                                <?= number_format($discountPercentage, 0) ?>% OFF
                                 </div>
                             <?php endif; ?>
 
@@ -205,6 +223,12 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                         $discountPercentage = $isOnSale ? $productData['shoe_sale'] : 0;
                         $allImages = getAllImages($productData['shoe_image']);
                         $firstImage = getFirstImage($productData['shoe_image']);
+
+                        $averageRating = (float)($productData['average_rating'] ??  0);
+                        $totalReviews = (int)($productData['total_reviews'] ?? 0);
+                        $isNew = (strtotime($productData['created_at']) > strtotime('-7 days'));
+                        $showMostRated = ($averageRating >= 4.5 && $totalReviews >= 5);
+
                         ?>
 
                         <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative"
@@ -215,6 +239,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                             data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
                             data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
                             data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
+                              data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
                             data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
                             data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
                             data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
@@ -231,21 +256,38 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                             onclick="openProductModal(this)">
 
                             <!-- FIRE BADGE HERE -->
-                            <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                            <!-- <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
                                 <div class="fire-badge"></div>
+                            <?php endif; ?> -->
+
+                            <!-- MOST RATED BADGE  -->
+                            <?php if ($showMostRated): ?>
+                                <div class="most-rated-badge">MOST RATED</div>
+                            <?php endif; ?>
+
+                            <!-- NEW BADGE (Stacked below if Most Rated exists, otherwise Top-Left) -->
+                            <?php if ($isNew && ! $showMostRated): ?>
+                                <div class="new-badge">NEW</div>
+                            <?php elseif ($isNew && $showMostRated): ?>
+                                <div class="new-badge-stacked">NEW</div>
+                            <?php endif; ?>
+
+                            <!-- FIRE BADGE (Top-Right) -->
+                            <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                                <div class="fire-badge">HOT</div>
                             <?php endif; ?>
 
                             <?php if ($isOnSale): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                    Sale <?= number_format($discountPercentage, 0) ?>% OFF
+                            <?= number_format($discountPercentage, 0) ?>% OFF
                                 </div>
                             <?php endif; ?>
 
-                            <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
+                            <!-- <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
                                 <div class="new-badge absolute top-0 right-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
                                     new
                                 </div>
-                            <?php endif; ?>
+                            <?php endif; ?> -->
 
                             <img src="<?= htmlspecialchars($firstImage) ?>"
                                 alt="<?= htmlspecialchars($productData['shoe_name']) ?>"
