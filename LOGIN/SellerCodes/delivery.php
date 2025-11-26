@@ -253,6 +253,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $stmt->bind_param("iii", $product_id, $seller_id, $quantity);
                 $stmt->execute();
                 $stmt->close();
+
+                // Deduct sold and stock out quantity
+                $delete_out = $conn->prepare("
+                    DELETE FROM stock_in_out 
+                    WHERE shoe_id = ? 
+                    AND seller_id = ? 
+                    AND movement_type = 'OUT' 
+                    AND restock_quantity = ?
+                    ORDER BY created_at DESC 
+                    LIMIT 1
+                ");
+                $delete_out->bind_param("iii", $product_id, $seller_id, $quantity);
+                $delete_out->execute();
+                $delete_out->close();
             }
 
             // --- MARK RETRIEVED ---
@@ -624,7 +638,6 @@ $msgStmt->close();
                     <li><a href="home.php">Home</a></li>
                     <li><a href="myitems.php">My Items</a></li>
                     <li><a href="inventory.php">Inventory</a></li>
-                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox
                             <?php if ($unreadMessages > 0): ?>
                                 <span class="notification-badge"><?php echo $unreadMessages; ?></span>
@@ -635,6 +648,7 @@ $msgStmt->close();
                                 <span class="notification-badge"><?php echo $unreadCount; ?></span>
                             <?php endif; ?>
                         </a></li>
+                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="delivery.php" class="active">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
@@ -816,9 +830,9 @@ $msgStmt->close();
             const retrieve = parseInt(delivery.retrieved);
             let totalPrice = itemPrice + shipFee;
 
-            if (retrieve === 1){
+            if (retrieve === 1) {
                 yesRetrieved = "Yes";
-            }else{
+            } else {
                 yesRetrieved = "No";
             }
 
@@ -887,7 +901,7 @@ $msgStmt->close();
                     confirmBtn.onclick = () => updateDeliveryStatus("retrieve");
                     confirmBtn.style.display = "inline-block";
                     cancelBtn.style.display = "none";
-                 }
+                }
             } else {
                 confirmBtn.style.display = "none";
                 cancelBtn.style.display = "none";

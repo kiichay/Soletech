@@ -53,8 +53,9 @@ if (!in_array($status, $valid_statuses)) {
 }
 
 try {
+    // query based on status
     if ($status === 'toreceive') {
-        // Added has_feedback
+        // Get both "Completed" and "To Receive" status
         $stmt = $conn->prepare("
             SELECT c.*, d.shipping_fee 
             FROM checkout c 
@@ -64,7 +65,7 @@ try {
         ");
         $stmt->bind_param("s", $buyer_id);
     } else if ($status === 'completed') {
-        // Added has_feedback
+        // Get only "Completed-order" status
         $stmt = $conn->prepare("
             SELECT c. *, d.shipping_fee 
             FROM checkout c 
@@ -73,11 +74,18 @@ try {
             ORDER BY created_at DESC
         ");
         $stmt->bind_param("s", $buyer_id);
+    } else if ($status === 'cancelled') {
+        // Get "Cancelled" and "Cancelled-Order" status
+        $stmt = $conn->prepare("
+            SELECT c.*, d.shipping_fee FROM checkout c LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
+            WHERE buyer_id = ? AND (status = 'Cancelled' OR status = 'Cancelled-Order')
+            ORDER BY created_at DESC
+        ");
+        $stmt->bind_param("s", $buyer_id);
     } else {
-        // Added has_feedback 
         $db_status_map = [
             'pending' => 'Pending',
-            'cancelled' => 'Cancelled'
+            // 'cancelled' => 'Cancelled'
         ];
 
         $db_status = $db_status_map[$status];

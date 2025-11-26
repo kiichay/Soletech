@@ -41,7 +41,7 @@ $sql = "SELECT
         FROM deliveries d
         JOIN checkout c ON c.checkout_id = d.checkout_id
         WHERE c.buyer_id = ?
-        ORDER BY d.delivery_id DESC";
+        ORDER BY c.checkout_id DESC";
 
 $stmt = $conn->prepare($sql);
 $stmt->bind_param("i", $buyer_id);
@@ -107,10 +107,15 @@ while ($row = $deliveries->fetch_assoc()) {
     // normalize delivery_status to a string (null-safe)
     $delivery_status = $row['delivery_status'] ?? 'Pending';
 
+    $formattedDate = '';
+    if (!empty($row['delivery_date'])) {
+        $formattedDate = date("F j, Y", strtotime($row['delivery_date']));
+    }
+
     $all_deliveries[] = [
         'delivery_id' => (int)$row['delivery_id'],
         'checkout_id' => (int)$row['checkout_id'],
-        'delivery_date' => $row['delivery_date'],
+        'delivery_date' => $formattedDate,
         'payment' => $row['payment'],
         'buyer' => $row['buyer'],
         'total_price' => $row['total_price'],
@@ -141,7 +146,7 @@ $stmt->close();
 
 <body>
     <?php include './sidebar.php';
-    $conn->close();?>
+    $conn->close(); ?>
     <div class="main-content">
         <div class="container">
             <div class="header">
@@ -149,17 +154,14 @@ $stmt->close();
                 <p>Track your deliveries and pick up orders here.</p>
             </div>
 
-            <div class="filter-bar">
-                <label for="statusFilter"><i class="fas fa-filter"></i> Filter by status:</label>
-                <select id="statusFilter" onchange="filterDeliveries()">
-                    <option value="all">All</option>
-                    <option value="pending">Pending</option>
-                    <option value="ready for pickup">Ready for pickup</option>
-                    <option value="in transit">In Transit</option>
-                    <option value="delivered">Delivered</option>
-                    <option value="picked up">Picked Up</option>
-                    <option value="cancelled">Cancelled</option>
-                </select>
+            <div class="delivery-tabs">
+                <button class="tab active" data-status="all">All</button>
+                <button class="tab" data-status="pending">Pending</button>
+                <button class="tab" data-status="ready for pickup">Ready for Pickup</button>
+                <button class="tab" data-status="in transit">In Transit</button>
+                <button class="tab" data-status="delivered">Delivered</button>
+                <button class="tab" data-status="picked up">Picked Up</button>
+                <button class="tab" data-status="cancelled">Cancelled</button>
             </div>
 
             <?php if (!empty($all_deliveries)): ?>
@@ -207,10 +209,39 @@ $stmt->close();
     </div>
 
     <script>
+        document.querySelectorAll(".delivery-tabs .tab").forEach(tab => {
+            tab.addEventListener("click", () => {
+
+                // Remove active tab highlight
+                document.querySelectorAll(".delivery-tabs .tab")
+                    .forEach(t => t.classList.remove("active"));
+
+                tab.classList.add("active");
+
+                const status = tab.dataset.status.toLowerCase();
+                filterByStatus(status);
+
+            });
+        });
+
+        function filterByStatus(filterStatus) {
+            const cards = document.querySelectorAll(".delivery-card");
+
+            cards.forEach(card => {
+                const cardStatus = card.dataset.status.toLowerCase();
+
+                if (filterStatus === "all" || cardStatus === filterStatus) {
+                    card.style.display = "block";
+                } else {
+                    card.style.display = "none";
+                }
+            });
+        }
+
         /* Helper functions */
         function normalizeStatus(status) {
             status = status ? String(status).toLowerCase() : 'pending';
-            if (status.includes('ready for pickup')) return 'ready for pickup';
+            if (status.includes('pickup pending')) return 'ready for pickup';
             if (status.includes('picked up')) return 'picked up';
             if (status.includes('in transit')) return 'in transit';
             if (status.includes('delivered')) return 'delivered';
@@ -221,7 +252,7 @@ $stmt->close();
 
         function prettyStatus(norm) {
             switch (norm) {
-                case 'ready for pickup':
+                case 'pickup pending':
                     return 'Ready for pickup';
                 case 'picked up':
                     return 'Picked Up';
@@ -263,13 +294,15 @@ $stmt->close();
             deliveries.forEach((delivery, idx) => {
                 const normStatus = normalizeStatus(delivery.delivery_status || 'pending');
                 const displayStatus = prettyStatus(normStatus);
-                const isPickup = (!delivery.shipping_fee || parseFloat(delivery.shipping_fee) === 0) || normStatus.includes('pick');
+                const payment = (delivery.payment || "").toLowerCase();
+                const isPickup = payment.includes("pickup");
 
                 // Card
                 const card = document.createElement('div');
                 card.className = 'delivery-card';
                 card.tabIndex = 0;
                 card.setAttribute('role', 'button');
+                card.dataset.status = normStatus;
                 card.addEventListener('click', () => openDeliveryModal(idx));
                 card.addEventListener('keypress', (e) => {
                     if (e.key === 'Enter') openDeliveryModal(idx);
@@ -301,7 +334,7 @@ $stmt->close();
                 statusSpan.className = 'status-badge ' + ('status-' + normStatus.replace(/\s+/g, '-'));
                 // safe fallback
                 const statusClass = 'status-' + normStatus.replace(/\s+/g, '-');
-                if (['status-pending', 'status-ready-for-pickup', 'status-in-transit', 'status-delivered', 'status-picked-up', 'status-cancelled'].includes(statusClass)) {
+                if (['status-pending', 'status-pickup-pending', 'status-in-transit', 'status-delivered', 'status-picked-up', 'status-cancelled'].includes(statusClass)) {
                     statusSpan.classList.add(statusClass);
                 } else {
                     statusSpan.classList.add('status-other');
@@ -348,12 +381,23 @@ $stmt->close();
 
                 const totalRow = document.createElement('div');
                 totalRow.className = 'info-row';
+
                 const lblTotal = document.createElement('div');
                 lblTotal.className = 'info-label';
                 lblTotal.textContent = 'Total:';
+
                 const valTotal = document.createElement('div');
                 valTotal.className = 'info-value';
-                valTotal.textContent = '₱' + (parseFloat(delivery.total_price || 0)).toFixed(2);
+
+                // Parse numbers safely
+                const subtotal = parseFloat(delivery.total_price || 0);
+                const shippingFee = parseFloat(delivery.shipping_fee || 0);
+
+                // If pickup → no shipping fee
+                const finalTotal = isPickup ? subtotal : subtotal + shippingFee;
+
+                valTotal.textContent = '₱' + finalTotal.toFixed(2);
+
                 totalRow.appendChild(lblTotal);
                 totalRow.appendChild(valTotal);
 
@@ -376,7 +420,7 @@ $stmt->close();
                     case 'pending':
                         progressVal = 20;
                         break;
-                    case 'ready for pickup':
+                    case 'pickup pending':
                         progressVal = 60;
                         break;
                     case 'picked up':
@@ -403,8 +447,7 @@ $stmt->close();
                 if (normStatus === 'delivered' || normStatus === 'picked up') pText = 'Order completed successfully';
                 else if (normStatus === 'cancelled') pText = 'Order was cancelled';
                 else if (normStatus === 'in transit') pText = 'Your order is on the way';
-                else if (isPickup && normStatus === 'ready for pickup') pText = "Ready for pickup at the seller's location";
-                else if (isPickup && normStatus.includes('pick')) pText = 'Waiting for pickup';
+                else if (isPickup && normStatus === 'pickup pending') pText = "Ready for pickup at the seller's location";
                 progressText.textContent = pText;
 
                 progressWrap.appendChild(progressBar);
@@ -417,14 +460,6 @@ $stmt->close();
                 grid.appendChild(card);
             });
         }
-
-        /* Filter deliveries */
-        function filterDeliveries() {
-            const filter = document.getElementById('statusFilter').value;
-            if (filter === 'all') renderDeliveries(allDeliveries);
-            else renderDeliveries(allDeliveries.filter(d => normalizeStatus(d.delivery_status) === filter));
-        }
-
         /* Open modal using index (safe) */
         // Declare variables before using them
 
@@ -445,7 +480,13 @@ $stmt->close();
             const shippingFee = Number.parseFloat(delivery.shipping_fee || 0)
             const rawStatus = delivery.delivery_status || "Pending"
             const normStatus = normalizeStatus(rawStatus)
-            const isPickup = shippingFee === 0 || normStatus.includes("pick")
+
+            // ✅ FIXED PICKUP LOGIC
+            const payment = (delivery.payment || "").toLowerCase()
+            const isPickup =
+                payment.includes("pickup") ||
+                normStatus.includes("pickup pending") ||
+                normStatus.includes("picked up")
 
             // Order details (left/right)
             orderDetails.innerHTML = ""
@@ -453,9 +494,10 @@ $stmt->close();
             const right = document.createElement("div")
             const items = delivery.items || []
 
-            // Left column
+            // LEFT column (product items)
             const productsList = document.createElement("div")
             productsList.className = "products-list"
+
             if (items.length === 0) {
                 productsList.innerHTML = '<div style="padding:12px;">No item details</div>'
             } else {
@@ -503,16 +545,11 @@ $stmt->close();
 
             left.appendChild(productsList)
 
-            // Right column: summary details
-            const detailsWrapper = document.createElement("div")
-            detailsWrapper.className = "detail-item"
-            detailsWrapper.style.gridColumn = "1 / -1" // full width on larger screens (we'll place items manually below)
-
-            // Build summary mini grid
-            const summaryGrid = document.createElement("div")
-            summaryGrid.style.display = "grid"
-            summaryGrid.style.gridTemplateColumns = "1fr 1fr"
-            summaryGrid.style.gap = "8px"
+            // RIGHT COLUMN details
+            const rightDetails = document.createElement("div")
+            rightDetails.style.display = "grid"
+            rightDetails.style.gridTemplateColumns = "1fr"
+            rightDetails.style.gap = "10px"
 
             function makeDetail(label, value) {
                 const el = document.createElement("div")
@@ -532,43 +569,37 @@ $stmt->close();
                 delivery.address || "Seller location (check order)" :
                 delivery.address || "No address provided"
 
-            // Clear orderDetails and append structured items (two columns)
-            orderDetails.appendChild(left)
-
-            // We'll append right-side details as a bunch of detail items inside the right column of the grid
-            const rightDetails = document.createElement("div")
-            rightDetails.style.display = "grid"
-            rightDetails.style.gridTemplateColumns = "1fr"
-            rightDetails.style.gap = "10px"
-
             rightDetails.appendChild(makeDetail("Total Quantity", delivery.item_quantity || 0))
             rightDetails.appendChild(makeDetail(isPickup ? "Pickup Date" : "Delivery Date", delivery.delivery_date || ""))
             rightDetails.appendChild(makeDetail("Current Status", prettyStatus(normStatus)))
             rightDetails.appendChild(makeDetail(isPickup ? "Pickup Location" : "Delivery Address", addressVal))
+
+            // Hide driver on pickup
             if (!isPickup) rightDetails.appendChild(makeDetail("Delivery Driver", delivery.driver_name || "To be assigned"))
 
+            orderDetails.appendChild(left)
             orderDetails.appendChild(rightDetails)
 
-            // Payment details
+            // PAYMENT DETAILS
             paymentDetails.innerHTML = ""
             paymentDetails.appendChild(makeDetail("Payment Method", delivery.payment || "-"))
             paymentDetails.appendChild(makeDetail("Item Price", "₱" + Number.parseFloat(delivery.total_price || 0).toFixed(2)))
-            paymentDetails.appendChild(makeDetail("Shipping Fee", "₱" + Number.parseFloat(shippingFee || 0).toFixed(2)))
-            paymentDetails.appendChild(
-                makeDetail(
-                    "Total Amount",
-                    "₱" + (Number.parseFloat(delivery.total_price || 0) + Number.parseFloat(shippingFee || 0)).toFixed(2),
-                ),
-            )
 
-            // Timeline
+            const shippingFeeVal = Number.parseFloat(delivery.shipping_fee || 0)
+            paymentDetails.appendChild(makeDetail("Shipping Fee", shippingFeeVal > 0 ? "₱" + shippingFeeVal.toFixed(2) : "₱0.00"))
+
+            const grandTotal = Number.parseFloat(delivery.total_price || 0) + shippingFeeVal
+            paymentDetails.appendChild(makeDetail("Grand Total", "₱" + grandTotal.toFixed(2)))
+
+            // TIMELINE
             timeline.innerHTML = ""
             const timelineItems = []
+
             if (isPickup) {
                 timelineItems.push({
                     title: "Order Placed",
                     active: true,
-                    time: "Order received",
+                    time: "Order received"
                 })
                 timelineItems.push({
                     title: "Order Confirmed",
@@ -577,8 +608,8 @@ $stmt->close();
                 })
                 timelineItems.push({
                     title: "Ready for Pickup",
-                    active: rawStatus.toLowerCase().includes("ready") || rawStatus.toLowerCase().includes("pickup"),
-                    time: rawStatus.toLowerCase().includes("ready") ? "Ready at pickup location" : "Not yet ready",
+                    active: rawStatus.toLowerCase().includes("pickup pending"),
+                    time: rawStatus.toLowerCase().includes("pickup pending") ? "Ready at pickup location" : "Not yet ready",
                 })
                 timelineItems.push({
                     title: "Picked Up",
@@ -587,16 +618,14 @@ $stmt->close();
                 })
                 timelineItems.push({
                     title: "Completed",
-                    active: rawStatus.toLowerCase().includes("picked") ||
-                        rawStatus.toLowerCase().includes("delivered") ||
-                        rawStatus.toLowerCase().includes("completed"),
-                    time: rawStatus.toLowerCase().includes("picked") ? "Order completed" : "Waiting for pickup",
+                    active: normStatus.includes("picked up"),
+                    time: normStatus.includes("picked up") ? "Order completed" : "Waiting for pickup",
                 })
             } else {
                 timelineItems.push({
                     title: "Order Placed",
                     active: true,
-                    time: "Order received",
+                    time: "Order received"
                 })
                 timelineItems.push({
                     title: "Order Confirmed",
@@ -615,14 +644,15 @@ $stmt->close();
                     time: rawStatus.toLowerCase() === "delivered" ? "Package delivered" : "Not yet delivered",
                 })
             }
+
             timelineItems.forEach((it) => {
                 const el = document.createElement("div")
                 el.className = "timeline-item" + (it.active ? " active" : "")
-                el.innerHTML = `<div class="timeline-title">${escapeHtml(it.title)}</div><div class="timeline-time">${escapeHtml(it.time)}</div>`
+                el.innerHTML = `<div class="timeline-title">${escapeHtml(it.title)}</div>
+                        <div class="timeline-time">${escapeHtml(it.time)}</div>`
                 timeline.appendChild(el)
             })
 
-            // Show modal
             modal.style.display = "flex"
             modal.setAttribute("aria-hidden", "false")
         }

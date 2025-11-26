@@ -885,12 +885,140 @@ try {
     }
 }
 
-function updateModalImages() {
-    if (currentModalImages.length === 0) return;
+/**
+ * Open image zoom viewer for item details modal
+ */
+function openImageZoomViewer(startIndex = 0) {
+    let currentZoomIndex = startIndex;
     
+    // Hide the item details modal temporarily
+    const itemDetailsModal = document.getElementById('itemDetailsModal');
+    if (itemDetailsModal) {
+        itemDetailsModal.style.visibility = 'hidden';
+    }
+    
+    // Create zoom modal with highest z-index
+    const zoomModal = document.createElement('div');
+    zoomModal.id = 'imageZoomModal';
+    zoomModal.style.cssText = `
+        position: fixed !important; top: 0 !important; left: 0 !important;
+        width: 100vw !important; height: 100vh !important; background: rgba(0,0,0,0.95);
+        z-index: 999999 !important; display: flex; align-items: center;
+        justify-content: center; animation: fadeIn 0.3s; margin: 0 !important; padding: 0 !important;
+    `;
+    
+    function renderZoomImage() {
+        const img = currentModalImages[currentZoomIndex];
+        const hasPrev = currentZoomIndex > 0;
+        const hasNext = currentZoomIndex < currentModalImages.length - 1;
+        const showNav = currentModalImages.length > 1;
+        
+        zoomModal.innerHTML = `
+            <!-- Close Button -->
+            <button onclick="window.closeImageZoomViewer()" 
+                    style="position: absolute; top: 20px; right: 20px; 
+                           background: rgba(255,255,255,0.95); border: none;
+                           width: 48px; height: 48px; border-radius: 50%;
+                           cursor: pointer; font-size: 20px; color: #333;
+                           z-index: 1000000; display: flex; align-items: center;
+                           justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                           transition: all 0.2s;">
+                <i class="fas fa-times"></i>
+            </button>
+            
+            <!-- Main Image -->
+            <img src="${img}" alt="Product Image"
+                 style="max-width: 90vw; max-height: 90vh; object-fit: contain;
+                        border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);"
+                 onerror="this.src='images/placeholder.jpg'">
+            
+            <!-- Navigation -->
+            ${showNav && hasPrev ? `
+                <button onclick="window.changeZoomImage(-1)" 
+                        style="position: absolute; left: 20px; top: 50%; 
+                               transform: translateY(-50%); background: rgba(255,255,255,0.95);
+                               border: none; width: 48px; height: 48px; border-radius: 50%;
+                               cursor: pointer; font-size: 20px; color: #333;
+                               box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: flex;
+                               align-items: center; justify-content: center; transition: all 0.2s;">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+            ` : ''}
+            
+            ${showNav && hasNext ? `
+                <button onclick="window.changeZoomImage(1)" 
+                        style="position: absolute; right: 20px; top: 50%; 
+                               transform: translateY(-50%); background: rgba(255,255,255,0.95);
+                               border: none; width: 48px; height: 48px; border-radius: 50%;
+                               cursor: pointer; font-size: 20px; color: #333;
+                               box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: flex;
+                               align-items: center; justify-content: center; transition: all 0.2s;">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+            ` : ''}
+            
+            <!-- Counter -->
+            ${showNav ? `
+                <div style="position: absolute; bottom: 20px; left: 50%; 
+                           transform: translateX(-50%); color: white;
+                           background: rgba(0,0,0,0.7); padding: 8px 16px;
+                           border-radius: 20px; font-size: 14px; font-weight: 500;
+                           box-shadow: 0 2px 8px rgba(0,0,0,0.3);">
+                    ${currentZoomIndex + 1} / ${currentModalImages.length}
+                </div>
+            ` : ''}
+        `;
+    }    
+    // Navigation
+    window.changeZoomImage = function(direction) {
+        currentZoomIndex = Math.max(0, Math.min(currentModalImages.length - 1, currentZoomIndex + direction));
+        renderZoomImage();
+    };
+    window.closeImageZoomViewer = function() {
+        zoomModal.style.animation = 'fadeOut 0.3s';
+        setTimeout(() => {
+            zoomModal.remove();         
+            // Restore item details modal
+            if (itemDetailsModal) {
+                itemDetailsModal.style.visibility = 'visible';
+            }
+            
+            delete window.changeZoomImage;
+            delete window.closeImageZoomViewer;
+        }, 300);
+    };
+    
+    renderZoomImage();
+    document.body.appendChild(zoomModal);
+    zoomModal.addEventListener('click', e => {
+        if (e.target === zoomModal) window.closeImageZoomViewer();
+    });
+    // Keyboard controls
+    const handleKeys = e => {
+        if (e.key === 'Escape') {
+            window.closeImageZoomViewer();
+            document.removeEventListener('keydown', handleKeys);
+        }
+        if (e.key === 'ArrowLeft' && currentZoomIndex > 0) window.changeZoomImage(-1);
+        if (e.key === 'ArrowRight' && currentZoomIndex < currentModalImages.length - 1) window.changeZoomImage(1);
+    };
+    document.addEventListener('keydown', handleKeys);
+}
+
+function updateModalImages() {
+    if (currentModalImages.length === 0) return;    
     // Update main image
     document.getElementById('modalMainImage').src = currentModalImages[currentImageIndex];
     
+    // main image with zoom functionality
+    const mainImage = document.getElementById('modalMainImage');
+    if (mainImage) {
+        mainImage.src = currentModalImages[currentImageIndex];
+        mainImage.style.cursor = 'zoom-in';
+        mainImage.title = 'Click to zoom';
+        mainImage.onclick = () => openImageZoomViewer(currentImageIndex);
+    }
+
     // Update thumbnails
     const thumbnailsContainer = document.getElementById('modalImageThumbnails');
     thumbnailsContainer.innerHTML = currentModalImages.map((image, index) => 
@@ -913,6 +1041,7 @@ function updateModalImages() {
         nextBtn.disabled = currentImageIndex === currentModalImages.length - 1;
     }
 }
+window.openImageZoomViewer = openImageZoomViewer;
 
 function selectImage(index) {
     currentImageIndex = index;

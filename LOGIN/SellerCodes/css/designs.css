@@ -18,6 +18,39 @@
     animation: pulse 2s infinite;
 }
 
+.search-box {
+    position: relative;
+    margin-left: auto;
+    margin-right: 30px;
+    width: 350px;
+}
+
+.search-box input {
+    width: 100%;
+    height: 45px;
+    padding: 0 20px 0 50px;
+    border: 2px solid rgba(222, 184, 135, 0.3);
+    border-radius: 25px;
+    font-size: 16px;
+    background: white;
+    transition: all 0.3s ease;
+    outline: none;
+}
+
+.search-box input:focus {
+    border-color: #deb887;
+    box-shadow: 0 0 0 3px rgba(222, 184, 135, 0.2);
+}
+
+.search-box .fa-search {
+    position: absolute;
+    left: 18px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #8b4513;
+    font-size: 18px;
+}
+
 .shoes-container{
     display: flex;
     margin-left: 270px;

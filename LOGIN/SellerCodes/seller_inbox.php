@@ -98,7 +98,6 @@ $is_free = ($plan === 'Free');
         <li><a href="home.php">Home</a></li>
         <li><a href="myitems.php">My Items</a></li>
         <li><a href="inventory.php">Inventory</a></li>
-        <li><a href="orders.php">Orders</a></li>
         <li><a href="seller_inbox.php" class="active">Inbox
             <?php if ($unreadMessages > 0): ?>
               <span class="notification-badge"><?php echo $unreadMessages; ?></span>
@@ -109,6 +108,7 @@ $is_free = ($plan === 'Free');
               <span class="notification-badge"><?php echo $unreadCount; ?></span>
             <?php endif; ?>
           </a></li>
+        <li><a href="orders.php">Orders</a></li>
         <li><a href="delivery.php">Delivery</a></li>
         <?php if (canAccess('designs')): ?>
           <li><a href="designs.php">Designs</a></li>
@@ -420,5 +420,23 @@ $is_free = ($plan === 'Free');
   textarea.addEventListener('input', () => {
     textarea.style.height = 'auto';
     textarea.style.height = textarea.scrollHeight + 'px';
+  });
+
+
+  document.querySelector(".search-box input").addEventListener("keyup", function() {
+    const query = this.value.toLowerCase().trim();
+    const chats = document.querySelectorAll(".chats");
+
+    chats.forEach(chat => {
+      const name = chat.querySelector(".names")?.textContent.toLowerCase() || "";
+      const preview = chat.querySelector(".preview-msg")?.textContent.toLowerCase() || "";
+
+      // Match by name or last message
+      if (name.includes(query) || preview.includes(query)) {
+        chat.style.display = "flex";
+      } else {
+        chat.style.display = "none";
+      }
+    });
   });
 </script>
