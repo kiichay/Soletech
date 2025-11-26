@@ -1212,7 +1212,7 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" data-name="White" title="White"></div>
                         <div class="color-option" style="background-color: #10B981" data-color="#10B981" data-name="Green" title="Green"></div>
                         <div class="color-option" style="background-color: #F1E421" data-color="#F1E421" data-name="Yellow" title="Yellow"></div>
-                        <div class="color-option" style="background-color: #EE9B1E" data-color="##EE9B1E" data-name="Orange" title="Orange"></div>
+                        <div class="color-option" style="background-color: #EE9B1E" data-color="#EE9B1E" data-name="Orange" title="Orange"></div>
                         <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
                         <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
                         <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
