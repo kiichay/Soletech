@@ -2,6 +2,7 @@
 // buyer-dashboard.php
 include './db-connect.php';
 include './Backend/dashboard.php';
+include './Backend/badge-helpers.php';
 
 // ===== SESSION MANAGEMENT =====
 session_start();
@@ -45,6 +46,27 @@ try {
     $buyer_name = $buyer_info['buyer_username'];
 } catch (PDOException $e) {
     die("DB Connection failed: " . $e->getMessage());
+}
+
+// ===== COLLECT ALL SALES DATA FOR FIRE BADGE LOGIC =====
+$allProductSales = [];
+
+// Collect from Best Selling products
+if ($bestSellingResult && $bestSellingResult->num_rows > 0) {
+    $bestSellingResult->data_seek(0); // Reset pointer to beginning
+    while ($row = $bestSellingResult->fetch_assoc()) {
+        $allProductSales[] = (int)$row['total_sales_quantity'];
+    }
+    $bestSellingResult->data_seek(0); // Reset again for display loop
+}
+
+// Collect from Latest products
+if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
+    $latestProductsResult->data_seek(0);
+    while ($row = $latestProductsResult->fetch_assoc()) {
+        $allProductSales[] = (int)$row['total_sales_quantity'];
+    }
+    $latestProductsResult->data_seek(0);
 }
 
 
@@ -126,6 +148,11 @@ try {
                             data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
                             onclick="openProductModal(this)">
 
+                            <!-- FIRE BADGE HERE -->
+                            <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                                <div class="fire-badge">HOT</div>
+                            <?php endif; ?>
+
                             <?php if ($isOnSale): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
                                     Sale <?= number_format($discountPercentage, 0) ?>% OFF
@@ -203,6 +230,11 @@ try {
                             data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
                             onclick="openProductModal(this)">
 
+                            <!-- FIRE BADGE HERE -->
+                            <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                                <div class="fire-badge"></div>
+                            <?php endif; ?>
+
                             <?php if ($isOnSale): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
                                     Sale <?= number_format($discountPercentage, 0) ?>% OFF
@@ -210,8 +242,8 @@ try {
                             <?php endif; ?>
 
                             <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
-                                <div class="new-badge absolute top-0 right-0 bg-blue-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                    NEW
+                                <div class="new-badge absolute top-0 right-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
+                                    new
                                 </div>
                             <?php endif; ?>
 

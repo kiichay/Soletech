@@ -7,6 +7,23 @@
     box-sizing: border-box;
 }
 
+.row-container,
+.row-container-bottom {
+    background: linear-gradient(180deg, #fff8ef 0%, #fffdf8 100%);
+    border-radius: 12px;
+    padding: 18px;
+    border: 1px solid var(--card-border);
+    box-shadow: 0 8px 24px rgba(222, 184, 135, 0.06);
+
+    display: flex;
+    flex-direction: row;
+    gap: 20px;
+
+    width: 100%;
+    margin-bottom: 10px;
+    /* optional */
+}
+
 /* seller-dashboard.css */
 
 .seller-dashboard-column {
@@ -227,19 +244,6 @@
 }
 
 /* Main content area, fits with sidebar */
-.row-container {
-    display: flex;
-    margin-left: 0;
-    flex-direction: row-reverse;
-    gap: 20px;
-}
-
-.row-container-bottom {
-    display: flex;
-    margin-left: 0;
-    flex-direction: row;
-    gap: 20px;
-}
 
 
 /* Subscription */

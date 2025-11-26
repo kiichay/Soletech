@@ -818,6 +818,8 @@ $msgStmt->close();
 
             if (retrieve === 1){
                 yesRetrieved = "Yes";
+            }else{
+                yesRetrieved = "No";
             }
 
             let detailsHTML = `
@@ -826,7 +828,7 @@ $msgStmt->close();
             <div class="detail-row"><span class="detail-label">Quantity:</span> <span>${delivery.item_quantity}</span></div>
             <div class="detail-row"><span class="detail-label">Payment:</span> <span>${delivery.payment}</span></div>
             <div class="detail-row"><span class="detail-label">Buyer:</span> <span>${delivery.buyer}</span></div>
-        `;
+            `;
 
             if (!isPickup && delivery.address) {
                 detailsHTML += `<div class="detail-row"><span class="detail-label">Address:</span> <span>${delivery.address}</span></div>`;
@@ -871,20 +873,21 @@ $msgStmt->close();
                 confirmBtn.onclick = () => updateDeliveryStatus("Delivered");
                 confirmBtn.style.display = "inline-block";
                 cancelBtn.style.display = "inline-block";
-            } else if (currentStatus === "Cancelled") {
+            } else if ((currentStatus || "").toLowerCase() === "cancelled") {
                 if (Number(currentDelivery.retrieved) === 1) {
                     detailsHTML += `
-                    <div class="detail-row"><span class="detail-label">Retrieved:</span> <span>${yesRetrieved}</span></div>
-                    `;
+                    <div class="detail-row"><span class="detail-label">Retrieved:</span> <span>${yesRetrieved}</span></div>`;
                     cancelBtn.style.display = "none";
                     confirmBtn.style.display = "none";
                 } else {
+                    detailsHTML += `
+                    <div class="detail-row"><span class="detail-label">Retrieved:</span> <span>${yesRetrieved}</span></div>`;
                     confirmBtn.textContent = "Retrieve";
                     confirmBtn.disabled = false;
                     confirmBtn.onclick = () => updateDeliveryStatus("retrieve");
                     confirmBtn.style.display = "inline-block";
                     cancelBtn.style.display = "none";
-                }
+                 }
             } else {
                 confirmBtn.style.display = "none";
                 cancelBtn.style.display = "none";
@@ -895,7 +898,7 @@ $msgStmt->close();
                 <span id="totalPriceDisplay"><strong>₱${totalPrice.toFixed(2)}</strong></span>
             </div>
             <div class="detail-row"><span class="detail-label">Current Status:</span> <span>${delivery.delivery_status}</span></div>
-        `;
+            `;
 
             detailsContainer.innerHTML = detailsHTML;
             modal.style.display = 'block';

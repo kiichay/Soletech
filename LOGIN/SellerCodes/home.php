@@ -417,35 +417,55 @@ $unreadStmt->close();
 
     <div class="app-container">
         <?php include 'loyalty_customer.php'; ?>
+        <!-- Top header (hamburger should be inside or next to this) -->
+        <div class="menu-toggle" onclick="toggleSidebar()">☰</div>
 
+        <!-- Sidebar -->
         <aside class="sidebar">
-            <div class="logo"><img src="images/logo.png" alt="SoleTech Logo"></div>
+            <div class="logo">
+                <img src="images/logo.png" alt="SoleTech Logo">
+            </div>
+
             <nav class="menu">
                 <ul>
                     <li><a href="home.php" class="active">Home</a></li>
                     <li><a href="myitems.php">My Items</a></li>
                     <li><a href="inventory.php">Inventory</a></li>
                     <li><a href="orders.php">Orders</a></li>
+
                     <li><a href="seller_inbox.php">Inbox
                             <?php if ($unreadMessages > 0): ?>
                                 <span class="notification-badge"><?php echo $unreadMessages; ?></span>
                             <?php endif; ?>
                         </a></li>
+
                     <li><a href="notification.php">Notification
                             <?php if ($unreadCount > 0): ?>
                                 <span class="notification-badge"><?php echo $unreadCount; ?></span>
                             <?php endif; ?>
                         </a></li>
+
                     <li><a href="delivery.php">Delivery</a></li>
+
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
                     <?php else: ?>
-                        <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                        <li class="disabled-feature">
+                            <a href="#" onclick="alert('Upgrade to access Designs'); return false;">
+                                Designs 🔒
+                            </a>
+                        </li>
                     <?php endif; ?>
-                    <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
+
+                    <li class="logout-item">
+                        <a href="/LOGIN/logout.php">Logout</a>
+                    </li>
                 </ul>
             </nav>
         </aside>
+
+        <!-- Background overlay -->
+        <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
 
         <div class="seller-dashboard-column">
             <?php if (!empty($_SESSION['subscription_warning'])): ?>
@@ -456,6 +476,46 @@ $unreadStmt->close();
 
             <!-- Subscription (Top Section) -->
             <div class="row-container">
+                <!-- Controls -->
+                <div class="dash-section controls-section">
+                    <div class="controls-header">
+                        <h4 class="mb-2">Sales Statistics</h4>
+                        <button id="applyRangeBtn" class="btn btn-primarys">Apply Range</button>
+                    </div>
+                    <div class="muted mb-3">Filter the dashboard by date range</div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="d-flex gap-1 align-items-center">
+                            <small class="muted me-1">From</small>
+                            <input type="date" id="startDateInput" class="date-select">
+                        </div>
+
+                        <div class="d-flex gap-1 align-items-center">
+                            <small class="muted me-1">To</small>
+                            <input type="date" id="endDateInput" class="date-select">
+                        </div>
+
+                        <div class="vr"></div>
+
+                        <div class="btn-group" role="group" aria-label="Presets">
+                            <button class="btn btn-outline-secondary preset-btn" data-preset="this_month">This Month</button>
+                            <button class="btn btn-outline-secondary preset-btn" data-preset="last_month">Last Month</button>
+                            <button class="btn btn-outline-secondary preset-btn" data-preset="last_30">Last 30 Days</button>
+                        </div>
+
+                        <div class="vr"></div>
+
+                        <div class="btn-group" role="group">
+                            <button id="exportCsvBtn" class="btn btn-outline-success">Export CSV</button>
+                            <button id="exportPdfBtn" class="btn btn-outline-danger">Export PDF</button>
+                        </div>
+                    </div>
+
+                    <div id="dashboardFeedback" class="mt-3"></div>
+                </div>
+
+
+
                 <div class="subscription-container">
                     <h1>Subscription</h1>
                     <div id="subscription-summary">
@@ -497,49 +557,6 @@ $unreadStmt->close();
                         </div>
                     </div>
                 </div>
-
-                <!-- Controls -->
-                <div class="dash-section controls-section">
-                    <div class="controls-header">
-                        <h4 class="mb-2">Sales Statistics</h4>
-                        <button id="applyRangeBtn" class="btn btn-primarys">Apply Range</button>
-                    </div>
-                    <div class="muted mb-3">Filter the dashboard by date range</div>
-
-                    <div class="d-flex flex-wrap align-items-center gap-2">
-                        <div class="d-flex gap-1 align-items-center">
-                            <small class="muted me-1">From</small>
-                            <select id="startMonth" class="date-select"></select>
-                            <select id="startDate" class="date-select"></select>
-                            <select id="startYear" class="date-select"></select>
-                        </div>
-
-                        <div class="d-flex gap-1 align-items-center">
-                            <small class="muted me-1">To</small>
-                            <select id="endMonth" class="date-select"></select>
-                            <select id="endDate" class="date-select"></select>
-                            <select id="endYear" class="date-select"></select>
-                        </div>
-
-                        <div class="vr"></div>
-
-                        <div class="btn-group" role="group" aria-label="Presets">
-                            <button class="btn btn-outline-secondary preset-btn" data-preset="this_month">This Month</button>
-                            <button class="btn btn-outline-secondary preset-btn" data-preset="last_month">Last Month</button>
-                            <button class="btn btn-outline-secondary preset-btn" data-preset="last_30">Last 30 Days</button>
-                        </div>
-
-                        <div class="vr"></div>
-
-                        <div class="btn-group" role="group">
-                            <button id="exportCsvBtn" class="btn btn-outline-success">Export CSV</button>
-                            <button id="exportPdfBtn" class="btn btn-outline-danger">Export PDF</button>
-                        </div>
-                    </div>
-
-                    <div id="dashboardFeedback" class="mt-3"></div>
-                </div>
-
             </div>
 
             <!-- Overview -->
@@ -663,33 +680,27 @@ $unreadStmt->close();
     </div> <!-- app-container -->
 
     <script>
+        function toggleSidebar() {
+            const sidebar = document.querySelector(".sidebar");
+            const overlay = document.querySelector(".sidebar-overlay");
+
+            sidebar.classList.toggle("active");
+            overlay.classList.toggle("active");
+        }
+
+        // Close sidebar when clicking a menu item (mobile only)
+        document.querySelectorAll(".menu a").forEach(link => {
+            link.addEventListener("click", () => {
+                if (window.innerWidth <= 600) {
+                    toggleSidebar();
+                }
+            });
+        });
+
         // expose initial data to JS
         const initialData = <?= $initial_json ?>;
 
         let subscriptionData = null;
-
-        fetch('home.php', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                body: new URLSearchParams({
-                    ajax_action: 'fetch_stats',
-                    start_date: startDate,
-                    end_date: endDate
-                })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.status === 'blocked') {
-                    alert(data.message); // or show in a nice UI component
-                    return;
-                }
-
-                // Otherwise render charts, tables, etc.
-                renderStats(data);
-            });
-
 
         // Load subscription data when page loads
         document.addEventListener('DOMContentLoaded', function() {

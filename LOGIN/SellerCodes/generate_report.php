@@ -24,6 +24,13 @@ function normalizeDate($d)
     return $dt ? $dt->format('Y-m-d') : null;
 }
 
+
+function formatShortDate($dateStr)
+{
+    $ts = strtotime($dateStr);
+    if (!$ts) return $dateStr;
+    return date('M.', $ts) . ' ' . date('j, Y', $ts);
+}
 // ===== DATE RANGE HANDLING =====
 $start_date = normalizeDate($_POST['start_date'] ?? '');
 $end_date = normalizeDate($_POST['end_date'] ?? '');
@@ -38,6 +45,7 @@ if (!$start_date || !$end_date) {
 
 $start_dt = $start_date . " 00:00:00";
 $end_dt = $end_date . " 23:59:59";
+
 
 // ===== GET SELLER NAME =====
 $stmt = $mysqli->prepare("SELECT CONCAT(seller_firstname, ' ', seller_lastname) AS fullname FROM seller WHERE seller_id = ?");
@@ -96,7 +104,8 @@ $item_sum_sql = "
 SELECT ci.product_name, COUNT(DISTINCT c.checkout_id) AS orders_count, 
        SUM(ci.quantity) AS total_quantity_sold,
        IFNULL(AVG(ci.product_price), AVG((ci.item_subtotal + ci.customization_fee) / NULLIF(ci.quantity,0))) AS avg_price,
-       SUM(ci.item_subtotal + ci.customization_fee) AS total_revenue
+       SUM(ci.item_subtotal + ci.customization_fee) AS total_revenue,
+       SUM(CASE WHEN ci.customization_fee > 0 THEN 1 ELSE 0 END) AS customization_count
 FROM checkout c
 JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
 JOIN items i ON i.shoe_id = ci.product_id
@@ -114,9 +123,77 @@ $items = [];
 while ($row = $item_res->fetch_assoc()) $items[] = $row;
 $stmt->close();
 
+// BREAKDOWN OF SALES BY DAY
+$daily_sql = "
+SELECT DATE(c.created_at) AS sale_date,
+       SUM(ci.quantity) AS total_qty,
+       SUM(ci.item_subtotal + ci.customization_fee) AS total_sales
+FROM checkout c
+JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
+JOIN items i ON i.shoe_id = ci.product_id
+WHERE i.seller_id = ?
+  AND LOWER(c.status) = 'completed-order'
+  AND c.created_at BETWEEN ? AND ?
+GROUP BY DATE(c.created_at)
+ORDER BY sale_date ASC
+";
+
+$stmt = $mysqli->prepare($daily_sql);
+$stmt->bind_param('iss', $seller_id, $start_dt, $end_dt);
+$stmt->execute();
+$daily_res = $stmt->get_result();
+
+$daily = [];
+while ($d = $daily_res->fetch_assoc()) $daily[] = $d;
+$stmt->close();
+
+
+// BREAKDOWN OF SALES BY PRODUCT CATEGORY
+$cat_sql = "
+SELECT i.shoe_category,
+       SUM(ci.quantity) AS qty_sold,
+       SUM(ci.item_subtotal + ci.customization_fee) AS revenue
+FROM checkout c
+JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
+JOIN items i ON i.shoe_id = ci.product_id
+WHERE i.seller_id = ?
+  AND LOWER(c.status) = 'completed-order'
+  AND c.created_at BETWEEN ? AND ?
+GROUP BY i.shoe_category
+ORDER BY revenue DESC
+";
+
+$stmt = $mysqli->prepare($cat_sql);
+$stmt->bind_param('iss', $seller_id, $start_dt, $end_dt);
+$stmt->execute();
+$cat_res = $stmt->get_result();
+
+$categories = [];
+while ($c = $cat_res->fetch_assoc()) $categories[] = $c;
+$stmt->close();
+
+$custom_sql = "
+SELECT 
+    SUM(CASE WHEN ci.customization_fee > 0 THEN 1 ELSE 0 END) AS total_customizations,
+    SUM(ci.customization_fee) AS total_customization_revenue
+FROM checkout c
+JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
+JOIN items i ON i.shoe_id = ci.product_id
+WHERE i.seller_id = ?
+  AND LOWER(c.status) = 'completed-order'
+  AND c.created_at BETWEEN ? AND ?
+";
+
+$stmt = $mysqli->prepare($custom_sql);
+$stmt->bind_param('iss', $seller_id, $start_dt, $end_dt);
+$stmt->execute();
+$custom_stats = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
+
 // ===== RECENT SALES ===== (NOW INCLUDES CUSTOMIZATION FEE)
 $recent_sql = "
-SELECT c.checkout_id, ci.product_name, ci.quantity, 
+SELECT c.checkout_id, ci.product_name, ci.quantity, ci.product_price,
        ci.customization_fee, (ci.item_subtotal + ci.customization_fee) AS item_subtotal, 
        c.created_at AS order_date
 FROM checkout c
@@ -136,7 +213,19 @@ $recent = [];
 while ($r = $recent_res->fetch_assoc()) $recent[] = $r;
 $stmt->close();
 
+$total_qty = 0;
+$total_custom_fee = 0;
+$total_subtotal = 0;
+
+foreach ($recent as $r) {
+    $total_qty += (int)$r['quantity'];
+    $total_custom_fee += (float)$r['customization_fee'];
+    $total_subtotal += (float)$r['item_subtotal'];
+}
+
 $filename_base = "seller-report-{$start_date}-to-{$end_date}";
+$start_alpha = formatShortDate($start_date);
+$end_alpha = formatShortDate($end_date);
 
 // ===== CSV EXPORT =====
 if ($format === 'csv') {
@@ -147,8 +236,8 @@ if ($format === 'csv') {
 
     // Report title & header info
     fputcsv($out, ['Sales Report'], ',', '"', '');
-    fputcsv($out, ['Seller', $seller_name], ',', '"', '');
-    fputcsv($out, ['Date Range', "{$start_date} to {$end_date}"], ',', '"', '');
+    fputcsv($out, ['Prepared By', $seller_name], ',', '"', '');
+    fputcsv($out, ['Date Range', "{$start_alpha} to {$end_alpha}"], ',', '"', '');
     fputcsv($out, [], ',', '"', '');
 
     // Summary
@@ -158,7 +247,10 @@ if ($format === 'csv') {
     fputcsv($out, ['Total Income', "Php " . number_format($stats['total_income'], 2)], ',', '"', '');
     fputcsv($out, ['Total Quantity Sold', $stats['total_quantity']], ',', '"', '');
     fputcsv($out, ['Average Order Value', "Php " . number_format($avg_order_value, 2)], ',', '"', '');
+    fputcsv($out, ['Customization Orders', $custom_stats['total_customizations']], ',', '"', '');
+    fputcsv($out, ['Customization Revenue', "Php " . number_format($custom_stats['total_customization_revenue'], 2)], ',', '"', '');
     fputcsv($out, [], ',', '"', '');
+
 
     // Top product
     if ($top_product) {
@@ -175,36 +267,78 @@ if ($format === 'csv') {
     // Item summary
     if (!empty($items)) {
         fputcsv($out, ['Item Summary'], ',', '"', '');
-        fputcsv($out, ['Product Name', 'Orders', 'Quantity', 'Customization Fee', 'Revenue'], ',', '"', '');
+        fputcsv($out, ['Product Name', 'Orders', 'Quantity', 'No. of Customization', 'Revenue'], ',', '"', '');
         foreach ($items as $it) {
-            $custom_fee = isset($it['customization_fee']) ? "Php " . number_format($it['customization_fee'], 2) : 'Php 0.00';
             fputcsv($out, [
                 $it['product_name'],
                 $it['orders_count'],
                 $it['total_quantity_sold'],
-                $custom_fee,
+                $it['customization_count'],
                 "Php " . number_format($it['total_revenue'], 2)
             ], ',', '"', '');
         }
         fputcsv($out, [], ',', '"', '');
     }
 
+
+    fputcsv($out, [], ',', '"', '');
+    fputcsv($out, ['Daily Breakdown'], ',', '"', '');
+    fputcsv($out, ['Date', 'Quantity Sold', 'Total Sales'], ',', '"', '');
+
+    foreach ($daily as $d) {
+        fputcsv($out, [
+            formatShortDate($d['sale_date']),
+            $d['total_qty'],
+            "Php " . number_format($d['total_sales'], 2)
+        ], ',', '"', '');
+    }
+
+    fputcsv($out, [], ',', '"', '');
+    fputcsv($out, ['Category Breakdown'], ',', '"', '');
+    fputcsv($out, ['Category', 'Quantity Sold', 'Revenue'], ',', '"', '');
+
+    foreach ($categories as $c) {
+        fputcsv($out, [
+            $c['shoe_category'],
+            $c['qty_sold'],
+            "Php " . number_format($c['revenue'], 2),
+        ], ',', '"', '');
+    }
+    fputcsv($out, [], ',', '"', '');
+
+
     // Recent sales
     if (!empty($recent)) {
         fputcsv($out, ['Recent Sales'], ',', '"', '');
-        fputcsv($out, ['Order ID', 'Product Name', 'Quantity', 'Customization Fee', 'Subtotal', 'Order Date'], ',', '"', '');
+        fputcsv($out, ['Order ID', 'Product Name', 'Quantity', 'Price', 'Customization Fee', 'Subtotal', 'Order Date'], ',', '"', '');
         foreach ($recent as $r) {
             $custom_fee = isset($r['customization_fee']) ? "Php " . number_format($r['customization_fee'], 2) : 'Php 0.00';
             fputcsv($out, [
                 $r['checkout_id'],
                 $r['product_name'],
                 $r['quantity'],
+                "Php " . number_format($r['product_price'], 2),
                 $custom_fee,
                 "Php " . number_format($r['item_subtotal'], 2),
-                date('M. j, Y', strtotime($r['order_date']))
+                formatShortDate($r['order_date'])
             ], ',', '"', '');
         }
     }
+
+    // ===== TOTALS ROW =====
+    fputcsv($out, [], ',', '"', ''); // blank line
+    fputcsv($out, ['TOTALS'], ',', '"', '');
+
+    fputcsv($out, [
+        '',                                   // Order ID
+        '',                                   // Product Name
+        $total_qty,                           // Quantity aligned
+        '',                                   // Price
+        "Php " . number_format($total_custom_fee, 2),  // Cust Fee aligned
+        "Php " . number_format($total_subtotal, 2),    // Subtotal aligned
+        ''                                    // Order Date
+    ], ',', '"', '');
+
 
     fclose($out);
     exit;
@@ -213,6 +347,10 @@ if ($format === 'csv') {
 
 // ===== PDF EXPORT =====
 if ($format === 'pdf') {
+
+    // Start clean output buffer to avoid whitespace issues
+    if (!ob_get_level()) ob_start();
+
     $fpdf_path = __DIR__ . '/fpdf/fpdf.php';
     if (!file_exists($fpdf_path)) $fpdf_path = __DIR__ . '/../fpdf/fpdf.php';
     if (!file_exists($fpdf_path)) {
@@ -221,96 +359,233 @@ if ($format === 'pdf') {
         exit;
     }
 
-    if (!defined('FPDF_FONTPATH')) {
-        define('FPDF_FONTPATH', __DIR__ . '/../fpdf/font/');
+    require_once $fpdf_path;
+
+    // Auto Page Break
+    class PDF_Auto extends FPDF
+    {
+        function Header()
+        {
+            // Leave blank so nothing repeats per page
+        }
     }
 
-    require_once $fpdf_path;
-    $pdf = new FPDF();
+    $pdf = new PDF_Auto();
     $pdf->AddPage();
 
+    // Fonts
     $pdf->AddFont('DejaVuSans', '', 'DejaVuSans.php');
     $pdf->AddFont('DejaVuSans', 'B', 'DejaVuSans-Bold.php');
     $pdf->SetFont('DejaVuSans', '', 14);
 
+    // TITLE
     $pdf->Cell(0, 10, "Sales Report", 0, 1, 'C');
     $pdf->Ln(5);
+
+    // Prepared By + Range
     $pdf->SetFont('DejaVuSans', '', 10);
-    $pdf->Cell(0, 6, "Seller: {$seller_name}", 0, 1);
-    $pdf->Cell(0, 6, "Date Range: {$start_date} to {$end_date}", 0, 1);
+    $pdf->Cell(0, 6, "Prepared By: " . $seller_name, 0, 1);
+    $pdf->Cell(0, 6, "Date Range: " . formatShortDate($start_date) . " to " . formatShortDate($end_date), 0, 1);
     $pdf->Ln(6);
 
-    // ===== SUMMARY =====
+    // SUMMARY
     $pdf->SetFont('DejaVuSans', 'B', 12);
     $pdf->Cell(0, 8, "SUMMARY", 0, 1);
+
     $pdf->SetFont('DejaVuSans', '', 10);
-    $pdf->Cell(70, 8, "Total Orders", 1);
-    $pdf->Cell(0, 8, number_format($stats['total_orders']), 1, 1);
-    $pdf->Cell(70, 8, "Total Income", 1);
-    $pdf->Cell(0, 8, "Php " . number_format($stats['total_income'], 2), 1, 1);
-    $pdf->Cell(70, 8, "Total Quantity Sold", 1);
-    $pdf->Cell(0, 8, number_format($stats['total_quantity']), 1, 1);
-    $pdf->Cell(70, 8, "Average Order Value", 1);
-    $pdf->Cell(0, 8, "Php " . number_format($avg_order_value, 2), 1, 1);
+
+    $summaryRows = [
+        ["Total Orders", number_format($stats['total_orders'])],
+        ["Total Income", "Php " . number_format($stats['total_income'], 2)],
+        ["Total Quantity Sold", number_format($stats['total_quantity'])],
+        ["Average Order Value", "Php " . number_format($avg_order_value, 2)],
+    ];
+
+    foreach ($summaryRows as $row) {
+        $pdf->Cell(80, 8, $row[0], 1);
+        $pdf->Cell(0, 8, $row[1], 1, 1, 'R');
+    }
+
     $pdf->Ln(8);
 
-    // ===== TOP PRODUCT =====
+    // TOP PRODUCT
     if ($top_product) {
         $pdf->SetFont('DejaVuSans', 'B', 11);
         $pdf->Cell(0, 8, "Top Product", 0, 1);
+
         $pdf->SetFont('DejaVuSans', '', 10);
         $pdf->Cell(90, 8, $top_product['product_name'], 1);
-        $pdf->Cell(40, 8, "Qty: " . number_format($top_product['qty_sold']), 1);
-        $pdf->Cell(0, 8, "Php " . number_format($top_product['revenue'], 2), 1, 1);
+        $pdf->Cell(40, 8, "Qty: " . number_format($top_product['qty_sold']), 1, 0, 'C');
+        $pdf->Cell(0, 8, "Php " . number_format($top_product['revenue'], 2), 1, 1, 'R');
+
         $pdf->Ln(8);
     }
 
-    // ===== ITEM SUMMARY =====
+    // ITEM SUMMARY (4 columns only)
     if (!empty($items)) {
         $pdf->SetFont('DejaVuSans', 'B', 11);
         $pdf->Cell(0, 8, "Item Summary", 0, 1);
+
+        // Header
         $pdf->SetFont('DejaVuSans', 'B', 10);
         $pdf->SetFillColor(230, 230, 230);
-        $pdf->Cell(70, 8, "Product Name", 1, 0, 'C', true);
-        $pdf->Cell(30, 8, "Orders", 1, 0, 'C', true);
-        $pdf->Cell(30, 8, "Quantity", 1, 0, 'C', true);
+        $pdf->Cell(60, 8, "Product Name", 1, 0, 'C', true);
+        $pdf->Cell(27, 8, "Orders", 1, 0, 'C', true);
+        $pdf->Cell(27, 8, "Quantity", 1, 0, 'C', true);
+        $pdf->Cell(45, 8, "No. of Customization", 1, 0, 'C', true);
         $pdf->Cell(0, 8, "Revenue", 1, 1, 'C', true);
 
+        // Rows
         $pdf->SetFont('DejaVuSans', '', 10);
+
         foreach ($items as $it) {
-            $pdf->Cell(70, 8, $it['product_name'], 1);
-            $pdf->Cell(30, 8, $it['orders_count'], 1, 0, 'C');
-            $pdf->Cell(30, 8, $it['total_quantity_sold'], 1, 0, 'C');
+
+            if ($pdf->GetY() > 260) $pdf->AddPage();
+
+            $pdf->Cell(60, 8, $it['product_name'], 1);
+            $pdf->Cell(27, 8, $it['orders_count'], 1, 0, 'C');
+            $pdf->Cell(27, 8, $it['total_quantity_sold'], 1, 0, 'C');
+            $pdf->Cell(45, 8, $it['customization_count'], 1, 0, 'C');
             $pdf->Cell(0, 8, "Php " . number_format($it['total_revenue'], 2), 1, 1, 'R');
         }
         $pdf->Ln(8);
     }
 
-    // ===== RECENT SALES ===== (WITH CUSTOMIZATION FEE)
+    // DAILY BREAKDOWN
+    if (!empty($daily)) {
+        $pdf->SetFont('DejaVuSans', 'B', 11);
+        $pdf->Cell(0, 8, "Daily Breakdown", 0, 1);
+
+        // Header
+        $pdf->SetFont('DejaVuSans', 'B', 10);
+        $pdf->SetFillColor(230, 230, 230);
+        $pdf->Cell(40, 8, "Date", 1, 0, 'C', true);
+        $pdf->Cell(40, 8, "Quantity Sold", 1, 0, 'C', true);
+        $pdf->Cell(0, 8, "Total Sales", 1, 1, 'C', true);
+
+        // Rows
+        $pdf->SetFont('DejaVuSans', '', 10);
+
+        foreach ($daily as $d) {
+
+            if ($pdf->GetY() > 260) $pdf->AddPage();
+
+            $pdf->Cell(40, 8, formatShortDate($d['sale_date']), 1);
+            $pdf->Cell(40, 8, $d['total_qty'], 1, 0, 'C');
+            $pdf->Cell(0, 8, "Php " . number_format($d['total_sales'], 2), 1, 1, 'R');
+        }
+        $pdf->Ln(8);
+    }
+
+    // CATEGORY BREAKDOWN
+    if (!empty($categories)) {
+        $pdf->SetFont('DejaVuSans', 'B', 11);
+        $pdf->Cell(0, 8, "Category Breakdown", 0, 1);
+
+        // Header
+        $pdf->SetFont('DejaVuSans', 'B', 10);
+        $pdf->SetFillColor(230, 230, 230);
+        $pdf->Cell(60, 8, "Category", 1, 0, 'C', true);
+        $pdf->Cell(40, 8, "Qty Sold", 1, 0, 'C', true);
+        $pdf->Cell(0, 8, "Revenue", 1, 1, 'C', true);
+
+        // Rows
+        $pdf->SetFont('DejaVuSans', '', 10);
+        foreach ($categories as $c) {
+
+            if ($pdf->GetY() > 260) $pdf->AddPage();
+
+            $pdf->Cell(60, 8, $c['shoe_category'], 1);
+            $pdf->Cell(40, 8, $c['qty_sold'], 1, 0, 'C');
+            $pdf->Cell(0, 8, "Php " . number_format($c['revenue'], 2), 1, 1, 'R');
+        }
+
+        $pdf->Ln(8);
+    }
+
+
+    // RECENT SALES
     if (!empty($recent)) {
         $pdf->SetFont('DejaVuSans', 'B', 11);
         $pdf->Cell(0, 8, "Recent Sales", 0, 1);
+
         $pdf->SetFont('DejaVuSans', 'B', 10);
         $pdf->SetFillColor(230, 230, 230);
-        $pdf->Cell(20, 8, "Order ID", 1, 0, 'C', true);
-        $pdf->Cell(55, 8, "Product Name", 1, 0, 'C', true);
-        $pdf->Cell(15, 8, "Qty", 1, 0, 'C', true);
-        $pdf->Cell(25, 8, "Cust. Fee", 1, 0, 'C', true);
-        $pdf->Cell(25, 8, "Subtotal", 1, 0, 'C', true);
-        $pdf->Cell(0, 8, "Order Date", 1, 1, 'C', true);
 
-        $pdf->SetFont('DejaVuSans', '', 10);
+        // Column widths
+        $w_id = 18;
+        $w_name = 50;
+        $w_qty = 12;
+        $w_price = 30;
+        $w_fee = 20;
+        $w_sub = 30;
+        $w_date = 30;
+
+        // Header
+        $pdf->Cell($w_id, 8, "Order ID", 1, 0, 'C', true);
+        $pdf->Cell($w_name, 8, "Product Name", 1, 0, 'C', true);
+        $pdf->Cell($w_qty, 8, "Qty", 1, 0, 'C', true);
+        $pdf->Cell($w_price, 8, "Price", 1, 0, 'C', true);
+        $pdf->Cell($w_fee, 8, "Cust. Fee", 1, 0, 'C', true);
+        $pdf->Cell($w_sub, 8, "Subtotal", 1, 0, 'C', true);
+        $pdf->Cell($w_date, 8, "Order Date", 1, 1, 'C', true);
+
+        // Rows
+        $pdf->SetFont('DejaVuSans', '', 9);
+
         foreach ($recent as $r) {
-            $pdf->Cell(20, 8, $r['checkout_id'], 1, 0, 'C');
-            $pdf->Cell(55, 8, $r['product_name'], 1);
-            $pdf->Cell(15, 8, $r['quantity'], 1, 0, 'C');
-            $pdf->Cell(25, 8, "Php " . number_format($r['customization_fee'], 2), 1, 0, 'R');
-            $pdf->Cell(25, 8, "PHP " . number_format($r['item_subtotal'], 2), 1, 0, 'R');
-            $pdf->Cell(0, 8, $r['order_date'], 1, 1, 'C');
+
+            if ($pdf->GetY() > 260) $pdf->AddPage();
+
+            $pdf->Cell($w_id, 8, $r['checkout_id'], 1, 0, 'C');
+            $pdf->Cell($w_name, 8, $r['product_name'], 1);
+            $pdf->Cell($w_qty, 8, $r['quantity'], 1, 0, 'C');
+            $pdf->Cell($w_price, 8, "Php " . number_format($r['product_price'], 2), 1, 0, 'R');
+            $pdf->Cell($w_fee, 8, "Php " . number_format($r['customization_fee'], 2), 1, 0, 'R');
+            $pdf->Cell($w_sub, 8, "Php " . number_format($r['item_subtotal'], 2), 1, 0, 'R');
+            $pdf->Cell($w_date, 8, formatShortDate($r['order_date']), 1, 1, 'C');
         }
     }
 
-    ob_clean();
+    // TOTALS FOOTER
+    $pdf->Ln(4);
+    $pdf->SetFont('DejaVuSans', 'B', 10);
+    $pdf->Cell(0, 8, "TOTALS", 0, 1);
+
+    $pdf->SetFont('DejaVuSans', 'B', 10);
+    $pdf->SetFillColor(230, 230, 230);
+
+    // Column widths
+    $w_id = 18;
+    $w_name = 50;
+    $w_qty = 12;
+    $w_price = 20;
+    $w_fee = 30;
+    $w_sub = 30;
+    $w_date = 30;
+
+    // Header
+    $pdf->Cell($w_id, 8, "", 1, 0, 'C', true);
+    $pdf->Cell($w_name, 8, "", 1, 0, 'C', true);
+    $pdf->Cell($w_qty, 8, "Qty", 1, 0, 'C', true);
+    $pdf->Cell($w_price, 8, "", 1, 0, 'C', true);
+    $pdf->Cell($w_fee, 8, "Cust. Fee", 1, 0, 'C', true);
+    $pdf->Cell($w_sub, 8, "Subtotal", 1, 0, 'C', true);
+    $pdf->Cell($w_date, 8, "", 1, 1, 'C', true);
+
+    $pdf->SetFont('DejaVuSans', '', 9);
+    $pdf->Cell($w_id, 8, "", 1, 0);
+    $pdf->Cell($w_name, 8, "", 1, 0);
+    $pdf->Cell($w_qty, 8, $total_qty, 1, 0, 'C');
+    $pdf->Cell($w_price, 8, "", 1, 0);
+    $pdf->Cell($w_fee, 8, "Php " . number_format($total_custom_fee, 2), 1, 0, 'R');
+    $pdf->Cell($w_sub, 8, "Php " . number_format($total_subtotal, 2), 1, 0, 'R');
+    $pdf->Cell($w_date, 8, "", 1, 1);
+
+    // Flush output buffer safely
+    if (ob_get_length()) ob_end_clean();
+
+    // Send download
     $pdf->Output('D', $filename_base . '.pdf');
     exit;
 }

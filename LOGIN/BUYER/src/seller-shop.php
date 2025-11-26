@@ -2,6 +2,16 @@
 // seller-shop-.php - AREA
 
 include './Backend/shop-seller.php';
+include './Backend/badge-helpers.php';
+
+// ===== COLLECT ALL SALES DATA FOR FIRE BADGE LOGIC =====
+$allProductSales = [];
+if (!empty($products)) {
+    foreach ($products as $product) {
+        $allProductSales[] = (int)$product['total_sales_quantity'];
+    }
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -231,6 +241,10 @@ include './Backend/shop-seller.php';
                         data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
                         data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
                         data-is-sold-out="<?= $isSoldOut ? '1' : '0' ?>">
+
+                        <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                            <div class="fire-badge">HOT</div>
+                        <?php endif; ?>
 
                         <div class="relative">
                             <?php if ($isSoldOut): ?>

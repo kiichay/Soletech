@@ -19,6 +19,7 @@ $query = "SELECT
             f.feedback_media,
             f.feedback_date,
             f.buyer_id,
+            f.last_edited_at,
             b.BUYER_FIRSTNAME,
             b.BUYER_LASTNAME,
             b.BUYER_USERNAME,
@@ -79,6 +80,7 @@ while ($row = $result->fetch_assoc()) {
         'rating' => floatval($row['rating']),
         'review' => $row['review'] ?: '',
         'feedback_date' => $row['feedback_date'],
+        'last_edited_at' => $row['last_edited_at'], //NEW 
         'buyer_id' => $row['buyer_id'],
         'buyer_name' => $buyer_name,
         'buyer_profile_image' => $profile_image,

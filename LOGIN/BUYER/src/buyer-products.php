@@ -1,5 +1,6 @@
 <?php
 //buyer-products.php
+include './Backend/badge-helpers.php';
 
 // ===== SESSION MANAGEMENT =====
 session_start();
@@ -61,6 +62,16 @@ $categoryNames = [
 ];
 
 $currentCategoryName = $categoryNames[$activeCategory] ?? 'All Products';
+
+// ===== COLLECT ALL SALES DATA FOR FIRE BADGE LOGIC =====
+$allProductSales = [];
+if ($result && $result->num_rows > 0) {
+    $result->data_seek(0);
+    while ($row = $result->fetch_assoc()) {
+        $allProductSales[] = (int)$row['total_sales_quantity'];
+    }
+    $result->data_seek(0);
+}
 
 ?>
 
@@ -161,6 +172,11 @@ $currentCategoryName = $categoryNames[$activeCategory] ?? 'All Products';
                             data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
                             data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
                             onclick="openProductModal(this)">
+
+                             <!-- FIRE BADGE HERE -->
+                            <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                                <div class="fire-badge">HOT</div>
+                            <?php endif; ?>
 
                             <?php if ($isOnSale): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">Sale <?= number_format($discountPercentage, 0) ?>% OFF</div>

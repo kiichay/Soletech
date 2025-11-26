@@ -45,17 +45,19 @@ body {
     background: white;
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    overflow: hidden;
+    overflow: visible;
     border: 1px solid #f0f0f0;
     display: flex;
     flex-direction: column;
     height: 100%;
+    position: relative;
 }
 
 .product-card:hover {
     transform: translateY(-8px);
     box-shadow: 0 12px 24px rgba(139, 90, 60, 0.15);
     border-color: #d4a574;
+    z-index: 1;
 }
 
 /* Product Image Container */
@@ -65,6 +67,7 @@ body {
     height: 280px;
     background: #fafafa;
     overflow: hidden;
+    border-radius: 12px 12px 0 0;
 }
 
 .product-card .relative img {
@@ -2531,4 +2534,44 @@ select[name="barangay"]:focus,
 
 .product-card[data-is-sold-out="1"] img {
     filter: grayscale(100%);
+}
+
+/* -----------------------------
+    BADGE
+-------------------------------*/
+
+/* 🔥 Fire Badge Styles */
+.fire-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: linear-gradient(135deg, #e3d8d4 0%, #f7931e 100%);
+    color: white;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 2px 8px rgba(255, 107, 53, 0.4);
+    z-index: 30; /* ✅ INCREASED to 30 */
+    animation: firePulse 2s infinite;
+    pointer-events: none;
+}
+
+.fire-badge::before {
+    content: '🔥';
+    font-size: 14px;
+}
+
+@keyframes firePulse {
+    0%, 100% { 
+        transform: scale(1); 
+        box-shadow: 0 2px 8px rgba(255, 107, 53, 0.4);
+    }
+    50% { 
+        transform: scale(1.05); 
+        box-shadow: 0 4px 12px rgba(255, 107, 53, 0.6);
+    }
 }
