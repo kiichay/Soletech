@@ -47,7 +47,7 @@ function getColorHexFromName(colorName) {
         'purple': '#8B5CF6',
         'pink': '#EC4899',
         'blue': '#3B82F6',
-        'navy blue': '#123458',
+        'navy': '#123458',
         'red': '#E62727',
         'maroon': '#660B05'
     };
@@ -74,7 +74,7 @@ function getColorNameFromHex(hexValue) {
         '#8B5CF6': 'Purple',
         '#EC4899': 'Pink',
         '#3B82F6': 'Blue',
-        '#123458': 'Navy Blue',
+        '#123458': 'Navy',
         '#E62727': 'Red',
         '#660B05': 'Maroon'
     };
@@ -109,9 +109,9 @@ function getColorNameFromHex(hexValue) {
             
             setTimeout(loadCartCount, 500);
             
-            console.log(' System initialized successfully');
+            console.log('✅ System initialized successfully');
         } catch (error) {
-            console.error(' Initialization error:', error);
+            console.error('❌ Initialization error:', error);
         }
     });
 
@@ -1879,120 +1879,6 @@ function setActiveImage(index) {
     currentImageIndex = index;
     updateImages();
 }
-// Image Zoom Viewer
-function openImageZoomViewer(startIndex = 0) {
-    let currentZoomIndex = startIndex;
-
-    const zoomModal = document.createElement('div');
-    zoomModal.id = 'imageZoomModal';
-    zoomModal.style.cssText = `
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background: rgba(0, 0, 0, 0.95);
-        z-index: 999999;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        animation: fadeIn 0.3s ease;
-    `;
-    
-    function renderZoomImage() {
-        const currentImage = currentImageArray[currentZoomIndex];
-        
-        const navButtons = currentImageArray.length > 1 ? `
-            <button onclick="window.changeZoomImage(-1)" 
-                    ${currentZoomIndex === 0 ? 'disabled' : ''}
-                    style="position: absolute; left: 20px; top: 50%; transform: translateY(-50%);
-                           background: rgba(255,255,255,0.95); border: none; width: 48px; height: 48px;
-                           border-radius: 50%; cursor: pointer; font-size: 24px; color: #333;
-                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s;
-                           display: ${currentZoomIndex > 0 ? 'flex' : 'none'};
-                           align-items: center; justify-content: center;">
-                ‹
-            </button>
-            <button onclick="window.changeZoomImage(1)" 
-                    ${currentZoomIndex >= currentImageArray.length - 1 ? 'disabled' : ''}
-                    style="position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
-                           background: rgba(255,255,255,0.95); border: none; width: 48px; height: 48px;
-                           border-radius: 50%; cursor: pointer; font-size: 24px; color: #333;
-                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s;
-                           display: ${currentZoomIndex < currentImageArray.length - 1 ? 'flex' : 'none'};
-                           align-items: center; justify-content: center;">
-                ›
-            </button>
-            <div style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-                       color: white; background: rgba(0,0,0,0.7); padding: 8px 16px; 
-                       border-radius: 20px; font-size: 14px; font-weight: 500;
-                       box-shadow: 0 2px 8px rgba(0,0,0,0.3);">
-                ${currentZoomIndex + 1} / ${currentImageArray.length}
-            </div>
-        ` : '';
-        
-        zoomModal.innerHTML = `
-            <button onclick="window.closeImageZoomViewer()" 
-                    style="position: absolute; top: 20px; right: 20px; 
-                           background: rgba(255,255,255,0.95); border: none; 
-                           width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
-                           font-size: 24px; color: #333; z-index: 10;
-                           box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s;
-                           display: flex; align-items: center; justify-content: center;">
-                ✕
-            </button>
-            <img src="${currentImage}" 
-                 alt="${currentProduct.name}"
-                 style="max-width: 90vw; max-height: 90vh; object-fit: contain; 
-                       border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);"
-                 onerror="this.src='./images/placeholder.jpg'">
-            ${navButtons}
-        `;
-    }
-    
-    // Change zoom image function
-    window.changeZoomImage = function(direction) {
-        currentZoomIndex += direction;
-        if (currentZoomIndex < 0) currentZoomIndex = 0;
-        if (currentZoomIndex >= currentImageArray.length) currentZoomIndex = currentImageArray.length - 1;
-        renderZoomImage();
-    };
-    
-    // Close zoom viewer function
-    window.closeImageZoomViewer = function() {
-        zoomModal.style.animation = 'fadeOut 0.3s ease';
-        setTimeout(() => {
-            zoomModal.remove();
-            delete window.changeZoomImage;
-            delete window.closeImageZoomViewer; }, 300);
-    };
-    
-    renderZoomImage();
-    document.body.appendChild(zoomModal);
-    
-    // Close on background click
-    zoomModal.addEventListener('click', function(e) {
-        if (e.target === zoomModal) window.closeImageZoomViewer();
-    });
-    
-    // Close on Escape key
-    const handleEscape = function(e) {
-        if (e.key === 'Escape') {
-            window.closeImageZoomViewer();
-            document.removeEventListener('keydown', handleEscape);
-        }
-    };
-    document.addEventListener('keydown', handleEscape);
-
-    const handleArrows = function(e) {
-        if (e.key === 'ArrowLeft' && currentZoomIndex > 0) {
-            window.changeZoomImage(-1);
-        } else if (e.key === 'ArrowRight' && currentZoomIndex < currentImageArray.length - 1) {
-            window.changeZoomImage(1);
-        }
-    };
-    document.addEventListener('keydown', handleArrows);
-}
 
 function updateImages() {
     if (!currentProduct || !currentImageArray || currentImageArray.length === 0) return;
@@ -2013,45 +1899,6 @@ function updateImages() {
             this.src = './images/placeholder.jpg';
         };
     }
-
-    // Add click-to-zoom functionality
-        mainImg.style.cursor = 'zoom-in';
-        mainImg.title = 'Click to zoom';
-        mainImg.onclick = function() {
-            openImageZoomViewer(currentImageIndex);
-        };
-        
-        // Add zoom icon overlay (if not already exists)
-        let mainImageContainer = mainImg.parentElement;
-        let existingIcon = mainImageContainer.querySelector('.zoom-icon-overlay');
-        if (!existingIcon) {
-            const zoomIcon = document.createElement('div');
-            zoomIcon.className = 'zoom-icon-overlay';
-            zoomIcon.innerHTML = '<i class="fas fa-search-plus"></i>';
-            zoomIcon.style.cssText = `
-                position: absolute;
-                bottom: 10px;
-                right: 10px;
-                background: rgba(0, 0, 0, 0.6);
-                color: white;
-                padding: 8px 12px;
-                border-radius: 50%;
-                font-size: 16px;
-                pointer-events: none;
-                transition: all 0.3s ease;
-                opacity: 0;
-            `;
-            mainImageContainer.style.position = 'relative';
-            mainImageContainer.appendChild(zoomIcon);
-            
-            // Show icon on hover
-            mainImageContainer.onmouseenter = function() {
-                zoomIcon.style.opacity = '1';
-            };
-            mainImageContainer.onmouseleave = function() {
-                zoomIcon.style.opacity = '0';
-            };
-        }
     
     const container = document.querySelector('.thumbnail-images');
     if (container) {
@@ -4844,7 +4691,6 @@ window.addToCart = addToCart;
 window.buyNow = buyNow;
 window.calculateWholesaleDiscount = calculateWholesaleDiscount;
 window.loadColorSpecificImages = loadColorSpecificImages;
-window.openImageZoomViewer = openImageZoomViewer;
 
 // Cart Modal Functions
 window.openCartModal = openCartModal;
@@ -4938,5 +4784,4 @@ if (typeof currentBuyerId !== 'undefined') {
 console.log('✅ Buyer Products System - FULLY LOADED & READY');
 
 })();
-
 
