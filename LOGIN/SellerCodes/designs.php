@@ -78,7 +78,7 @@ $msgStmt->close();
         .modal-overlay.hidden {
             display: none;
         }
-        
+
         .modal-overlay {
             display: flex;
             position: fixed;
@@ -126,6 +126,10 @@ $msgStmt->close();
     <div class="shoes-container">
         <header class="page-header">
             <h1>Designs</h1>
+            <div class="search-box">
+                <input type="text" placeholder="Search shoe design" id="searchInput">
+                <i class="fa fa-search"></i>
+            </div>
             <div class="header-actions">
                 <div class="profile-circle">
                     <button class="profile-circle" onclick="openProfileModal()">
@@ -279,6 +283,28 @@ $msgStmt->close();
             alert("Error loading shoe details: " + error.message);
         }
     }
+
+    document.getElementById("searchInput").addEventListener("keyup", function() {
+        const query = this.value.toLowerCase().trim();
+        const cards = document.querySelectorAll(".shoe-card");
+
+        cards.forEach(card => {
+            const name = card.querySelector("h3")?.textContent.toLowerCase() || "";
+            const category = card.querySelector(".category")?.textContent.toLowerCase() || "";
+            const description = card.querySelector(".description")?.textContent.toLowerCase() || "";
+
+            // Check if query matches any of the text
+            if (
+                name.includes(query) ||
+                category.includes(query) ||
+                description.includes(query)
+            ) {
+                card.style.display = "block"; // show card
+            } else {
+                card.style.display = "none"; // hide card
+            }
+        });
+    });
 </script>
 
 </html>

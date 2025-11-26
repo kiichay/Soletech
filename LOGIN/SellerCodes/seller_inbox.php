@@ -421,4 +421,22 @@ $is_free = ($plan === 'Free');
     textarea.style.height = 'auto';
     textarea.style.height = textarea.scrollHeight + 'px';
   });
+
+
+  document.querySelector(".search-box input").addEventListener("keyup", function() {
+    const query = this.value.toLowerCase().trim();
+    const chats = document.querySelectorAll(".chats");
+
+    chats.forEach(chat => {
+      const name = chat.querySelector(".names")?.textContent.toLowerCase() || "";
+      const preview = chat.querySelector(".preview-msg")?.textContent.toLowerCase() || "";
+
+      // Match by name or last message
+      if (name.includes(query) || preview.includes(query)) {
+        chat.style.display = "flex";
+      } else {
+        chat.style.display = "none";
+      }
+    });
+  });
 </script>
