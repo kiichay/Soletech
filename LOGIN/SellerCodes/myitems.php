@@ -55,8 +55,8 @@ function getColorMapping()
         '#DCDCDC' => 'Grey',
         '#FFFFFF' => 'White',
         '#10B981' => 'Green',
-        '#f1e421ff' => 'Yellow',
-        '#ee9b1eff' => 'Orange',
+        '#F1E421'=> 'Yellow',
+        '#EE9B1E'=> 'Orange',
         '#c4b388' => 'Khaki',
         '#EBCB90' => 'Beige',
         '#654320' => 'Brown',
@@ -64,7 +64,7 @@ function getColorMapping()
         '#8B5CF6' => 'Purple',
         '#EC4899' => 'Pink',
         '#3B82F6' => 'Blue',
-        '#123458' => 'Navy',
+        '#123458' => 'Navy Blue',
         '#E62727' => 'Red',
         '#660B05' => 'Maroon'
     ];
@@ -1020,8 +1020,8 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" data-name="Grey" title="Grey"></div>
                         <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" data-name="White" title="White"></div>
                         <div class="color-option" style="background-color: #10B981" data-color="#10B981" data-name="Green" title="Green"></div>
-                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" data-name="Yellow" title="Yellow"></div>
-                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" data-name="Orange" title="Orange"></div>
+                        <div class="color-option" style="background-color: #F1E421" data-color="#F1E421" data-name="Yellow" title="Yellow"></div>
+                        <div class="color-option" style="background-color: #EE9B1E" data-color="#EE9B1E" data-name="Orange" title="Orange"></div>
                         <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
                         <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
                         <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
@@ -1029,7 +1029,7 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
                         <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
                         <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
-                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy" title="Navy"></div>
+                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy Blue" title="Navy Blue"></div>
                         <div class="color-option" style="background-color: #E62727" data-color="#E62727" data-name="Red" title="Red"></div>
                         <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>
@@ -1211,8 +1211,8 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" data-name="Grey" title="Grey"></div>
                         <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" data-name="White" title="White"></div>
                         <div class="color-option" style="background-color: #10B981" data-color="#10B981" data-name="Green" title="Green"></div>
-                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" data-name="Yellow" title="Yellow"></div>
-                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" data-name="Orange" title="Orange"></div>
+                        <div class="color-option" style="background-color: #F1E421" data-color="#F1E421" data-name="Yellow" title="Yellow"></div>
+                        <div class="color-option" style="background-color: #EE9B1E" data-color="##EE9B1E" data-name="Orange" title="Orange"></div>
                         <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
                         <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
                         <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
@@ -1220,7 +1220,7 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
                         <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
                         <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
-                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy" title="Navy"></div>
+                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy Blue" title="Navy Blue"></div>
                         <div class="color-option" style="background-color: #E62727" data-color="#E62727" data-name="Red" title="Red"></div>
                         <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>

@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
 
-const API_BASE_URL = "http://192.168.1.10:8000/API"
+const API_BASE_URL = "http://192.168.56.1:8000/API"
 
 const apiCall = async (
   endpoint: string,
@@ -106,7 +106,7 @@ export const getStatistics = async (month?: string) => {
     console.log("Fetching statistics for user_id:", userId, "month:", monthStr);
 
     // 3️⃣ Call statistics API
-    const response = await fetch("http://192.168.1.10:8000/API/statistics.php", {
+    const response = await fetch("http://192.168.56.1:8000/API/statistics.php", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -190,7 +190,7 @@ export const fetchStatisticsWithDateRange = async (
     const userObj = JSON.parse(userDataStr)
     const userId = userObj.user_id ?? userObj.id
 
-    const response = await fetch("http://192.168.1.10:8000/API/stats.php", {
+    const response = await fetch("http://192.168.56.1:8000/API/stats.php", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -219,7 +219,7 @@ export const fetchRecentSales = async (startDate: string, endDate: string) => {
     const userObj = JSON.parse(userDataStr)
     const userId = userObj.user_id ?? userObj.id
 
-    const response = await fetch("http://192.168.1.10:8000/API/recent_sales.php", {
+    const response = await fetch("http://192.168.56.1:8000/API/recent_sales.php", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -251,7 +251,7 @@ export const fetchItemSalesSummary = async (
     const userObj = JSON.parse(userDataStr)
     const userId = userObj.user_id ?? userObj.id
 
-    const response = await fetch("http://192.168.1.10:8000/API/item_summary.php", {
+    const response = await fetch("http://192.168.56.1:8000/API/item_summary.php", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
