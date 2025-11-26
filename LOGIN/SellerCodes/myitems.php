@@ -652,21 +652,6 @@ $is_free = ($plan === 'Free');
                     <!-- Search Section -->
                     <section class="search-section">
                         <span class="items-count">My Items (<?php echo count($items); ?>)</span>
-
-                        <!-- Pagination Controls -->
-                        <div id="paginationControls" class="pagination-container">
-                            <div class="pagination">
-                                <button class="pagination-btn prev-btn" id="prevPageBtn" onclick="changePage(currentPage - 1)">
-                                    <i class="fas fa-chevron-left"></i>
-                                </button>
-                                <div class="pagination-numbers" id="paginationNumbers">
-                                </div>
-                                <button class="pagination-btn next-btn" id="nextPageBtn" onclick="changePage(currentPage + 1)">
-                                    <i class="fas fa-chevron-right"></i>
-                                </button>
-                            </div>
-                        </div>
-
                         <!-- Search -->
                         <div class="search-container">
                             <input type="text" class="search-input" placeholder="Search items..." id="searchInput">
@@ -775,6 +760,19 @@ $is_free = ($plan === 'Free');
                                 </div>
                             </article>
                         <?php endforeach; ?>
+                        <!-- Pagination Controls -->
+                        <div id="paginationControls" class="pagination-container">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="prevPageBtn" onclick="changePage(currentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="paginationNumbers">
+                                </div>
+                                <button class="pagination-btn next-btn" id="nextPageBtn" onclick="changePage(currentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -928,32 +926,44 @@ $is_free = ($plan === 'Free');
                             <option value="Brogues">Brogues</option>
                             <option value="Boots">Boots</option>
                             <option value="Chelsea boots">Chelsea boots</option>
+                            <option value="Chunky Sneakers">Chunky Sneakers</option>
                             <option value="Chukka boots">Chukka boots</option>
                             <option value="Clogs">Clogs</option>
                             <option value="Combat boots">Combat boots</option>
                             <option value="Cowboy boots">Cowboy boots</option>
+                            <option value="Crocs">Crocs</option>
+                            <option value="Dad Shoes">Dad Shoes</option>
                             <option value="Derby shoes">Derby shoes</option>
                             <option value="Dress shoes">Dress shoes</option>
                             <option value="Espadrilles">Espadrilles</option>
                             <option value="Figure skates">Figure skates</option>
                             <option value="Flats">Flats</option>
                             <option value="Flip flops">Flip flops</option>
+                            <option value="Foam Runners">Foam Runners</option>
                             <option value="Formal shoes">Formal shoes</option>
                             <option value="Golf shoes">Golf shoes</option>
                             <option value="Heeled shoes">Heeled shoes</option>
                             <option value="High tops">High tops</option>
                             <option value="Hiking shoes">Hiking shoes</option>
+                            <option value="Hybrid Sandals">Hybrid Sandals</option>
                             <option value="Jelly shoes">Jelly shoes</option>
+                            <option value="Knit Sneakers">Knit Sneakers</option>
+                            <option value="LED Light-Up Shoes">LED Light-Up Shoes</option>
                             <option value="Loafers">Loafers</option>
                             <option value="Mary Janes">Mary Janes</option>
+                            <option value="Mesh Sneakers">Mesh Sneakers</option>
+                            <option value="Minimalist Barefoot Shoes">Minimalist Barefoot Shoes</option>
                             <option value="Moccasins">Moccasins</option>
                             <option value="Monk strap shoes">Monk strap shoes</option>
                             <option value="Mules">Mules</option>
                             <option value="Oxford shoes">Oxford shoes</option>
                             <option value="Peep toes">Peep toes</option>
+                            <option value="Platform Sandals">Platform Sandals</option>
                             <option value="Platform shoes">Platform shoes</option>
+                            <option value="Platform Sneakers">Platform Sneakers</option>
                             <option value="Pumps">Pumps</option>
                             <option value="Rain boots">Rain boots</option>
+                            <option value="Running Slides">Running Slides</option>
                             <option value="Running shoes">Running shoes</option>
                             <option value="Sandals">Sandals</option>
                             <option value="School shoes">School shoes</option>
@@ -963,9 +973,14 @@ $is_free = ($plan === 'Free');
                             <option value="Slippers">Slippers</option>
                             <option value="Sneakers">Sneakers</option>
                             <option value="Soccer shoes">Soccer shoes</option>
+                            <option value="Sock Shoes">Sock Shoes</option>
+                            <option value="Sport Slides">Sport Slides</option>
                             <option value="Stilettos">Stilettos</option>
+                            <option value="Streetwear Sneakers">Streetwear Sneakers</option>
                             <option value="Tap shoes">Tap shoes</option>
+                            <option value="Techwear Shoes">Techwear Shoes</option>
                             <option value="Training shoes">Training shoes</option>
+                            <option value="Trail Runners">Trail Runners</option>
                             <option value="Trekking shoes">Trekking shoes</option>
                             <option value="Wedges">Wedges</option>
                             <option value="Work boots">Work boots</option>
@@ -996,8 +1011,7 @@ $is_free = ($plan === 'Free');
                         <div class="tier-headers">
                             <span>Min Order</span>
                             <span>Max Order</span>
-                            <span>Discount (%)</span>
-
+                            <span>Discount(%)</span>
                             <button type="button" class="add-tier-btn" onclick="addTier()">
                                 <i class="fas fa-plus"></i> Add Tier
                             </button>
@@ -1012,7 +1026,6 @@ $is_free = ($plan === 'Free');
                         </div>
                     </div>
                 </div>
-
                 <div class="form-group">
                     <label class="form-label">Colors</label>
                     <div class="color-grid" id="colorOptions">
@@ -1053,9 +1066,8 @@ $is_free = ($plan === 'Free');
                         <?php endfor; ?>
                     </div>
                 </div>
-
                 <div class="form-group">
-                    <label class="form-label">Upload Images</label>
+                    <label class="form-label">Upload Images (select color before image)</label>
                     <div class="upload-area" onclick="document.getElementById('imageInput').click()">
                         <input type="file" name="images[]" multiple accept="image/*" id="imageInput" style="display: none;">
                         <i class="fas fa-cloud-upload-alt"></i>
@@ -1126,32 +1138,44 @@ $is_free = ($plan === 'Free');
                             <option value="Brogues">Brogues</option>
                             <option value="Boots">Boots</option>
                             <option value="Chelsea boots">Chelsea boots</option>
+                            <option value="Chunky Sneakers">Chunky Sneakers</option>
                             <option value="Chukka boots">Chukka boots</option>
                             <option value="Clogs">Clogs</option>
                             <option value="Combat boots">Combat boots</option>
                             <option value="Cowboy boots">Cowboy boots</option>
+                            <option value="Crocs">Crocs</option>
+                            <option value="Dad Shoes">Dad Shoes</option>
                             <option value="Derby shoes">Derby shoes</option>
                             <option value="Dress shoes">Dress shoes</option>
                             <option value="Espadrilles">Espadrilles</option>
                             <option value="Figure skates">Figure skates</option>
                             <option value="Flats">Flats</option>
                             <option value="Flip flops">Flip flops</option>
+                            <option value="Foam Runners">Foam Runners</option>
                             <option value="Formal shoes">Formal shoes</option>
                             <option value="Golf shoes">Golf shoes</option>
                             <option value="Heeled shoes">Heeled shoes</option>
                             <option value="High tops">High tops</option>
                             <option value="Hiking shoes">Hiking shoes</option>
+                            <option value="Hybrid Sandals">Hybrid Sandals</option>
                             <option value="Jelly shoes">Jelly shoes</option>
+                            <option value="Knit Sneakers">Knit Sneakers</option>
+                            <option value="LED Light-Up Shoes">LED Light-Up Shoes</option>
                             <option value="Loafers">Loafers</option>
                             <option value="Mary Janes">Mary Janes</option>
+                            <option value="Mesh Sneakers">Mesh Sneakers</option>
+                            <option value="Minimalist Barefoot Shoes">Minimalist Barefoot Shoes</option>
                             <option value="Moccasins">Moccasins</option>
                             <option value="Monk strap shoes">Monk strap shoes</option>
                             <option value="Mules">Mules</option>
                             <option value="Oxford shoes">Oxford shoes</option>
                             <option value="Peep toes">Peep toes</option>
+                            <option value="Platform Sandals">Platform Sandals</option>
                             <option value="Platform shoes">Platform shoes</option>
+                            <option value="Platform Sneakers">Platform Sneakers</option>
                             <option value="Pumps">Pumps</option>
                             <option value="Rain boots">Rain boots</option>
+                            <option value="Running Slides">Running Slides</option>
                             <option value="Running shoes">Running shoes</option>
                             <option value="Sandals">Sandals</option>
                             <option value="School shoes">School shoes</option>
@@ -1161,9 +1185,14 @@ $is_free = ($plan === 'Free');
                             <option value="Slippers">Slippers</option>
                             <option value="Sneakers">Sneakers</option>
                             <option value="Soccer shoes">Soccer shoes</option>
+                            <option value="Sock Shoes">Sock Shoes</option>
+                            <option value="Sport Slides">Sport Slides</option>
                             <option value="Stilettos">Stilettos</option>
+                            <option value="Streetwear Sneakers">Streetwear Sneakers</option>
                             <option value="Tap shoes">Tap shoes</option>
+                            <option value="Techwear Shoes">Techwear Shoes</option>
                             <option value="Training shoes">Training shoes</option>
+                            <option value="Trail Runners">Trail Runners</option>
                             <option value="Trekking shoes">Trekking shoes</option>
                             <option value="Wedges">Wedges</option>
                             <option value="Work boots">Work boots</option>

@@ -58,9 +58,9 @@ if (!in_array($status, $valid_statuses)) {
 }
 
 try {
-    // Build query based on status
+    // query based on status
     if ($status === 'toreceive') {
-        // For "To Receive" tab, get both "Completed" and "To Receive" status
+        // Get both "Completed" and "To Receive" status
         $stmt = $conn->prepare("
             SELECT c.*, d.shipping_fee FROM checkout c LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             WHERE buyer_id = ? AND (status = 'Completed' OR status = 'To Receive')
@@ -68,18 +68,25 @@ try {
         ");
         $stmt->bind_param("s", $buyer_id);
     } else if ($status === 'completed') {
-        // For "Completed" tab, get only "Completed-order" status
+        // Get only "Completed-order" status
         $stmt = $conn->prepare("
             SELECT c.*, d.shipping_fee FROM checkout c LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             WHERE buyer_id = ? AND status = 'Completed-order'
             ORDER BY created_at DESC
         ");
         $stmt->bind_param("s", $buyer_id);
+    } else if ($status === 'cancelled') {
+        // Get "Cancelled" and "Cancelled-Order" status
+        $stmt = $conn->prepare("
+            SELECT c.*, d.shipping_fee FROM checkout c LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
+            WHERE buyer_id = ? AND (status = 'Cancelled' OR status = 'Cancelled-Order')
+            ORDER BY created_at DESC
+        ");
+        $stmt->bind_param("s", $buyer_id);
     } else {
-        // For other tabs, use normal status mapping
         $db_status_map = [
             'pending' => 'Pending',
-            'cancelled' => 'Cancelled'
+            // 'cancelled' => 'Cancelled'
         ];
 
         $db_status = $db_status_map[$status];

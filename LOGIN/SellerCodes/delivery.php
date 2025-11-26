@@ -253,6 +253,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $stmt->bind_param("iii", $product_id, $seller_id, $quantity);
                 $stmt->execute();
                 $stmt->close();
+
+                // Deduct sold and stock out quantity
+                $delete_out = $conn->prepare("
+                    DELETE FROM stock_in_out 
+                    WHERE shoe_id = ? 
+                    AND seller_id = ? 
+                    AND movement_type = 'OUT' 
+                    AND restock_quantity = ?
+                    ORDER BY created_at DESC 
+                    LIMIT 1
+                ");
+                $delete_out->bind_param("iii", $product_id, $seller_id, $quantity);
+                $delete_out->execute();
+                $delete_out->close();
             }
 
             // --- MARK RETRIEVED ---
