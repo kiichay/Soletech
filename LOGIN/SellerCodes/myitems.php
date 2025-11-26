@@ -55,8 +55,8 @@ function getColorMapping()
         '#DCDCDC' => 'Grey',
         '#FFFFFF' => 'White',
         '#10B981' => 'Green',
-        '#F1E421'=> 'Yellow',
-        '#EE9B1E'=> 'Orange',
+        '#F1E421' => 'Yellow',
+        '#EE9B1E' => 'Orange',
         '#c4b388' => 'Khaki',
         '#EBCB90' => 'Beige',
         '#654320' => 'Brown',
@@ -132,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             // IMPORTANT: (Color-base-Image) Only store mapping if color is selected
                             if (isset($_POST['image_color_' . $i]) && $_POST['image_color_' . $i] !== '') {
                                 $colorIndex = (int)$_POST['image_color_' . $i];
-                                
+
                                 if (isset($_POST['colors'][$colorIndex]) && isset($_POST['color_names'][$colorIndex])) {
                                     $colorImageMappings[] = [
                                         'color_hex' => $_POST['colors'][$colorIndex],
@@ -203,7 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 (shoe_id, color_hex, color_name, image_path, display_order, is_primary) 
                 VALUES (?, ?, ?, ?, ?, ?)
             ");
-            
+
             foreach ($colorImageMappings as $mapping) {
                 $colorImageStmt->execute([
                     $itemId,  // Now we have a valid shoe_id
@@ -326,7 +326,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             // Store color-image mapping for new images
                             if (isset($_POST['image_color_' . $i]) && $_POST['image_color_' . $i] !== '') {
                                 $colorIndex = (int)$_POST['image_color_' . $i];
-                                
+
                                 if (isset($_POST['colors'][$colorIndex]) && isset($_POST['color_names'][$colorIndex])) {
                                     $colorImageMappings[] = [
                                         'color_hex' => $_POST['colors'][$colorIndex],
@@ -395,9 +395,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     $mapping['color_hex'],
                     $mapping['image_path']
                 ]);
-                
+
                 $existingMapping = $checkStmt->fetch(PDO::FETCH_ASSOC);
-                
+
                 if ($existingMapping) {
                     // UPDATE existing mapping
                     $updateStmt = $pdo->prepare("
@@ -434,9 +434,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $cleanupStmt = $pdo->prepare("
             DELETE FROM product_color_images 
             WHERE shoe_id = ? 
-            AND image_path NOT IN ('" . implode("','", array_map(function($img) use ($pdo) {
-                return $pdo->quote($img);
-            }, $finalImages)) . "')
+            AND image_path NOT IN ('" . implode("','", array_map(function ($img) use ($pdo) {
+            return $pdo->quote($img);
+        }, $finalImages)) . "')
         ");
         if (!empty($finalImages)) {
             $placeholders = implode(',', array_fill(0, count($finalImages), '?'));
@@ -591,7 +591,6 @@ $is_free = ($plan === 'Free');
                     <li><a href="home.php">Home</a></li>
                     <li><a href="myitems.php" class="active">My Items</a></li>
                     <li><a href="inventory.php">Inventory</a></li>
-                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox
                             <?php if ($unreadMessages > 0): ?>
                                 <span class="notification-badge"><?php echo $unreadMessages; ?></span>
@@ -602,6 +601,7 @@ $is_free = ($plan === 'Free');
                                 <span class="notification-badge"><?php echo $unreadCount; ?></span>
                             <?php endif; ?>
                         </a></li>
+                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>

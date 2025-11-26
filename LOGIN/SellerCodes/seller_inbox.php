@@ -98,7 +98,6 @@ $is_free = ($plan === 'Free');
         <li><a href="home.php">Home</a></li>
         <li><a href="myitems.php">My Items</a></li>
         <li><a href="inventory.php">Inventory</a></li>
-        <li><a href="orders.php">Orders</a></li>
         <li><a href="seller_inbox.php" class="active">Inbox
             <?php if ($unreadMessages > 0): ?>
               <span class="notification-badge"><?php echo $unreadMessages; ?></span>
@@ -109,6 +108,7 @@ $is_free = ($plan === 'Free');
               <span class="notification-badge"><?php echo $unreadCount; ?></span>
             <?php endif; ?>
           </a></li>
+        <li><a href="orders.php">Orders</a></li>
         <li><a href="delivery.php">Delivery</a></li>
         <?php if (canAccess('designs')): ?>
           <li><a href="designs.php">Designs</a></li>

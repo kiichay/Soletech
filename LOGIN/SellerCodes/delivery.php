@@ -638,7 +638,6 @@ $msgStmt->close();
                     <li><a href="home.php">Home</a></li>
                     <li><a href="myitems.php">My Items</a></li>
                     <li><a href="inventory.php">Inventory</a></li>
-                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox
                             <?php if ($unreadMessages > 0): ?>
                                 <span class="notification-badge"><?php echo $unreadMessages; ?></span>
@@ -649,6 +648,7 @@ $msgStmt->close();
                                 <span class="notification-badge"><?php echo $unreadCount; ?></span>
                             <?php endif; ?>
                         </a></li>
+                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="delivery.php" class="active">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
@@ -830,9 +830,9 @@ $msgStmt->close();
             const retrieve = parseInt(delivery.retrieved);
             let totalPrice = itemPrice + shipFee;
 
-            if (retrieve === 1){
+            if (retrieve === 1) {
                 yesRetrieved = "Yes";
-            }else{
+            } else {
                 yesRetrieved = "No";
             }
 
@@ -901,7 +901,7 @@ $msgStmt->close();
                     confirmBtn.onclick = () => updateDeliveryStatus("retrieve");
                     confirmBtn.style.display = "inline-block";
                     cancelBtn.style.display = "none";
-                 }
+                }
             } else {
                 confirmBtn.style.display = "none";
                 cancelBtn.style.display = "none";

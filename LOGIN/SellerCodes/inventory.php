@@ -30,7 +30,7 @@ $sellerProfile = $profileStmt->fetch(PDO::FETCH_ASSOC);
 $profileImage = 'images/profile.jpg'; // default
 if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
     $profileImage = $sellerProfile['seller_profileImage'];
-    
+
     if (strpos($profileImage, 'uploads/') === 0) {
         $profileImage = '../' . $profileImage;
     }
@@ -330,17 +330,17 @@ $is_free = ($plan === 'Free');
                     <li><a href="home.php">Home</a></li>
                     <li><a href="myitems.php">My Items</a></li>
                     <li><a href="inventory.php" class="active">Inventory</a></li>
-                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox
-                        <?php if ($unreadMessages > 0): ?>
-                            <span class="notification-badge"><?php echo $unreadMessages; ?></span>
-                        <?php endif; ?>
-                    </a></li>
+                            <?php if ($unreadMessages > 0): ?>
+                                <span class="notification-badge"><?php echo $unreadMessages; ?></span>
+                            <?php endif; ?>
+                        </a></li>
                     <li><a href="notification.php">Notification
-                        <?php if ($unreadCount > 0): ?>
-                            <span class="notification-badge"><?php echo $unreadCount; ?></span>
-                        <?php endif; ?>
-                    </a></li>
+                            <?php if ($unreadCount > 0): ?>
+                                <span class="notification-badge"><?php echo $unreadCount; ?></span>
+                            <?php endif; ?>
+                        </a></li>
+                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
@@ -409,12 +409,12 @@ $is_free = ($plan === 'Free');
                         <div class="overview-card total-value">
                             <i class="fas fa-peso-sign"></i>
                             <div class="card-info">
-                                <h3>₱<?php 
-                                    $totalSales = array_sum(array_map(function ($item) {
-                                        return floatval($item['actual_total_sales']);
-                                    }, $items));
-                                    echo number_format($totalSales, 2); 
-                                ?></h3>
+                                <h3>₱<?php
+                                        $totalSales = array_sum(array_map(function ($item) {
+                                            return floatval($item['actual_total_sales']);
+                                        }, $items));
+                                        echo number_format($totalSales, 2);
+                                        ?></h3>
                                 <p>All Total Sales</p>
                             </div>
                         </div>
@@ -422,7 +422,7 @@ $is_free = ($plan === 'Free');
                         <div class="overview-card report-card">
                             <div class="report-dropdown">
                                 <button class="btn btn-download" onclick="toggleReportDropdown()">
-                                    <i class="fas fa-download"></i> 
+                                    <i class="fas fa-download"></i>
                                     <span>Download Report</span>
                                     <i class="fas fa-chevron-down"></i>
                                 </button>
@@ -533,7 +533,7 @@ $is_free = ($plan === 'Free');
                                         </tr>
                                     <?php endif; ?>
                                     <!-- Inactive items for filter -->
-                                    <?php 
+                                    <?php
                                     $inactiveItems = array_filter($allItems, function ($item) {
                                         return strtolower($item['shoe_status']) === 'inactive';
                                     });
@@ -583,18 +583,18 @@ $is_free = ($plan === 'Free');
                             </table>
                         </div>
                         <!-- Pagination Controls -->
-                            <div id="inventoryPaginationControls" class="pagination-container inventory-pagination">
-                                <div class="pagination">
-                                    <button class="pagination-btn prev-btn" id="inventoryPrevPageBtn" onclick="changeInventoryPage(currentPage - 1)">
-                                        <i class="fas fa-chevron-left"></i>
-                                    </button>
-                                    <div class="pagination-numbers" id="inventoryPaginationNumbers">
-                                    </div>
-                                    <button class="pagination-btn next-btn" id="inventoryNextPageBtn" onclick="changeInventoryPage(currentPage + 1)">
-                                        <i class="fas fa-chevron-right"></i>
-                                    </button>
+                        <div id="inventoryPaginationControls" class="pagination-container inventory-pagination">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="inventoryPrevPageBtn" onclick="changeInventoryPage(currentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="inventoryPaginationNumbers">
                                 </div>
+                                <button class="pagination-btn next-btn" id="inventoryNextPageBtn" onclick="changeInventoryPage(currentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
                             </div>
+                        </div>
                     </section>
 
                     <!-- Stock In/Out Tables -->
