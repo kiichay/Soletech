@@ -38,8 +38,8 @@ function getColorHexFromName(colorName) {
         'gray': '#DCDCDC',
         'white': '#FFFFFF',
         'green': '#10B981',
-        'yellow': '#f1e421ff',
-        'orange': '#ee9b1eff',
+        'yellow': '#f1e421',
+        'orange': '#ee9b1e',
         'khaki': '#c4b388',
         'beige': '#EBCB90',
         'brown': '#654320',
@@ -47,7 +47,7 @@ function getColorHexFromName(colorName) {
         'purple': '#8B5CF6',
         'pink': '#EC4899',
         'blue': '#3B82F6',
-        'navy': '#123458',
+        'navy blue': '#123458',
         'red': '#E62727',
         'maroon': '#660B05'
     };
@@ -65,8 +65,8 @@ function getColorNameFromHex(hexValue) {
         '#DCDCDC': 'Grey',
         '#FFFFFF': 'White',
         '#10B981': 'Green',
-        '#f1e421ff': 'Yellow',
-        '#ee9b1eff': 'Orange',
+        '#f1e421': 'Yellow',
+        '#ee9b1e': 'Orange',
         '#c4b388': 'Khaki',
         '#EBCB90': 'Beige',
         '#654320': 'Brown',
@@ -74,7 +74,7 @@ function getColorNameFromHex(hexValue) {
         '#8B5CF6': 'Purple',
         '#EC4899': 'Pink',
         '#3B82F6': 'Blue',
-        '#123458': 'Navy',
+        '#123458': 'Navy Blue',
         '#E62727': 'Red',
         '#660B05': 'Maroon'
     };
@@ -4784,5 +4784,4 @@ if (typeof currentBuyerId !== 'undefined') {
 console.log('✅ Buyer Products System - FULLY LOADED & READY');
 
 })();
-
 

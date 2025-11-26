@@ -430,17 +430,17 @@ $is_free = ($plan === 'Free');
                                     <a href="generate_inventory_report.php?type=inventory" class="dropdown-item">
                                         <i class="fas fa-file-excel"></i>
                                         <div>
-                                            <strong>Inventory Summary</strong>
+                                            <strong>Inventory Report</strong>
                                             <small>Inventory list with stock levels</small>
                                         </div>
                                     </a>
-                                    <a href="generate_inventory_report.php?type=stock_movement&month=<?php echo $selectedMonth; ?>" class="dropdown-item">
+                                    <!-- <a href="generate_inventory_report.php?type=stock_movement&month=<?php echo $selectedMonth; ?>" class="dropdown-item">
                                         <i class="fas fa-exchange-alt"></i>
                                         <div>
                                             <strong>Stock Movement</strong>
                                             <small>List report for Stock In/Out</small>
                                         </div>
-                                    </a>
+                                    </a> -->
                                 </div>
                             </div>
                         </div>
@@ -582,6 +582,19 @@ $is_free = ($plan === 'Free');
                                 </tbody>
                             </table>
                         </div>
+                        <!-- Pagination Controls -->
+                            <div id="inventoryPaginationControls" class="pagination-container inventory-pagination">
+                                <div class="pagination">
+                                    <button class="pagination-btn prev-btn" id="inventoryPrevPageBtn" onclick="changeInventoryPage(currentPage - 1)">
+                                        <i class="fas fa-chevron-left"></i>
+                                    </button>
+                                    <div class="pagination-numbers" id="inventoryPaginationNumbers">
+                                    </div>
+                                    <button class="pagination-btn next-btn" id="inventoryNextPageBtn" onclick="changeInventoryPage(currentPage + 1)">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </button>
+                                </div>
+                            </div>
                     </section>
 
                     <!-- Stock In/Out Tables -->
@@ -605,7 +618,7 @@ $is_free = ($plan === 'Free');
                                             <th>Restock Date</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody id="stockInTableBody">
                                         <?php if (!empty($stockInLogs)): ?>
                                             <?php foreach ($stockInLogs as $log): ?>
                                                 <?php
@@ -630,6 +643,19 @@ $is_free = ($plan === 'Free');
                                     </tbody>
                                 </table>
                             </div>
+                            <!-- Stock In Pagination-->
+                            <div id="stockInPaginationControls" class="pagination-container stock-pagination hidden">
+                                <span id="stockInItemsCount" class="stock-items-count"></span>
+                                <div class="pagination">
+                                    <button class="pagination-btn prev-btn" id="stockInPrevBtn" onclick="changeStockInPage(stockInCurrentPage - 1)">
+                                        <i class="fas fa-chevron-left"></i>
+                                    </button>
+                                    <div class="pagination-numbers" id="stockInPaginationNumbers"></div>
+                                    <button class="pagination-btn next-btn" id="stockInNextBtn" onclick="changeStockInPage(stockInCurrentPage + 1)">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         <!-- STOCK OUT -->
                         <div class="stock-section stock-out">
@@ -650,7 +676,7 @@ $is_free = ($plan === 'Free');
                                             <!-- <th>Last De-stocking</th> -->
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody id="stockOutTableBody">
                                         <?php if (!empty($stockOutLogs)): ?>
                                             <?php foreach ($stockOutLogs as $log): ?>
                                                 <?php
@@ -674,6 +700,19 @@ $is_free = ($plan === 'Free');
                                         <?php endif; ?>
                                     </tbody>
                                 </table>
+                            </div>
+                            <!-- Stock Out Pagination-->
+                            <div id="stockOutPaginationControls" class="pagination-container stock-pagination hidden">
+                                <span id="stockOutItemsCount" class="stock-items-count"></span>
+                                <div class="pagination">
+                                    <button class="pagination-btn prev-btn" id="stockOutPrevBtn" onclick="changeStockOutPage(stockOutCurrentPage - 1)">
+                                        <i class="fas fa-chevron-left"></i>
+                                    </button>
+                                    <div class="pagination-numbers" id="stockOutPaginationNumbers"></div>
+                                    <button class="pagination-btn next-btn" id="stockOutNextBtn" onclick="changeStockOutPage(stockOutCurrentPage + 1)">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </section>

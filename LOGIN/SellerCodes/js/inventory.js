@@ -1,17 +1,28 @@
 // Inventory Management JavaScript
+let currentPage = 1;
+let itemsPerPage = 15; //page size
+let allInventoryItems = [];
+let filteredInventoryItems = [];
+let stockInCurrentPage = 1;
+let stockInItemsPerPage = 15; 
+let allStockInItems = [];
+let stockOutCurrentPage = 1;
+let stockOutItemsPerPage = 15;
+let allStockOutItems = [];
 
 document.addEventListener('DOMContentLoaded', function() {
     initializeInventory();
+    initializeInventoryPagination();
+    initializeStockInPagination();
+    initializeStockOutPagination();
 });
 
 function initializeInventory() {
-    // Initialize search functionality
     const searchInput = document.getElementById('searchInventory');
     if (searchInput) {
         searchInput.addEventListener('input', filterInventoryTable);
     }
 
-    // Initialize status filter
     const statusFilter = document.getElementById('statusFilter');
     if (statusFilter) {
         statusFilter.addEventListener('change', filterInventoryTable);
@@ -23,9 +34,7 @@ function initializeInventory() {
         setTimeout(() => {
             alert.style.opacity = '0';
             alert.style.transform = 'translateY(-10px)';
-            setTimeout(() => {
-                alert.remove();
-            }, 300);
+            setTimeout(() => { alert.remove(); }, 300);
         }, 5000);
     });
 
@@ -34,27 +43,141 @@ function initializeInventory() {
         alert.addEventListener('click', () => {
             alert.style.opacity = '0';
             alert.style.transform = 'translateY(-10px)';
-            setTimeout(() => {
-                alert.remove();
-            }, 300);
+            setTimeout(() => { alert.remove(); }, 300);
         });
     });
 }
+// Initialize pagination
+function initializeInventoryPagination() {
+    allInventoryItems = Array.from(document.querySelectorAll('#inventoryTableBody .inventory-row'));
+    
+    // Initially filter to show only active items
+    filteredInventoryItems = allInventoryItems.filter(row => {
+        const status = row.dataset.status;
+        return status === 'in-stock' || status === 'out-of-stock';
+    });
+    
+    if (allInventoryItems.length > 0) {
+        updateInventoryPagination();
+        displayCurrentInventoryPage();
+    } else {
+        hideInventoryPagination();
+    }
+}
 
-// Filter inventory table based on search and status
+// Update pagination display
+function updateInventoryPagination() {
+    const totalPages = Math.ceil(filteredInventoryItems.length / itemsPerPage);
+    const paginationContainer = document.getElementById('inventoryPaginationControls');
+    const paginationNumbers = document.getElementById('inventoryPaginationNumbers');
+    const prevBtn = document.getElementById('inventoryPrevPageBtn');
+    const nextBtn = document.getElementById('inventoryNextPageBtn');
+    
+    if (!paginationContainer) return;
+    
+    if (totalPages <= 1) {
+        paginationContainer.classList.add('hidden');
+        return;
+    } else {
+        paginationContainer.classList.remove('hidden');
+    }
+    
+    prevBtn.disabled = currentPage === 1;
+    nextBtn.disabled = currentPage === totalPages;
+    
+    paginationNumbers.innerHTML = '';
+    generateInventoryPageNumbers(totalPages);
+}
+
+// Generate page number buttons
+function generateInventoryPageNumbers(totalPages) {
+    const paginationNumbers = document.getElementById('inventoryPaginationNumbers');
+    const maxVisiblePages = 3;
+    
+    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+    
+    if (endPage - startPage < maxVisiblePages - 1) {
+        startPage = Math.max(1, endPage - maxVisiblePages + 1);
+    }
+    
+    for (let i = startPage; i <= endPage; i++) {
+        addInventoryPageButton(i);
+    }
+}
+
+// Add page button
+function addInventoryPageButton(pageNum) {
+    const paginationNumbers = document.getElementById('inventoryPaginationNumbers');
+    const button = document.createElement('button');
+    button.className = `page-number ${pageNum === currentPage ? 'active' : ''}`;
+    button.textContent = pageNum;
+    button.onclick = () => changeInventoryPage(pageNum);
+    paginationNumbers.appendChild(button);
+}
+
+function changeInventoryPage(pageNum) {
+    const totalPages = Math.ceil(filteredInventoryItems.length / itemsPerPage);
+    
+    if (pageNum < 1 || pageNum > totalPages || pageNum === currentPage) {
+        return;
+    }   
+    currentPage = pageNum;
+    displayCurrentInventoryPage();
+    updateInventoryPagination();
+    
+    const tableSection = document.querySelector('.inventory-table-section');
+    if (tableSection) {
+        tableSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+function displayCurrentInventoryPage() {
+    allInventoryItems.forEach(item => {
+        item.style.display = 'none';
+    });   
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    
+    const itemsToShow = filteredInventoryItems.slice(startIndex, endIndex);
+    itemsToShow.forEach(item => {
+        item.style.display = '';
+    }); 
+    updateInventoryItemsCountDisplay();
+}
+
+// Update items count display
+function updateInventoryItemsCountDisplay() {
+    const totalItemsCount = document.getElementById('inventoryTotalItemsCount');
+    const startIndex = (currentPage - 1) * itemsPerPage + 1;
+    const endIndex = Math.min(currentPage * itemsPerPage, filteredInventoryItems.length);
+    
+    if (totalItemsCount) {
+        if (filteredInventoryItems.length === 0) {
+            totalItemsCount.textContent = '0 items';
+        } else {
+            totalItemsCount.textContent = `${startIndex}-${endIndex} of ${filteredInventoryItems.length}`;
+        }
+    }
+}
+function hideInventoryPagination() {
+    const paginationContainer = document.getElementById('inventoryPaginationControls');
+    if (paginationContainer) {
+        paginationContainer.classList.add('hidden');
+    }
+}
+
 function filterInventoryTable() {
     const searchTerm = document.getElementById('searchInventory').value.toLowerCase();
     const statusFilter = document.getElementById('statusFilter').value;
-    const tableRows = document.querySelectorAll('#inventoryTableBody .inventory-row');
 
-    tableRows.forEach(row => {
-        const itemName = row.dataset.name;
+    filteredInventoryItems = allInventoryItems.filter(row => {
+        const itemName = row.dataset.name || '';
         const itemStatus = row.dataset.status;
         
         const matchesSearch = itemName.includes(searchTerm);
         // const matchesStatus = statusFilter === 'all' || itemStatus === statusFilter;
-
-        // -----new added
+        
         let matchesStatus = false;
         if (searchTerm.trim() !== '') {
             matchesStatus = true;
@@ -67,23 +190,58 @@ function filterInventoryTable() {
                 matchesStatus = itemStatus === statusFilter;
             }
         }
-
-        if (matchesSearch && matchesStatus) {
-            row.style.display = '';
-            // Add fade in animation
-            row.style.opacity = '0';
-            setTimeout(() => {
-                row.style.transition = 'opacity 0.3s ease';
-                row.style.opacity = '1';
-            }, 50);
-        } else {
-            row.style.display = 'none';
-        }
+        
+        return matchesSearch && matchesStatus;
     });
-
-    // Update empty state
+    
+    currentPage = 1;
+    updateInventoryPagination();
+    displayCurrentInventoryPage();
     updateEmptyState();
 }
+// // OLD-Filter inventory table based on search and status
+// function filterInventoryTable() {
+//     const searchTerm = document.getElementById('searchInventory').value.toLowerCase();
+//     const statusFilter = document.getElementById('statusFilter').value;
+//     const tableRows = document.querySelectorAll('#inventoryTableBody .inventory-row');
+
+//     tableRows.forEach(row => {
+//         const itemName = row.dataset.name;
+//         const itemStatus = row.dataset.status;
+        
+//         const matchesSearch = itemName.includes(searchTerm);
+//         // const matchesStatus = statusFilter === 'all' || itemStatus === statusFilter;
+
+//         // -----new added
+//         let matchesStatus = false;
+//         if (searchTerm.trim() !== '') {
+//             matchesStatus = true;
+//         } else {
+//             if (statusFilter === 'all') {
+//                 matchesStatus = itemStatus === 'in-stock' || itemStatus === 'out-of-stock';
+//             } else if (statusFilter === 'inactive') {
+//                 matchesStatus = itemStatus === 'inactive';
+//             } else {
+//                 matchesStatus = itemStatus === statusFilter;
+//             }
+//         }
+
+//         if (matchesSearch && matchesStatus) {
+//             row.style.display = '';
+//             // Add fade in animation
+//             row.style.opacity = '0';
+//             setTimeout(() => {
+//                 row.style.transition = 'opacity 0.3s ease';
+//                 row.style.opacity = '1';
+//             }, 50);
+//         } else {
+//             row.style.display = 'none';
+//         }
+//     });
+
+//     // Update empty state
+//     updateEmptyState();
+// }
 
 // Update empty state when no items match filters
 function updateEmptyState() {
@@ -113,11 +271,154 @@ function updateEmptyState() {
         }
     }
 }
+// ==========================================
+// STOCK IN PAGINATION
+// ==========================================
+function initializeStockInPagination() {
+    allStockInItems = Array.from(document.querySelectorAll('#stockInTableBody tr'));
+    if (allStockInItems.length > 0) {
+        updateStockInPagination();
+        displayCurrentStockInPage();
+    } else {
+        hideStockInPagination();
+    }
+}
+
+function updateStockInPagination() {
+    const totalPages = Math.ceil(allStockInItems.length / stockInItemsPerPage);
+    const container = document.getElementById('stockInPaginationControls');
+    const numbers = document.getElementById('stockInPaginationNumbers');
+    const prevBtn = document.getElementById('stockInPrevBtn');
+    const nextBtn = document.getElementById('stockInNextBtn');
+    
+    if (!container) return;
+    
+    if (totalPages <= 1) {
+        container.classList.add('hidden');
+        return;
+    }
+    container.classList.remove('hidden');
+    
+    prevBtn.disabled = stockInCurrentPage === 1;
+    nextBtn.disabled = stockInCurrentPage === totalPages;
+    
+    numbers.innerHTML = '';
+    const maxVisible = 3;
+    let start = Math.max(1, stockInCurrentPage - Math.floor(maxVisible / 2));
+    let end = Math.min(totalPages, start + maxVisible - 1);
+    if (end - start < maxVisible - 1) start = Math.max(1, end - maxVisible + 1);
+    
+    for (let i = start; i <= end; i++) {
+        const btn = document.createElement('button');
+        btn.className = `page-number ${i === stockInCurrentPage ? 'active' : ''}`;
+        btn.textContent = i;
+        btn.onclick = () => changeStockInPage(i);
+        numbers.appendChild(btn);
+    }
+}
+
+function changeStockInPage(pageNum) {
+    const totalPages = Math.ceil(allStockInItems.length / stockInItemsPerPage);
+    if (pageNum < 1 || pageNum > totalPages || pageNum === stockInCurrentPage) return;
+    stockInCurrentPage = pageNum;
+    displayCurrentStockInPage();
+    updateStockInPagination();
+}
+
+function displayCurrentStockInPage() {
+    allStockInItems.forEach(item => item.style.display = 'none');
+    const start = (stockInCurrentPage - 1) * stockInItemsPerPage;
+    const end = start + stockInItemsPerPage;
+    allStockInItems.slice(start, end).forEach(item => item.style.display = '');
+    
+    const countEl = document.getElementById('stockInItemsCount');
+    if (countEl) {
+        const s = (stockInCurrentPage - 1) * stockInItemsPerPage + 1;
+        const e = Math.min(stockInCurrentPage * stockInItemsPerPage, allStockInItems.length);
+        // countEl.textContent = allStockInItems.length === 0 ? '0' : `${s}-${e} of ${allStockInItems.length}`;
+    }
+}
+
+function hideStockInPagination() {
+    const container = document.getElementById('stockInPaginationControls');
+    if (container) container.classList.add('hidden');
+}
+
+// ==========================================
+// STOCK OUT PAGINATION
+// ==========================================
+function initializeStockOutPagination() {
+    allStockOutItems = Array.from(document.querySelectorAll('#stockOutTableBody tr'));
+    if (allStockOutItems.length > 0) {
+        updateStockOutPagination();
+        displayCurrentStockOutPage();
+    } else {
+        hideStockOutPagination();
+    }
+}
+
+function updateStockOutPagination() {
+    const totalPages = Math.ceil(allStockOutItems.length / stockOutItemsPerPage);
+    const container = document.getElementById('stockOutPaginationControls');
+    const numbers = document.getElementById('stockOutPaginationNumbers');
+    const prevBtn = document.getElementById('stockOutPrevBtn');
+    const nextBtn = document.getElementById('stockOutNextBtn');
+    
+    if (!container) return;
+    
+    if (totalPages <= 1) {
+        container.classList.add('hidden');
+        return;
+    }
+    container.classList.remove('hidden');
+    
+    prevBtn.disabled = stockOutCurrentPage === 1;
+    nextBtn.disabled = stockOutCurrentPage === totalPages;
+    
+    numbers.innerHTML = '';
+    const maxVisible = 3;
+    let start = Math.max(1, stockOutCurrentPage - Math.floor(maxVisible / 2));
+    let end = Math.min(totalPages, start + maxVisible - 1);
+    if (end - start < maxVisible - 1) start = Math.max(1, end - maxVisible + 1);
+    
+    for (let i = start; i <= end; i++) {
+        const btn = document.createElement('button');
+        btn.className = `page-number ${i === stockOutCurrentPage ? 'active' : ''}`;
+        btn.textContent = i;
+        btn.onclick = () => changeStockOutPage(i);
+        numbers.appendChild(btn);
+    }
+}
+
+function changeStockOutPage(pageNum) {
+    const totalPages = Math.ceil(allStockOutItems.length / stockOutItemsPerPage);
+    if (pageNum < 1 || pageNum > totalPages || pageNum === stockOutCurrentPage) return;
+    stockOutCurrentPage = pageNum;
+    displayCurrentStockOutPage();
+    updateStockOutPagination();
+}
+
+function displayCurrentStockOutPage() {
+    allStockOutItems.forEach(item => item.style.display = 'none');
+    const start = (stockOutCurrentPage - 1) * stockOutItemsPerPage;
+    const end = start + stockOutItemsPerPage;
+    allStockOutItems.slice(start, end).forEach(item => item.style.display = '');
+    
+    const countEl = document.getElementById('stockOutItemsCount');
+    if (countEl) {
+        const s = (stockOutCurrentPage - 1) * stockOutItemsPerPage + 1;
+        const e = Math.min(stockOutCurrentPage * stockOutItemsPerPage, allStockOutItems.length);
+        // countEl.textContent = allStockOutItems.length === 0 ? '0' : `${s}-${e} of ${allStockOutItems.length}`;
+    }
+}
+
+function hideStockOutPagination() {
+    const container = document.getElementById('stockOutPaginationControls');
+    if (container) container.classList.add('hidden');
+}
 
 // DOWNLOAD REPORT DROPDOWN FUNCTIONALITY
 // ==========================================
-
-// Toggle Report Dropdown
 function toggleReportDropdown() {
     const dropdown = document.getElementById('reportDropdown');
     const button = document.querySelector('.btn-download');
@@ -170,6 +471,9 @@ document.addEventListener('keydown', function(e) {
 window.openRestockModal = openRestockModal;
 window.closeRestockModal = closeRestockModal;
 window.toggleReportDropdown = toggleReportDropdown;
+window.changeInventoryPage = changeInventoryPage;
+window.changeStockInPage = changeStockInPage;
+window.changeStockOutPage = changeStockOutPage;
 
 console.log('Inventory.js loaded - toggleReportDropdown function ready');
 
@@ -183,10 +487,9 @@ function openRestockModal(itemId, itemName) {
     if (modal && itemIdInput && itemNameSpan && form) {
         itemIdInput.value = itemId;
         itemNameSpan.textContent = itemName;
-        
-        // Reset form
+
         form.reset();
-        itemIdInput.value = itemId; // Restore item ID after reset
+        itemIdInput.value = itemId;
         
         // Show modal with animation
         modal.classList.remove('hidden');
@@ -235,7 +538,6 @@ document.addEventListener('submit', function(e) {
             quantityInput.focus();
             return;
         }
-
         // Show loading state
         const submitBtn = e.target.querySelector('button[type="submit"]');
         if (submitBtn) {
@@ -262,7 +564,6 @@ document.addEventListener('keydown', function(e) {
 
 // Show notification
 function showNotification(message, type = 'info', duration = 5000) {
-    // Remove existing notifications
     const existingNotifications = document.querySelectorAll(`.notification-${type}`);
     existingNotifications.forEach(notification => {
         if (notification.parentElement) {
@@ -311,9 +612,7 @@ function closeNotification(notification) {
     
     setTimeout(() => {
         if (notification.parentElement) {
-            notification.remove();
-        }
-    }, 300);
+            notification.remove();} }, 300);
 }
 
 function getNotificationIcon(type) {

@@ -14,8 +14,8 @@ const colorMapping = {
     '#DCDCDC': 'Grey',
     '#FFFFFF': 'White',
     '#10B981': 'Green',
-    '#f1e421ff': 'Yellow',
-    '#ee9b1eff': 'Orange',
+    '#F1E421': 'Yellow',  
+    '#EE9B1E': 'Orange',
     '#c4b388': 'Khaki',
     '#EBCB90': 'Beige',
     '#654320': 'Brown',
@@ -23,7 +23,7 @@ const colorMapping = {
     '#8B5CF6': 'Purple',
     '#EC4899': 'Pink',
     '#3B82F6': 'Blue',
-    '#123458': 'Navy',
+    '#123458': 'Navy Blue',
     '#E62727': 'Red',
     '#660B05': 'Maroon'
 };
