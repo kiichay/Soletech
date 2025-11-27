@@ -6,13 +6,183 @@ let calendarCurrentDate = new Date();
 let isDatePickerOpen = false;
 let currentDeclineOrderId = null;
 let currentEditItemId = null;
+let pendingCurrentPage = 1; // order pagination
+let processingCurrentPage = 1;
+let completedCurrentPage = 1;
+let cancelledCurrentPage = 1;
+let ordersPerPage = 15;
+let allPendingOrders = [];
+let allProcessingOrders = [];
+let allCompletedOrders = [];
+let allCancelledOrders = [];
 
 // Wait for DOM to be fully loaded
 document.addEventListener('DOMContentLoaded', function() {
     initializeTabs();
     initializeTooltips();
     generateCalendar();
+    initializeOrdersPagination();
 });
+
+function initializeOrdersPagination() {
+    allPendingOrders = Array.from(document.querySelectorAll('#pending .orders-table tbody tr:not(.empty-state)'));
+    allProcessingOrders = Array.from(document.querySelectorAll('#processing .orders-table tbody tr:not(.empty-state)'));
+    allCompletedOrders = Array.from(document.querySelectorAll('#completed-order .orders-table tbody tr:not(.empty-state)'));
+    allCancelledOrders = Array.from(document.querySelectorAll('#cancelled .orders-table tbody tr:not(.empty-state)'));
+    
+    if (allPendingOrders.length > 0) {
+        updateOrdersPagination('pending');
+        displayCurrentOrdersPage('pending');
+    } else {
+        hideOrdersPagination('pending');
+    }   
+    if (allProcessingOrders.length > 0) {
+        updateOrdersPagination('processing');
+        displayCurrentOrdersPage('processing');
+    } else {
+        hideOrdersPagination('processing');
+    }    
+    if (allCompletedOrders.length > 0) {
+        updateOrdersPagination('completed');
+        displayCurrentOrdersPage('completed');
+    } else {
+        hideOrdersPagination('completed');
+    }   
+    if (allCancelledOrders.length > 0) {
+        updateOrdersPagination('cancelled');
+        displayCurrentOrdersPage('cancelled');
+    } else {
+        hideOrdersPagination('cancelled');
+    }
+}
+function getOrdersArray(tab) {
+    switch(tab) {
+        case 'pending': return allPendingOrders;
+        case 'processing': return allProcessingOrders;
+        case 'completed': return allCompletedOrders;
+        case 'cancelled': return allCancelledOrders;
+        default: return [];
+    }
+}
+
+function getCurrentPage(tab) {
+    switch(tab) {
+        case 'pending': return pendingCurrentPage;
+        case 'processing': return processingCurrentPage;
+        case 'completed': return completedCurrentPage;
+        case 'cancelled': return cancelledCurrentPage;
+        default: return 1;
+    }
+}
+
+function setCurrentPage(tab, page) {
+    switch(tab) {
+        case 'pending': pendingCurrentPage = page; break;
+        case 'processing': processingCurrentPage = page; break;
+        case 'completed': completedCurrentPage = page; break;
+        case 'cancelled': cancelledCurrentPage = page; break;
+    }
+}
+
+function updateOrdersPagination(tab) {
+    const orders = getOrdersArray(tab);
+    const currentPage = getCurrentPage(tab);
+    const totalPages = Math.ceil(orders.length / ordersPerPage);  
+    const container = document.getElementById(`${tab}PaginationControls`);
+    const numbers = document.getElementById(`${tab}PaginationNumbers`);
+    const prevBtn = document.getElementById(`${tab}PrevBtn`);
+    const nextBtn = document.getElementById(`${tab}NextBtn`);
+    
+    if (!container) return;  
+    if (totalPages <= 1) {
+        container.classList.add('hidden');
+        return;
+    }
+   
+    container.classList.remove('hidden');  
+    prevBtn.disabled = currentPage === 1;
+    nextBtn.disabled = currentPage === totalPages;  
+    numbers.innerHTML = '';
+    
+    const maxVisible = 3;
+    let start = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+    let end = Math.min(totalPages, start + maxVisible - 1);
+    
+    if (end - start < maxVisible - 1) {
+        start = Math.max(1, end - maxVisible + 1);
+    }
+    
+    for (let i = start; i <= end; i++) {
+        const btn = document.createElement('button');
+        btn.className = `page-number ${i === currentPage ? 'active' : ''}`;
+        btn.textContent = i;
+        btn.onclick = () => changeOrdersPage(tab, i);
+        numbers.appendChild(btn);
+    }  
+    updateOrdersCountDisplay(tab);
+}
+
+function changeOrdersPage(tab, pageNum) {
+    const orders = getOrdersArray(tab);
+    const totalPages = Math.ceil(orders.length / ordersPerPage);
+    const currentPage = getCurrentPage(tab);
+    
+    if (pageNum < 1 || pageNum > totalPages || pageNum === currentPage) {
+        return;
+    }
+    
+    setCurrentPage(tab, pageNum);
+    displayCurrentOrdersPage(tab);
+    updateOrdersPagination(tab);
+
+    const tableSection = document.querySelector(`#${tab} .orders-table-container`);
+    if (tableSection) {
+        tableSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+function displayCurrentOrdersPage(tab) {
+    const orders = getOrdersArray(tab);
+    const currentPage = getCurrentPage(tab);   
+    // Hide all orders
+    orders.forEach(order => {
+        order.style.display = 'none';
+    });
+    
+    const startIndex = (currentPage - 1) * ordersPerPage;
+    const endIndex = startIndex + ordersPerPage;
+    
+    const ordersToShow = orders.slice(startIndex, endIndex);
+    ordersToShow.forEach(order => {
+        order.style.display = '';
+    });   
+    updateOrdersCountDisplay(tab);
+}
+
+function updateOrdersCountDisplay(tab) {
+    const orders = getOrdersArray(tab);
+    const currentPage = getCurrentPage(tab);
+    const countElement = document.getElementById(`${tab}ItemsCount`);
+    
+    if (countElement) {
+        const startIndex = (currentPage - 1) * ordersPerPage + 1;
+        const endIndex = Math.min(currentPage * ordersPerPage, orders.length);
+        
+        if (orders.length === 0) {
+            countElement.textContent = '0 orders';
+        } else {
+            countElement.textContent = `${startIndex}-${endIndex} of ${orders.length}`;
+        }
+    }
+}
+
+function hideOrdersPagination(tab) {
+    const container = document.getElementById(`${tab}PaginationControls`);
+    if (container) {
+        container.classList.add('hidden');
+    }
+}
+window.changeOrdersPage = changeOrdersPage;
 
 // Open customization fee input
 function openCustomFeeInput(itemId, currentFee) {
