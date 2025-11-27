@@ -184,7 +184,8 @@ $stmt = $pdo->prepare("
         i.shoe_status,
         i.created_at,
         COALESCE(sold.total_sold, 0) as shoe_sold,
-        COALESCE(sales.total_sales, 0) as actual_total_sales
+        COALESCE(sales.total_sales, 0) as actual_total_sales,
+        COALESCE(custom_fees.total_custom_fee, 0) as total_custom_fee
     FROM items i
     LEFT JOIN (
         SELECT 
@@ -198,7 +199,7 @@ $stmt = $pdo->prepare("
     LEFT JOIN (
         SELECT 
             ci.product_id,
-            SUM(c.total) as total_sales
+            SUM(ci.item_subtotal) as total_sales
         FROM checkout_items ci
         INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
         WHERE c.status IN ('Completed-order')
@@ -209,13 +210,27 @@ $stmt = $pdo->prepare("
         )
         GROUP BY ci.product_id
     ) sales ON i.shoe_id = sales.product_id
+    LEFT JOIN (
+        SELECT 
+            ci.product_id,
+            SUM(ci.customization_fee) as total_custom_fee
+        FROM checkout_items ci
+        INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
+        WHERE c.status IN ('Completed-order')
+        AND EXISTS (
+            SELECT 1 FROM items 
+            WHERE shoe_id = ci.product_id 
+            AND seller_id = ?
+        )
+        GROUP BY ci.product_id
+    ) custom_fees ON i.shoe_id = custom_fees.product_id
     WHERE i.seller_id = ?
     ORDER BY 
         CASE WHEN i.shoe_stock > 0 THEN 0 ELSE 1 END,
         i.shoe_stock DESC,
         i.created_at DESC
 ");
-$stmt->execute([$seller_Id, $seller_Id, $seller_Id]);
+$stmt->execute([$seller_Id, $seller_Id, $seller_Id, $seller_Id]);
 $allItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Filter only active items for inventory display
@@ -241,7 +256,7 @@ $outOfStockItems = array_filter($items, function ($item) {
     return $item['shoe_stock'] == 0;
 });
 
-// Month/Daily filter (default current month)
+// Month/Daily filter
 $selectedMonth = isset($_GET['month']) ? $_GET['month'] : date('Y-m');
 $selectedDate = isset($_GET['date']) ? $_GET['date'] : date('Y-m-d');
 
@@ -406,15 +421,31 @@ $is_free = ($plan === 'Free');
                                 <p>Out of Stock</p>
                             </div>
                         </div>
+                        <?php
+                            // Calculate total sales + customization fees
+                            $totalSales = 0;
+                            foreach ($items as $item) {
+                                $totalSales += floatval($item['actual_total_sales']);
+                            }
+                            $customFeesStmt = $pdo->prepare("
+                                SELECT SUM(ci.customization_fee) as total_custom_fees
+                                FROM checkout_items ci
+                                INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
+                                INNER JOIN items i ON ci.product_id = i.shoe_id
+                                WHERE i.seller_id = ?
+                                AND c.status IN ('Completed-order')
+                                AND LOWER(i.shoe_status) = 'active'
+                            ");
+                            $customFeesStmt->execute([$seller_Id]);
+                            $customFeesResult = $customFeesStmt->fetch(PDO::FETCH_ASSOC);
+                            if ($customFeesResult && $customFeesResult['total_custom_fees'] > 0) {
+                                $totalSales += floatval($customFeesResult['total_custom_fees']);
+                            }
+                        ?>
                         <div class="overview-card total-value">
                             <i class="fas fa-peso-sign"></i>
                             <div class="card-info">
-                                <h3>₱<?php 
-                                    $totalSales = array_sum(array_map(function ($item) {
-                                        return floatval($item['actual_total_sales']);
-                                    }, $items));
-                                    echo number_format($totalSales, 2); 
-                                ?></h3>
+                                <h3>₱<?php echo number_format($totalSales, 2); ?></h3>
                                 <p>All Total Sales</p>
                             </div>
                         </div>
@@ -466,8 +497,8 @@ $is_free = ($plan === 'Free');
                                 <thead>
                                     <tr>
                                         <th>Item</th>
-                                        <th>Item Name</th>
                                         <th>ID</th>
+                                        <th>Item Name</th>
                                         <th>Category</th>
                                         <th>Price</th>
                                         <th>Current Stocks</th>
@@ -493,8 +524,8 @@ $is_free = ($plan === 'Free');
                                                 <td>
                                                     <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['shoe_name']); ?>" class="item-thumbnail">
                                                 </td>
-                                                <td class="item-name"><?php echo htmlspecialchars($item['shoe_name']); ?></td>
                                                 <td>#<?php echo str_pad($item['shoe_id'], 4, '0', STR_PAD_LEFT); ?></td>
+                                                <td class="item-name"><?php echo htmlspecialchars($item['shoe_name']); ?></td>
                                                 <td><?php echo ucfirst($item['shoe_category']); ?></td>
                                                 <td>₱<?php echo number_format($item['shoe_price'], 2); ?></td>
                                                 <td>
@@ -509,7 +540,7 @@ $is_free = ($plan === 'Free');
                                                 </td>
                                                 <td>
                                                     <span class="total-sales">
-                                                        ₱<?php echo number_format(floatval($item['actual_total_sales']), 2); ?>
+                                                        ₱<?php echo number_format(floatval($item['actual_total_sales'])+ floatval($item['total_custom_fee']), 2); ?>
                                                     </span>
                                                 </td>
                                                 <!-- <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td> -->
@@ -567,7 +598,7 @@ $is_free = ($plan === 'Free');
                                             </td>
                                             <td>
                                                 <span class="total-sales">
-                                                    ₱<?php echo number_format(floatval($item['actual_total_sales']), 2); ?>
+                                                    ₱<?php echo number_format(floatval($item['actual_total_sales'])+ floatval($item['total_custom_fee']), 2); ?>
                                                 </span>
                                             </td>
                                             <!-- <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td> -->
@@ -755,5 +786,4 @@ $is_free = ($plan === 'Free');
     <script src="js/profile.js"></script>
     <script src="js/inventory.js"></script>
 </body>
-
 </html>
