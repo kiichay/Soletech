@@ -24,6 +24,7 @@ $sql = "
         lc.loyalty_id,
         CONCAT(b.buyer_firstname, ' ', b.buyer_lastname) AS buyer_name,
         b.buyer_email,
+        b.buyer_id,
         lc.total_orders,
         lc.total_items_bought,
         lc.total_spent,

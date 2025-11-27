@@ -417,6 +417,7 @@ $unreadStmt->close();
 
     <div class="app-container">
         <?php include 'loyalty_customer.php'; ?>
+        <?php include 'coupon-modal.php'; ?>
         <!-- Top header (hamburger should be inside or next to this) -->
         <div class="menu-toggle" onclick="toggleSidebar()">☰</div>
 

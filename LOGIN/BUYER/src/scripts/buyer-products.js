@@ -2933,6 +2933,60 @@ function getSelectedCartItems() {
     });
 }
 
+async function loadCoupons() {
+    try {
+        const res = await fetch('./Backend/buyer-coupons.php');
+        const data = await res.json();
+
+        const couponSelect = document.getElementById('Coupon');
+        couponSelect.innerHTML = '<option value="">Select a coupon...</option>';
+
+        if (data.coupons && data.coupons.length > 0) {
+            data.coupons.forEach(c => {
+                if (c.usable) {
+                    const opt = document.createElement('option');
+                    opt.value = c.coupon_id;
+                    opt.textContent = `${c.coupon_name} - ${c.discount_value}${c.discount_unit === 'percentage' ? '%' : '₱'}`;
+                    couponSelect.appendChild(opt);
+                }
+            });
+        } else {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'No available coupons';
+            couponSelect.appendChild(opt);
+        }
+    } catch (err) {
+        console.error('Failed to load coupons:', err);
+    }
+}
+
+// Apply coupon when selected
+// document.getElementById('Coupon').addEventListener('change', async function() {
+//     const couponId = this.value;
+//     if (!couponId) return;
+
+//     const orderId = window.currentOrderId || 0; // set dynamically from your order data
+//     try {
+//         const res = await fetch('./Backend/buyer-coupons-apply.php', {
+//             method: 'POST',
+//             headers: { 'Content-Type': 'application/json' },
+//             body: JSON.stringify({ coupon_id: couponId, order_id: orderId })
+//         });
+//         const data = await res.json();
+//         if (data.success) {
+//             const subtotal = parseFloat(document.getElementById('checkoutSubtotal').textContent.replace(/[₱,]/g,''));
+//             const total = subtotal - parseFloat(data.discount_amount);
+//             document.getElementById('checkoutTotal').textContent = `₱${total.toFixed(2)}`;
+//             alert(`Coupon applied! Discount: ₱${data.discount_amount}`);
+//         } else {
+//             alert(data.error);
+//         }
+//     } catch (err) {
+//         console.error(err);
+//     }
+// });
+
 
 async function openCheckoutModal() {
     const modal = document.getElementById('checkoutModal');
@@ -2947,6 +3001,7 @@ async function openCheckoutModal() {
         showToast('No items available for checkout', 'error');
         return;
     }
+    loadCoupons();
     
     modal.style.display = 'flex';
     modal.style.visibility = 'visible';

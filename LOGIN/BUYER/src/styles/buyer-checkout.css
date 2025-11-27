@@ -1996,6 +1996,54 @@ background-color: #9b724c;
     background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23654321' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") !important;
 }
 
+
+/* =====================================================
+   COUPON DISCOUNT DROPDOWN
+   ===================================================== */
+.coupon-field{
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.coupon-field label{
+  font-size: 13px;
+  font-weight: 600;
+  color: #8B4513;
+  margin-bottom: 4px;
+}
+
+.coupon-field select{
+  padding: 12px 16px;
+  border: 2px solid #e8ddd4;
+  border-radius: 8px;
+  font-size: 14px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #2d1810;
+  font-family: inherit;
+  font-weight: 400;
+}
+
+.coupon-field select:focus {
+  outline: none;
+  border-color: #8B4513;
+  box-shadow: 0 0 0 3px rgba(139, 69, 19, 0.1);
+  background: #fefefe;
+}
+
+.coupon-field select option {
+  padding: 10px;
+  font-size: 14px;
+}
+
+/* Empty option styling */
+.coupon-field select option[value=""] {
+  color: #a1887f;
+}
+
 /* =====================================================
    PAYMENT METHOD DROPDOWN
    ===================================================== */

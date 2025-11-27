@@ -485,6 +485,20 @@ if ($result && $result->num_rows > 0) {
             </div>
             <hr>
 
+                    <!-- Coupon Discount -->
+        <div class="checkout-section">
+          <h3>Coupons</h3>
+          <div class="coupon-row" style="grid-template-columns: 1fr;">
+              <div class="coupon-field">
+              <label for="Coupon">Select Coupon Discount</label>
+                <select id="Coupon" name="coupons">
+                    <option value="">Select a coupon...</option>
+                </select>
+              </div>
+          </div>
+        </div>
+        <hr>
+
             <!-- Order Summary -->
             <div class="checkout-section">
                 <h3>Order Summary</h3>
