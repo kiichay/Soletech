@@ -741,9 +741,11 @@ function getOrdersByStatus($conn, $status, $seller_id)
 $pendingOrders = getOrdersByStatus($conn, 'Pending', $seller_Id);
 $processingOrders = getOrdersByStatus($conn, 'To Receive', $seller_Id);
 $completedOrders = getOrdersByStatus($conn, 'Completed-order', $seller_Id);
-$cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
-
-
+// $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
+$cancelledOrders = [];
+$cancelled1 = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
+$cancelled2 = getOrdersByStatus($conn, 'Cancelled-order', $seller_Id);
+$cancelledOrders = array_merge($cancelled1, $cancelled2);
 
 function canAccess($feature)
 {
@@ -887,6 +889,17 @@ $is_free = ($plan === 'Free');
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                        <div id="pendingPaginationControls" class="pagination-container orders-pagination hidden">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="pendingPrevBtn" onclick="changeOrdersPage('pending', pendingCurrentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="pendingPaginationNumbers"></div>
+                                <button class="pagination-btn next-btn" id="pendingNextBtn" onclick="changeOrdersPage('pending', pendingCurrentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -941,6 +954,17 @@ $is_free = ($plan === 'Free');
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                        <div id="processingPaginationControls" class="pagination-container orders-pagination hidden">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="processingPrevBtn" onclick="changeOrdersPage('processing', processingCurrentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="processingPaginationNumbers"></div>
+                                <button class="pagination-btn next-btn" id="processingNextBtn" onclick="changeOrdersPage('processing', processingCurrentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -991,6 +1015,17 @@ $is_free = ($plan === 'Free');
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                        <div id="completedPaginationControls" class="pagination-container orders-pagination hidden">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="completedPrevBtn" onclick="changeOrdersPage('completed', completedCurrentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="completedPaginationNumbers"></div>
+                                <button class="pagination-btn next-btn" id="completedNextBtn" onclick="changeOrdersPage('completed', completedCurrentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -1047,6 +1082,17 @@ $is_free = ($plan === 'Free');
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                        <div id="cancelledPaginationControls" class="pagination-container orders-pagination hidden">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="cancelledPrevBtn" onclick="changeOrdersPage('cancelled', cancelledCurrentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="cancelledPaginationNumbers"></div>
+                                <button class="pagination-btn next-btn" id="cancelledNextBtn" onclick="changeOrdersPage('cancelled', cancelledCurrentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1092,7 +1138,6 @@ $is_free = ($plan === 'Free');
                 <h3 class="modal-title">Set Customization Fee</h3>
             </div>
             <div class="modal-body">
-                <!-- <p style="margin-bottom: 15px;">Enter the customization fee for this item:</p> -->
                 <div class="fee-input-group">
                     <span class="fee-prefix">₱</span>
                     <input
