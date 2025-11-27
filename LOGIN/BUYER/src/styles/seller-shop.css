@@ -95,16 +95,16 @@ body {
 } */
 
 /*  SALE BANNER*/
-.sale-banner {
+/* .sale-banner {
     position: absolute;
     bottom: 20px;
     left: 50%;
     transform: translateX(-50%);
     background-color: #e74c3c;
     color: #fff;
-    font-size: 0.65rem;  /* ✅ SMALLER (was 0.75rem) */
+    font-size: 0.65rem;  
     font-weight: bold;
-    padding: 4px 8px;    /* ✅ SMALLER padding */
+    padding: 4px 8px;    
     border-radius: 4px;
     z-index: 35;
     pointer-events: none;
@@ -112,6 +112,54 @@ body {
     letter-spacing: 0.3px;
     box-shadow: 0 2px 6px rgba(231, 76, 60, 0.4);
     white-space: nowrap;
+} */
+
+/* Sale Badge - Next to Product Name */
+.product-name-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    min-height: 50px;
+}
+
+.product-name-with-sale {
+    flex: 1;
+    font-size: 18px;
+    font-weight: 700;
+    color: #1a1a1a;
+    line-height: 1.4;
+    display: -webkit-box;
+    /* -webkit-line-clamp: 2; */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.sale-tag-inline {
+    background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(231, 76, 60, 0.3);
+    animation: badgePulse 2s ease-in-out infinite;
+}
+
+@keyframes badgePulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1. 05);
+    }
+}
+
+/* Remove the old bottom sale banner */
+.sale-banner {
+    display: none;
 }
 
 
@@ -2656,7 +2704,7 @@ select[name="barangay"]:focus,
     position: absolute;
     top: 8px;
     left: 8px;
-    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    background: linear-gradient(135deg, #f6bf35, #f1ce90);
     color: white;
     padding: 4px 10px;
     font-size: 10px;

@@ -2955,119 +2955,47 @@ Checkout Back Button
     BADGE
 -------------------------------*/
 
-/* 🔥 Fire Badge Styles */
+/* Fire Badgn */
 .fire-badge {
     position: absolute;
     top: 8px;
     right: 8px;
-    background: linear-gradient(135deg, #e3d8d4 0%, #f7931e 100%);
+    background: linear-gradient(135deg, #ff8a65 0%, #ebb77b 100%);
     color: white;
-    padding: 4px 8px;
-    border-radius: 12px;
-    font-size: 11px;
-    font-weight: bold;
+    padding: 3px 7px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
     display: flex;
     align-items: center;
-    gap: 4px;
-    box-shadow: 0 2px 8px rgba(255, 107, 53, 0.4);
-    z-index: 10;
-    animation: firePulse 2s infinite;
+    gap: 3px;
+    box-shadow: 0 2px 6px rgba(255, 107, 53, 0.35);
+    z-index: 30;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    pointer-events: none;
 }
 
 .fire-badge::before {
     content: '🔥';
-    font-size: 14px;
+    font-size: 12px;
 }
 
-@keyframes firePulse {
-    0%, 100% { 
-        transform: scale(1); 
-        box-shadow: 0 2px 8px rgba(255, 107, 53, 0.4);
-    }
-    50% { 
-        transform: scale(1.05); 
-        box-shadow: 0 4px 12px rgba(255, 107, 53, 0.6);
-    }
-}
-
-/* Mobile responsive */
-@media (max-width: 768px) {
-    .seller-info-section {
-        flex-direction: column;
-        text-align: center;
-        gap: 12px;
-    }
-    
-    .seller-actions {
-        flex-direction: row;
-        justify-content: center;
-        width: 100%;
-    }
-    
-    .btn-message, .btn-view-shop {
-        flex: 1;
-        min-width: auto;
-    }
-    
-    .seller-stats {
-        justify-content: center;
-    }
-}
-
-/* Loading state for seller section */
-.seller-loading {
-    background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-    background-size: 200% 100%;
-    animation: loading 1.5s infinite;
-}
-
-@keyframes loading {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-}
-
-.stars {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.stars .star {
-  color: #ffd700; /* Gold color */
-  font-size: 18px;
-  letter-spacing: 2px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.stars .rating-value {
-  font-weight: 700;
-  color: #2c3e50;
-  font-size: 16px;
-  margin-left: 8px;
-}
-
-.rating-info {
-  color: #7f8c8d;
-  font-size: 14px;
-  font-weight: 500;
-  margin-left: 15px;
-}
-
-/* ⭐ MOST RATED BADGE - Top Left */
+/*Most Rated Badge*/
 .most-rated-badge {
     position: absolute;
-    top: 10px;
-    left: 10px;
-    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+    top: 8px;
+    left: 8px;
+    background: linear-gradient(135deg, #eabb45, #eebf6d);
     color: white;
-    padding: 5px 12px;
-    font-size: 11px;
-    font-weight: bold;
+    padding: 3px 7px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
     text-transform: uppercase;
-    border-radius: 5px;
-    z-index: 20;
-    box-shadow: 0 2px 4px rgba(251, 191, 36, 0.4);
-    letter-spacing: 0.5px;
+    letter-spacing: 0.3px;
+    z-index: 25;
+    box-shadow: 0 2px 6px rgba(251, 191, 36, 0.35);
     pointer-events: none;
     display: flex;
     align-items: center;
@@ -3076,48 +3004,51 @@ Checkout Back Button
 
 .most-rated-badge::before {
     content: '⭐';
-    font-size: 13px;
+    font-size: 11px;
 }
 
-/* 🆕 NEW BADGE - Top Left (when alone) - RED - MINIMAL */
+/* New Badge*/
 .new-badge {
     position: absolute;
-    top: 10px;
-    left: 10px;
+    top: 8px;
+    left: 8px;
     background: #e74c3c;
-    color: #fff;
-    padding: 5px 12px;
-    font-size: 11px;
-    font-weight: bold;
-    text-transform: uppercase;
+    color: white;
+    padding: 3px 7px;
     border-radius: 5px;
-    z-index: 19;
-    box-shadow: 0 2px 4px rgba(231, 76, 60, 0.4);
-    letter-spacing: 0.5px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    z-index: 24;
+    box-shadow: 0 2px 6px rgba(231, 76, 60, 0.35);
     pointer-events: none;
-    display: flex;
-    align-items: center;
-    gap: 3px;
 }
 
-/* 🆕 NEW BADGE - Stacked Below Most Rated - RED - MINIMAL */
+/*New Badge Stacked*/
 .new-badge-stacked {
     position: absolute;
-    top: 45px;
-    left: 10px;
+    top: 35px;
+    left: 8px;
     background: #e74c3c;
-    color: #fff;
-    padding: 5px 12px;
-    font-size: 11px;
-    font-weight: bold;
-    text-transform: uppercase;
+    color: white;
+    padding: 3px 7px;
     border-radius: 5px;
-    z-index: 19;
-    box-shadow: 0 2px 4px rgba(231, 76, 60, 0.4);
-    letter-spacing: 0. 5px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    z-index: 24;
+    box-shadow: 0 2px 6px rgba(231, 76, 60, 0.35);
     pointer-events: none;
-    display: flex;
-    align-items: center;
-    gap: 3px;
 }
 
+/*Very subtle hover effect */
+.product-item:hover .fire-badge,
+.product-item:hover .most-rated-badge,
+.product-item:hover .new-badge,
+.product-item:hover .new-badge-stacked {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+    transition: all 0.2s ease;
+}

@@ -260,11 +260,8 @@ if (!empty($products)) {
                                 SOLD OUT
                             </div>
                         <!-- SALE BADGE (Bottom-Left - Following Dashboard Design) -->
-                        <?php elseif ($isOnSale): ?>
-                            <div class="sale-banner">
-                                <?= number_format($productData['shoe_sale'], 0) ?>% OFF
-                            </div>
-                        <?php endif; ?>
+                        
+                        <?php endif; ?> 
 
                             <!-- MOST RATED BADGE (Top-Left) -->
                             <?php if (! $isSoldOut && $showMostRated): ?>
@@ -278,8 +275,8 @@ if (!empty($products)) {
                                 <div class="new-badge-stacked">NEW</div>
                             <?php endif; ?>
 
-                            <!-- FIRE BADGE (Top-Right) -->
-                            <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                           <!-- FIRE BADGE (Top-Right) -->
+                            <?php if (!$isSoldOut && shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
                                 <div class="fire-badge">HOT</div>
                             <?php endif; ?>
 
@@ -296,9 +293,16 @@ if (!empty($products)) {
                         </div>
 
                         <div class="p-4">
-                            <h3 class="font-semibold text-brown-800 mb-2 line-clamp-2 min-h-12">
-                                <?= htmlspecialchars($productData['shoe_name']) ?>
-                            </h3>
+                            <div class="product-name-container">
+        <h3 class="product-name-with-sale">
+            <?= htmlspecialchars($productData['shoe_name']) ?>
+        </h3>
+        <?php if (!$isSoldOut && $isOnSale): ?>
+            <span class="sale-tag-inline">
+                <?= number_format($productData['shoe_sale'], 0) ?>% OFF
+            </span>
+        <?php endif; ?>
+    </div>
 
                             <div class="flex items-center justify-between mb-2">
                                 <div>
