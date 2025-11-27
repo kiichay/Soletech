@@ -446,12 +446,6 @@ $is_free = ($plan === 'Free');
                             <i class="fas fa-peso-sign"></i>
                             <div class="card-info">
                                 <h3>₱<?php echo number_format($totalSales, 2); ?></h3>
-                                <h3>₱<?php
-                                        $totalSales = array_sum(array_map(function ($item) {
-                                            return floatval($item['actual_total_sales']);
-                                        }, $items));
-                                        echo number_format($totalSales, 2);
-                                        ?></h3>
                                 <p>All Total Sales</p>
                             </div>
                         </div>
