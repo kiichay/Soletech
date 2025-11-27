@@ -216,6 +216,12 @@ if (!empty($products)) {
                     $finalPrice = calculateFinalPrice($productData['shoe_price'], $productData['shoe_sale']);
                     // ===== SOLD OUT CHECK: Define if product is sold out =====
                     $isSoldOut = $productData['shoe_stock'] <= 0;
+
+                    $averageRating = (float)($productData['average_rating'] ??  0);
+                    $totalReviews = (int)($productData['total_reviews'] ?? 0);
+                    $isNew = (strtotime($productData['created_at']) > strtotime('-7 days'));
+                    $showMostRated = ($averageRating >= 4.5 && $totalReviews >= 5);
+
                     ?>
 
                     <div class="product-card bg-white rounded-lg shadow-md overflow-hidden <?= $isSoldOut ? 'opacity-75' : '' ?>"
@@ -227,6 +233,7 @@ if (!empty($products)) {
                         data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
                         data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
                         data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
+                         data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
                         data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
                         data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
                         data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
@@ -242,19 +249,38 @@ if (!empty($products)) {
                         data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
                         data-is-sold-out="<?= $isSoldOut ? '1' : '0' ?>">
 
-                        <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                        <!-- <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
                             <div class="fire-badge">HOT</div>
-                        <?php endif; ?>
+                        <?php endif; ?> -->
 
                         <div class="relative">
-                            <?php if ($isSoldOut): ?>
-                                <div class="absolute top-2 left-2 bg-gray-700 text-white px-2 py-1 text-xs font-bold rounded z-10">
-                                    SOLD OUT
-                                </div>
-                            <?php elseif ($isOnSale): ?>
-                                <div class="absolute top-2 left-2 bg-red-500 text-white px-2 py-1 text-xs font-bold rounded z-10">
-                                    <?= number_format($productData['shoe_sale'], 0) ?>% OFF
-                                </div>
+                        <!-- SOLD OUT BADGE (Top-Left of Image) -->
+                        <?php if ($isSoldOut): ?>
+                            <div class="sold-out-badge">
+                                SOLD OUT
+                            </div>
+                        <!-- SALE BADGE (Bottom-Left - Following Dashboard Design) -->
+                        <?php elseif ($isOnSale): ?>
+                            <div class="sale-banner">
+                                <?= number_format($productData['shoe_sale'], 0) ?>% OFF
+                            </div>
+                        <?php endif; ?>
+
+                            <!-- MOST RATED BADGE (Top-Left) -->
+                            <?php if (! $isSoldOut && $showMostRated): ?>
+                                <div class="most-rated-badge">MOST RATED</div>
+                            <?php endif; ?>
+
+                            <!-- NEW BADGE (Below Most Rated if both exist) -->
+                            <?php if (! $isSoldOut && $isNew && !  $showMostRated): ?>
+                                <div class="new-badge">NEW</div>
+                            <?php elseif (!$isSoldOut && $isNew && $showMostRated): ?>
+                                <div class="new-badge-stacked">NEW</div>
+                            <?php endif; ?>
+
+                            <!-- FIRE BADGE (Top-Right) -->
+                            <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                                <div class="fire-badge">HOT</div>
                             <?php endif; ?>
 
                             <?php if (!$isSoldOut && $productData['shoe_stock'] <= 5): ?>

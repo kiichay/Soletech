@@ -377,36 +377,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         }
                     }
 
-                        $checkDelivery = $conn->prepare("SELECT delivery_id FROM deliveries WHERE checkout_id = ? LIMIT 1");
-                        $checkDelivery->execute([$checkout_id]);
-                        $existingDelivery = $checkDelivery->fetch(PDO::FETCH_ASSOC);
+                    $checkDelivery = $conn->prepare("SELECT delivery_id FROM deliveries WHERE checkout_id = ? LIMIT 1");
+                    $checkDelivery->execute([$checkout_id]);
+                    $existingDelivery = $checkDelivery->fetch(PDO::FETCH_ASSOC);
 
-                        // Extract delivery_id safely
-                        $delivery_id = $existingDelivery ? $existingDelivery['delivery_id'] : null;
+                    // Extract delivery_id safely
+                    $delivery_id = $existingDelivery ? $existingDelivery['delivery_id'] : null;
 
-                        // Insert or update
-                        if (!$existingDelivery) {
-                            if (in_array($paymentMethod, ['gcash-pickup', 'cash-pickup'])) {
-                                $insertDelivery = $conn->prepare("
+                    // Insert or update
+                    if (!$existingDelivery) {
+                        if (in_array($paymentMethod, ['gcash-pickup', 'cash-pickup'])) {
+                            $insertDelivery = $conn->prepare("
                                     INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) 
                                     VALUES (?, ?, ?, 'Pickup Pending', ?)
                                 ");
-                                $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
-                            } else {
-                                $insertDelivery = $conn->prepare("
+                            $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
+                        } else {
+                            $insertDelivery = $conn->prepare("
                                     INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) 
                                     VALUES (?, ?, ?, 'Pending', ?)
                                 ");
-                                $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
-                            }
-                        } else {
-                            $updateDelivery = $conn->prepare("
+                            $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
+                        }
+                    } else {
+                        $updateDelivery = $conn->prepare("
                                 UPDATE deliveries 
                                 SET delivery_status = 'Pending' 
                                 WHERE seller_id = ? AND delivery_id = ?
                             ");
-                            $updateDelivery->execute([$seller_id, $delivery_id]);
-                        }
+                        $updateDelivery->execute([$seller_id, $delivery_id]);
+                    }
 
 
                     // 4) Create buyer notifications (guard against duplicates)
@@ -791,7 +791,6 @@ $is_free = ($plan === 'Free');
                 <li><a href="home.php">Home</a></li>
                 <li><a href="myitems.php">My Items</a></li>
                 <li><a href="inventory.php">Inventory</a></li>
-                <li><a href="orders.php" class="active">Orders</a></li>
                 <li><a href="seller_inbox.php">Inbox
                         <?php if ($unreadMessages > 0): ?>
                             <span class="notification-badge"><?php echo $unreadMessages; ?></span>
@@ -802,6 +801,7 @@ $is_free = ($plan === 'Free');
                             <span class="notification-badge"><?php echo $unreadCount; ?></span>
                         <?php endif; ?>
                     </a></li>
+                <li><a href="orders.php" class="active">Orders</a></li>
                 <li><a href="delivery.php">Delivery</a></li>
                 <?php if (canAccess('designs')): ?>
                     <li><a href="designs.php">Designs</a></li>

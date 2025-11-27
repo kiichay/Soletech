@@ -105,7 +105,6 @@ $msgStmt->close();
                 <li><a href="home.php">Home</a></li>
                 <li><a href="myitems.php">My Items</a></li>
                 <li><a href="inventory.php">Inventory</a></li>
-                <li><a href="orders.php">Orders</a></li>
                 <li><a href="seller_inbox.php">Inbox
                         <?php if ($unreadMessages > 0): ?>
                             <span class="notification-badge"><?php echo $unreadMessages; ?></span>
@@ -116,6 +115,7 @@ $msgStmt->close();
                             <span class="notification-badge"><?php echo $unreadCount; ?></span>
                         <?php endif; ?>
                     </a></li>
+                <li><a href="orders.php">Orders</a></li>
                 <li><a href="delivery.php">Delivery</a></li>
                 <li><a href="designs.php" class="active">Designs</a></li>
                 <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>

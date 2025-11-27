@@ -132,6 +132,9 @@ function getColorNameFromHex(hexValue) {
                 price: parseFloat(data.productPrice) || 0,
                 sale: parseFloat(data.productSale) || 0,
                 rating: parseFloat(data.productRating) || 0,
+
+                 reviews: parseInt(data.productReviews) || 0,
+
                 sales: parseInt(data.productSales) || 0,
                 description: data.productDescription || 'No description',
                 sizes: parseJSON(data.productSizes, []),
@@ -332,23 +335,29 @@ function getColorNameFromHex(hexValue) {
     }
 
     function updateRating() {
-        if (!currentProduct) return;
+    if (!currentProduct) return;
+    
+    const starsEl = document.getElementById('modalStars');
+    if (starsEl) {
+        const rating = parseFloat(currentProduct.rating) || 0;
+        const reviews = parseInt(currentProduct.reviews) || 0;
         
-        const starsEl = document.getElementById('modalStars');
-        if (starsEl) {
-            let starsHTML = '<div class="star">';
-            for (let i = 0; i < 5; i++) {
-                starsHTML += i < Math.floor(currentProduct.rating) ? '★' : '☆';
-            }
-            starsHTML += `</div><span class="rating-value">(${currentProduct.rating.toFixed(1)})</span>`;
-            starsEl.innerHTML = starsHTML;
+        let starsHTML = '<div class="star">';
+        for (let i = 0; i < 5; i++) {
+            starsHTML += i < Math.floor(rating) ? '★' : '☆';
         }
-        
-        const ratingTextEl = document.getElementById('modalRatingText');
-        if (ratingTextEl) {
-            ratingTextEl.textContent = `${currentProduct.sales} Sold`;
-        }
+        starsHTML += '</div>';
+        starsHTML += `<span class="rating-value">(${rating. toFixed(1)})</span>`;
+        starsEl.innerHTML = starsHTML;
     }
+    
+    const ratingTextEl = document.getElementById('modalRatingText');
+    if (ratingTextEl) {
+        const reviews = parseInt(currentProduct.reviews) || 0;
+        const sales = parseInt(currentProduct.sales) || 0;
+        ratingTextEl.textContent = `${reviews} Review${reviews !== 1 ? 's' : ''} | ${sales} Sold`;
+    }
+}
 
     function updateStock() {
     if (!currentProduct) return;
@@ -2199,16 +2208,34 @@ function showReviews(reviews, averageRating) {
     reviews.forEach((review, index) => {
         const reviewStars = createStars(review.rating);
         
-        // Use last_edited_at if available
-        const displayDate = review.last_edited_at 
-            ? formatDate(review.last_edited_at) 
-            : formatDate(review.feedback_date);
+        // updated_at to show when feedback was last modified
+        let displayDate = '';
+        let isEdited = false;
         
-        const initials = getInitials(review.buyer_name);
+        // Check if feedback was edited (updated_at != created_at)
+        if (review.updated_at && review.created_at) {
+            const updatedTime = new Date(review.updated_at). getTime();
+            const createdTime = new Date(review.created_at).getTime();
+            
+            // If updated_at is different from created_at, it was edited
+            if (updatedTime > createdTime) {
+                displayDate = formatDate(review.updated_at);
+                isEdited = true;
+            } else {
+                displayDate = formatDate(review.created_at);
+                isEdited = false;
+            }
+        } else {
+            // Fallback to feedback_date if timestamps missing
+            displayDate = formatDate(review.feedback_date || review.created_at);
+            isEdited = false;
+        }
+        
+        const initials = getInitials(review. buyer_name);
         
         // Profile image HTML
         let profileHTML = '';
-        if (review.buyer_profile_image) {
+        if (review. buyer_profile_image) {
             profileHTML = `
                 <img src="${review.buyer_profile_image}" alt="${review.buyer_name}" 
                      style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; 
@@ -2226,7 +2253,7 @@ function showReviews(reviews, averageRating) {
             `;
         }
         
-        // Media gallery code stays the same...
+        // Media gallery (unchanged)
         let mediaHTML = '';
         if (review.media && review.media.length > 0) {
             mediaHTML = `
@@ -2268,10 +2295,10 @@ function showReviews(reviews, averageRating) {
                              style="position: relative; width: 100%; padding-bottom: 100%; 
                                    border-radius: 8px; overflow: hidden; cursor: pointer;
                                    border: 2px solid #e0d0b8; background: #f5f5f5;
-                                   transition: transform 0.2s, box-shadow 0.2s;"
+                                   transition: transform 0. 2s, box-shadow 0.2s;"
                              onclick="window.openMediaViewer(${review.feedback_id}, ${mediaIndex})"
-                             onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.15)';"
-                             onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none';">
+                             onmouseover="this.style. transform='scale(1.05)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.15)';"
+                             onmouseout="this. style.transform='scale(1)'; this.style.boxShadow='none';">
                             <video style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
                                          object-fit: cover;"
                                    muted
@@ -2287,7 +2314,7 @@ function showReviews(reviews, averageRating) {
                                     <i class="fas fa-play" style="color: #8B4513; font-size: 14px; margin-left: 2px;"></i>
                                 </div>
                             </div>
-                            <div style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); 
+                            <div style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0. 6); 
                                        color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px;">
                                 <i class="fas fa-video"></i>
                             </div>
@@ -2299,7 +2326,7 @@ function showReviews(reviews, averageRating) {
             mediaHTML += '</div>';
         }
         
-        // Build review slide with edited date and indicator
+        // Build review slide with updated_at date and "Edited" badge
         html += `
             <div class="review-slide" data-slide="${index}" 
                  data-review-id="${review.feedback_id}"
@@ -2309,13 +2336,13 @@ function showReviews(reviews, averageRating) {
                     <div style="flex: 1;">
                         <div style="display: flex; justify-content: space-between; margin-bottom: 5px; flex-wrap: wrap; gap: 8px;">
                             <div style="font-weight: 600; color: #5d4037; font-size: 15px;">${review.buyer_name}</div>
-                            <div style="font-size: 12px; color: #999;">
+                            <div style="font-size: 12px; color: #999; display: flex; align-items: center; gap: 6px;">
                                 ${displayDate}
-                                ${review.last_edited_at ? '<span style="color: #28a745; font-weight: 600; font-style: italic; margin-left: 6px;">• Edited</span>' : ''}
+                                ${isEdited ?  '<span style="color: #28a745; font-weight: 600; font-style: italic;">• Edited</span>' : ''}
                             </div>
                         </div>
                         <div style="color: #ffd700; font-size: 16px; margin-bottom: 8px;">${reviewStars}</div>
-                        ${review.review ? `
+                        ${review.review ?  `
                             <p style="color: #5d4037; line-height: 1.6; margin: 0 0 8px 0; font-size: 14px;">
                                 ${escapeHtml(review.review)}
                             </p>
@@ -2329,7 +2356,7 @@ function showReviews(reviews, averageRating) {
     
     html += '</div>';
     
-    // Pagination dots code stays the same...
+    // Pagination dots (unchanged)
     if (reviews.length > 1) {
         html += '<div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px;">';
         for (let i = 0; i < reviews.length; i++) {
@@ -2348,10 +2375,9 @@ function showReviews(reviews, averageRating) {
     window.reviewsData = reviews;
     
     if (reviews.length > 1) {
-        initializeCarousel(reviews.length);
+        initializeCarousel(reviews. length);
     }
 }
-
 // Media viewer functionality
 window.openMediaViewer = function(reviewId, mediaIndex) {
     const review = window.reviewsData.find(r => r.feedback_id === reviewId);
@@ -2374,11 +2400,15 @@ window.openMediaViewer = function(reviewId, mediaIndex) {
         const currentMedia = media[currentMediaIndex];
         
         // CORRECT PATH CONSTRUCTION
-        let mediaPath = currentMedia.path;
-        if (mediaPath.startsWith('./')) {
-            mediaPath = mediaPath.substring(2);
-        }
-        const fullMediaPath = './' + mediaPath;
+       let mediaPath = currentMedia.path.trim();
+       if (mediaPath.startsWith('./')) {
+        mediaPath = mediaPath.substring(2);
+    } else if (mediaPath.startsWith('.')) {
+        mediaPath = mediaPath.substring(1);
+    }
+    
+    // ✅ CORRECT PATH - No spaces
+    const fullMediaPath = './' + mediaPath.replace(/\s+/g, ''); // Remove all spaces
         
         let mediaContent = '';
         
@@ -2560,7 +2590,15 @@ function createStars(rating) {
 
 function formatDate(dateString) {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    
+    // Format: "Nov 26, 2025 at 12:30 PM"
+    const dateOptions = { year: 'numeric', month: 'short', day: 'numeric' };
+    const timeOptions = { hour: 'numeric', minute: '2-digit', hour12: true };
+    
+    const datePart = date.toLocaleDateString('en-US', dateOptions);
+    const timePart = date.toLocaleTimeString('en-US', timeOptions);
+    
+    return `${datePart} at ${timePart}`;
 }
 
 function getInitials(name) {

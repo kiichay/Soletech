@@ -135,13 +135,16 @@ try {
                    WHEN i.shoe_sale > 0 THEN i.shoe_price * (1 - i.shoe_sale / 100)
                    ELSE i.shoe_price 
                END as final_price,
+
+              DATEDIFF(NOW(), i.created_at) as days_since_created,
+
                (SELECT GROUP_CONCAT(
                    CONCAT(wt.min_quantity, '-', wt.max_quantity, ':', wt.wholesale_discount)
                    ORDER BY wt.min_quantity ASC
                    SEPARATOR '|'
                ) FROM wholesale_tiers wt WHERE wt.shoe_id = i.shoe_id) AS wholesale_tiers,
                COALESCE(AVG(f.rating), 0) as average_rating,
-               COALESCE(COUNT(DISTINCT f.feedback_id), 0) as total_reviews,
+               COUNT(DISTINCT f.feedback_id) AS total_reviews, 
                COALESCE(SUM(
                    CASE 
                        WHEN c.status = 'Completed-Order'
@@ -273,8 +276,15 @@ function prepareProductData($row) {
         'shoe_type' => $row['shoe_type'] ?? '',
         'final_price' => (float)($row['final_price'] ?? $row['shoe_price'] ?? 0),
         'average_rating' => (float)($row['average_rating'] ?? 0),
+
+        'total_reviews' => (int)($row['total_reviews'] ?? 0),
+
         'total_sales_quantity' => (int)($row['total_sales_quantity'] ?? 0),
         'wholesale_tiers' => $row['wholesale_tiers'] ?? '',
+
+        'created_at' => $row['created_at'] ?? date('Y-m-d H:i:s'),
+        'days_since_created' => intval($row['days_since_created'] ?? 999),
+
         'seller_id' => $row['seller_id'] ?? '',
         'seller_username' => $row['seller_username'] ?? '',
         'seller_firstname' => $row['seller_firstname'] ?? '',
@@ -320,6 +330,20 @@ function formatPrice($price) {
 
 function formatPriceWithSymbol($price) {
     return '₱' . number_format(round($price), 0, '.', ',');
+}
+
+/**
+ * Check if product is new (within last 7 days)
+ */
+function isNewProduct($createdAt, $days = 7) {
+    if (empty($createdAt)) {
+        return false;
+    }
+    
+    $createdTimestamp = strtotime($createdAt);
+    $cutoffTimestamp = strtotime("-{$days} days");
+    
+    return $createdTimestamp > $cutoffTimestamp;
 }
 
 ?>

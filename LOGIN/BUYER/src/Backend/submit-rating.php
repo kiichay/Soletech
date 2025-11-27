@@ -1,5 +1,5 @@
 <?php
-// submit-rating.php - UPDATED VERSION WITH EDIT SUPPORT
+// submit-rating.php
 ini_set('display_errors', 1);
 ini_set('log_errors', 1);
 error_reporting(E_ALL);
@@ -33,7 +33,7 @@ $dbname = "capstone";
 try {
     $conn = new mysqli($servername, $username, $password, $dbname);
     if ($conn->connect_error) {
-        throw new Exception('Database connection failed: ' . $conn->connect_error);
+        throw new Exception('Database connection failed: ' .  $conn->connect_error);
     }
     $conn->set_charset("utf8mb4");
 } catch (Exception $e) {
@@ -42,10 +42,10 @@ try {
 }
 
 // Handle FormData
-$checkout_id = isset($_POST['checkout_id']) ? intval($_POST['checkout_id']) : 0;
+$checkout_id = isset($_POST['checkout_id']) ?  intval($_POST['checkout_id']) : 0;
 $rating = isset($_POST['rating']) ? floatval($_POST['rating']) : 0;
 $review = isset($_POST['comment']) ? trim($_POST['comment']) : '';
-$is_edit = isset($_POST['is_edit']) && $_POST['is_edit'] === 'true'; // ✅ NEW: Check if editing
+$is_edit = isset($_POST['is_edit']) && $_POST['is_edit'] === 'true';
 
 // Validate rating
 if ($checkout_id <= 0 || $rating < 1 || $rating > 5) {
@@ -74,7 +74,7 @@ if (isset($_FILES['media']) && is_array($_FILES['media']['name'])) {
     $max_file_size = 10 * 1024 * 1024; // 10MB
     
     for ($i = 0; $i < $file_count; $i++) {
-        if (!isset($_FILES['media']['name'][$i]) || 
+        if (! isset($_FILES['media']['name'][$i]) || 
             $_FILES['media']['error'][$i] !== UPLOAD_ERR_OK ||
             empty($_FILES['media']['name'][$i])) {
             continue;
@@ -99,7 +99,7 @@ if (isset($_FILES['media']) && is_array($_FILES['media']['name'])) {
         
         if (move_uploaded_file($file_tmp, $destination)) {
             $uploaded_media[] = [
-                'path' => 'uploads/feedback_reviews/' . $new_filename,
+                'path' => 'uploads/feedback_reviews/' .  $new_filename,
                 'type' => in_array($file_type, $allowed_image_types) ? 'image' : 'video',
                 'size' => $file_size,
                 'original_name' => $filename
@@ -109,34 +109,58 @@ if (isset($_FILES['media']) && is_array($_FILES['media']['name'])) {
 }
 
 // Handle media merging for edits
-$final_media_json = null;
+// $final_media_json = null;
 
-if ($is_edit) {
-    // Get existing media
-    $existing_media_query = "SELECT feedback_media FROM feedbacks WHERE buyer_id = ? AND shoe_id IN (SELECT product_id FROM checkout_items WHERE checkout_id = ?) LIMIT 1";
-    $existing_stmt = $conn->prepare($existing_media_query);
-    $existing_stmt->bind_param("ii", $buyer_id, $checkout_id);
-    $existing_stmt->execute();
-    $existing_result = $existing_stmt->get_result();
+// if ($is_edit) {
+//     // Get existing media
+//     $existing_media_query = "SELECT feedback_media FROM feedbacks WHERE buyer_id = ? AND shoe_id IN (SELECT product_id FROM checkout_items WHERE checkout_id = ?) LIMIT 1";
+//     $existing_stmt = $conn->prepare($existing_media_query);
+//     $existing_stmt->bind_param("ii", $buyer_id, $checkout_id);
+//     $existing_stmt->execute();
+//     $existing_result = $existing_stmt->get_result();
     
-    if ($existing_result->num_rows > 0) {
-        $existing_row = $existing_result->fetch_assoc();
-        $existing_media = json_decode($existing_row['feedback_media'], true);
+//     if ($existing_result->num_rows > 0) {
+//         $existing_row = $existing_result->fetch_assoc();
+//         $existing_media = json_decode($existing_row['feedback_media'], true);
         
-        if (is_array($existing_media) && !empty($existing_media)) {
-            // Merge existing media with new uploads
-            $uploaded_media = array_merge($existing_media, $uploaded_media);
+//         if (is_array($existing_media) && !empty($existing_media)) {
+//             // Merge existing media with new uploads
+//             $uploaded_media = array_merge($existing_media, $uploaded_media);
+//         }
+//     }
+//     $existing_stmt->close();
+// }
+
+// $final_media_json = ! empty($uploaded_media) ? json_encode($uploaded_media) : null;
+
+// Get existing media to keep (if editing)
+$existing_media_to_keep = [];
+if ($is_edit && isset($_POST['existing_media'])) {
+    $decoded = json_decode($_POST['existing_media'], true);
+    if (is_array($decoded)) {
+        foreach ($decoded as $path) {
+            // Reconstruct the media object
+            $existing_media_to_keep[] = [
+                'path' => $path,
+                'type' => strpos($path, '.mp4') !== false ? 'video' : 'image',
+                'size' => 0
+            ];
         }
     }
-    $existing_stmt->close();
 }
 
-$final_media_json = !empty($uploaded_media) ? json_encode($uploaded_media) : null;
+// Merge existing media to keep + new uploads
+$final_media_json = null;
+$all_media = array_merge($existing_media_to_keep, $uploaded_media);
+
+if (!empty($all_media)) {
+    $final_media_json = json_encode($all_media);
+}
 
 try {
     // Verify checkout
     $verify_query = "SELECT checkout_id, buyer_id, status, has_feedback FROM checkout 
-                     WHERE checkout_id = ? AND buyer_id = ?";
+                     WHERE checkout_id = ? AND buyer_id = ? ";
     $verify_stmt = $conn->prepare($verify_query);
     
     $buyer_id_str = (string)$buyer_id;
@@ -167,33 +191,36 @@ try {
     $current_datetime = date('Y-m-d H:i:s');
     $feedback_count = 0;
     $products_rated = [];
+    // Track if we actually updated existing feedback (not just what frontend sent)
+    $was_actually_edited = false;
     
     while ($product_row = $products_result->fetch_assoc()) {
         $shoe_id = $product_row['product_id'];
         
         // Check if feedback exists
-        $check_query = "SELECT feedback_id FROM feedbacks WHERE buyer_id = ? AND shoe_id = ?";
+        $check_query = "SELECT feedback_id FROM feedbacks WHERE buyer_id = ? AND shoe_id = ? ";
         $check_stmt = $conn->prepare($check_query);
         $check_stmt->bind_param("ii", $buyer_id, $shoe_id);
         $check_stmt->execute();
         $check_result = $check_stmt->get_result();
         
         if ($check_result->num_rows > 0) {
-            // UPDATE existing feedback (EDITED CODE)
-            $update_query = "UPDATE feedbacks 
-                            SET rating = ?, review = ?, feedback_media = ?, 
-                                updated_at = ?, last_edited_at = ? 
-                            WHERE buyer_id = ? AND shoe_id = ?";
-            $update_stmt = $conn->prepare($update_query);
-            $update_stmt->bind_param("dssssii", 
-                $rating, 
-                $review, 
-                $final_media_json, 
-                $current_datetime, 
-                $current_datetime,  //  last_edited_at
-                $buyer_id, 
-                $shoe_id
-            );
+        // UPDATE existing feedback
+        $was_actually_edited = true;
+        
+        $update_query = "UPDATE feedbacks 
+                        SET rating = ?, review = ?, feedback_media = ?, 
+                            last_edited_at = ? 
+                        WHERE buyer_id = ?  AND shoe_id = ?";
+        $update_stmt = $conn->prepare($update_query);
+        $update_stmt->bind_param("dsssii", 
+            $rating, 
+            $review, 
+            $final_media_json, 
+            $current_datetime,
+            $buyer_id, 
+            $shoe_id
+        );
             
             if ($update_stmt->execute()) {
                 $feedback_count++;
@@ -201,10 +228,9 @@ try {
             }
             $update_stmt->close();
         } else {
-            // INSERT new feedback
             $insert_query = "INSERT INTO feedbacks 
-                            (buyer_id, shoe_id, rating, review, feedback_media, feedback_date, created_at, updated_at) 
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                    (buyer_id, shoe_id, rating, review, feedback_media, feedback_date, created_at, updated_at, last_edited_at) 
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)";
             $insert_stmt = $conn->prepare($insert_query);
             $insert_stmt->bind_param("iidsssss", 
                 $buyer_id, 
@@ -212,11 +238,12 @@ try {
                 $rating, 
                 $review,
                 $final_media_json,
-                $current_datetime, 
-                $current_datetime, 
-                $current_datetime
+                $current_datetime,  // feedback_date = now
+                $current_datetime,  // created_at = now
+                $current_datetime   // updated_at = now
+                // last_edited_at is NULL for new reviews
             );
-            
+                    
             if ($insert_stmt->execute()) {
                 $feedback_count++;
                 $products_rated[] = $shoe_id;
@@ -229,7 +256,7 @@ try {
     
     $products_stmt->close();
     
-    // Mark checkout as rated
+    // Mark checkout as rated if set has_feedback = 1
     if ($feedback_count > 0) {
         $update_checkout_query = "UPDATE checkout SET has_feedback = 1 WHERE checkout_id = ?";
         $update_checkout_stmt = $conn->prepare($update_checkout_query);
@@ -238,13 +265,14 @@ try {
         $update_checkout_stmt->close();
     }
     
-    // Success response
+    // Use $was_actually_edited instead of $is_edit for accurate message
     if ($feedback_count > 0) {
         echo json_encode([
             'success' => true, 
-            'message' => $is_edit ? 'Feedback updated successfully!' : 'Thank you for your feedback!',
+            // Show "Feedback updated successfully!" if editing, "Thank you for your feedback!" if new
+            'message' => $was_actually_edited ? 'Feedback updated successfully!' : 'Thank you for your feedback!',
             'data' => [
-                'is_edit' => $is_edit,
+                'is_edit' => $was_actually_edited, // Return actual edit status
                 'products_rated' => $products_rated,
                 'feedback_count' => $feedback_count,
                 'media_uploaded' => count($uploaded_media)

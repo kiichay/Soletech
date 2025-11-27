@@ -1,5 +1,5 @@
 <?php
-// Backend/products.php - CORRECTED VERSION
+// Backend/products.php 
 
 $servername = "localhost";
 $username = "root";
@@ -37,6 +37,10 @@ $sql = "
         i.shoe_status,
         i.seller_id,
         i.created_at,
+
+        --  Calculate days since product was created
+        DATEDIFF(NOW(), i.created_at) as days_since_created,
+
         -- WHOLESALE TIERS
         (SELECT GROUP_CONCAT(
             CONCAT(wt.min_quantity, '-', wt.max_quantity, ':', wt.wholesale_discount)
@@ -59,8 +63,10 @@ $sql = "
                 ELSE 0 
             END
         ), 0) AS total_sales_quantity,
-        COALESCE(AVG(f.rating), 0) AS average_rating,
-        COUNT(DISTINCT f.feedback_id) AS review_count
+
+         COALESCE(AVG(f.rating), 0) AS average_rating,
+        COUNT(DISTINCT f.feedback_id) AS total_reviews
+        
     FROM 
         items i
     LEFT JOIN 
@@ -166,7 +172,7 @@ function prepareProductData($row) {
         'shoe_id' => $row['shoe_id'] ?? 0,
         'shoe_name' => $row['shoe_name'] ?? 'Unknown Product',
         'shoe_description' => $row['shoe_description'] ?? 'No description available',
-        'shoe_material' => $row['shoe_material'] ?? 'Not specified',
+        'shoe_material' => $row['shoe_material'] ??  'Not specified',
         'shoe_category' => $row['shoe_category'] ?? 'General',
         'shoe_type' => $row['shoe_type'] ?? 'Shoes',
         'shoe_price' => floatval($row['shoe_price'] ?? 0),
@@ -175,25 +181,30 @@ function prepareProductData($row) {
         'shoe_size' => $row['shoe_size'] ?? '[]',
         'shoe_sale' => floatval($row['shoe_sale'] ?? 0),
         'shoe_image' => $row['shoe_image'] ?? '[]',
-        'shoe_status' => $row['shoe_status'] ?? 'Active',
+        'shoe_status' => $row['shoe_status'] ??  'Active',
         'created_at' => $row['created_at'] ?? date('Y-m-d H:i:s'),
         'seller_id' => intval($row['seller_id'] ?? 0),
         'wholesale_tiers' => $row['wholesale_tiers'] ?? '',
         
         'seller_username' => $row['seller_username'] ?? 'Unknown Seller',
         'seller_firstname' => $row['seller_firstname'] ?? '',
-        'seller_lastname' => $row['seller_lastname'] ?? '',
+        'seller_lastname' => $row['seller_lastname'] ??  '',
         'seller_middleinitial' => $row['seller_middleinitial'] ?? '',
         'seller_profileimage' => $row['seller_profileimage'] ?? '',
         'seller_contactnumber' => $row['seller_contactnumber'] ?? '',
         'seller_address' => $row['seller_address'] ?? '',
         
         'average_rating' => floatval($row['average_rating'] ?? 0),
-        'total_sales_quantity' => intval($row['total_sales_quantity'] ?? 0),
-        'review_count' => intval($row['review_count'] ?? 0)
+        'total_sales_quantity' => intval($row['total_sales_quantity'] ??  0),
+
+        'total_reviews' => intval($row['total_reviews'] ?? 0),
+
+        'review_count' => intval($row['review_count'] ?? 0),
+        
+        // day since created for NEW badge logic
+        'days_since_created' => intval($row['days_since_created'] ?? 999)
     ];
 }
-
 function calculateFinalPrice($originalPrice, $salePercentage) {
     $price = floatval($originalPrice);
     $sale = floatval($salePercentage);
@@ -233,4 +244,17 @@ function getSellerFullName($productData) {
     
     return trim($fullName);
 }
+
+// Check if product is new (within last 7 days)
+function isNewProduct($createdAt, $days = 7) {
+    if (empty($createdAt)) {
+        return false;
+    }
+    
+    $createdTimestamp = strtotime($createdAt);
+    $cutoffTimestamp = strtotime("-{$days} days");
+    
+    return $createdTimestamp > $cutoffTimestamp;
+}
+
 ?>
