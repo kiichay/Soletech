@@ -3043,184 +3043,250 @@ function closeCheckoutModal(clearSource = false) {
     if (totalEl) totalEl.textContent = '₱0';
 }
 
-    function renderOrderedItems() {
-        const container = document.getElementById('orderedItems');
-        if (!container) return;
+   function renderOrderedItems() {
+    const container = document.getElementById('orderedItems');
+    if (!container) return;
 
-        let itemsToRender = window.checkoutItems || checkoutItems || [];
-        if (!itemsToRender || itemsToRender.length === 0) {
-            container.innerHTML = `<div style="text-align: center; color: #666; padding: 20px;"><p>No items selected for checkout</p></div>`;
-            updateCheckoutTotals(0, 0, 0, 0, [], []);
-            return;
-        }
-
-        let grandSubtotal = 0;
-        let totalSaleDiscountAmount = 0;
-        let totalBulkDiscountAmount = 0;
-        let grandTotal = 0;
-        let discountDetails = [];
-
-        itemsToRender.forEach(item => {
-            const originalPrice = Number(item.original_price) || Number(item.product_price) || 0;
-            const saleDiscount = Number(item.sale_discount) || 0;
-            const wholesaleDiscount = Number(item.wholesale_discount) || 0;
-            const quantity = Number(item.quantity) || 1;
-
-            // Step 1: Subtotal
-            const subtotal = originalPrice * quantity;
-            grandSubtotal += subtotal;
-
-            // Step 2: Sale discount
-            let priceAfterSale = originalPrice * (1 - saleDiscount / 100);
-            const saleAmount = (originalPrice - priceAfterSale) * quantity;
-            totalSaleDiscountAmount += saleAmount;
-
-            // Step 3: Wholesale discount
-            let priceAfterWholesale = priceAfterSale * (1 - wholesaleDiscount / 100);
-            const bulkAmount = (priceAfterSale - priceAfterWholesale) * quantity;
-            totalBulkDiscountAmount += bulkAmount;
-
-            // Step 4: Item total (without coupon)
-            const itemTotal = priceAfterWholesale * quantity;
-            grandTotal += itemTotal;
-
-            // Record per-item discount details
-            if (saleDiscount > 0 || wholesaleDiscount > 0) {
-                discountDetails.push({
-                    productName: item.product_name,
-                    saleDiscount,
-                    wholesaleDiscount,
-                    saleAmount: Math.round(saleAmount * 100) / 100,
-                    bulkAmount: Math.round(bulkAmount * 100) / 100
-                });
-            }
-        });
-
-        // Step 5: Apply coupon on grand total only
-        let couponDiscounts = [];
-        let totalCouponAmount = 0;
-
-        if (window.appliedCoupons && window.appliedCoupons.length > 0) {
-            window.appliedCoupons.forEach(coupon => {
-                let amount = 0;
-                if (coupon.type === 'percent') amount = grandTotal * (coupon.value / 100);
-                else if (coupon.type === 'fixed') amount = coupon.value;
-
-                // Prevent negative total
-                amount = Math.min(amount, grandTotal);
-                totalCouponAmount += amount;
-
-                couponDiscounts.push({
-                    name: coupon.code,
-                    unit: coupon.type === 'percent' ? coupon.value + '%' : '₱' + coupon.value,
-                    amount: Math.round(amount * 100) / 100
-                });
-            });
-            grandTotal -= totalCouponAmount;
-        }
-
-        // Round totals
-        grandSubtotal = Math.round(grandSubtotal * 100) / 100;
-        totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount * 100) / 100;
-        totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount * 100) / 100;
-        grandTotal = Math.round(grandTotal * 100) / 100;
-
-        // Update UI totals
-        updateCheckoutTotals(
-            grandSubtotal,
-            totalSaleDiscountAmount,
-            totalBulkDiscountAmount,
-            grandTotal,
-            discountDetails,
-            couponDiscounts
-        );
-
-        container.innerHTML = ''; // Render items separately if needed
+    let itemsToRender = window.checkoutItems || checkoutItems || [];
+    if (!itemsToRender || itemsToRender.length === 0) {
+        container.innerHTML = `<div style="text-align: center; color: #666; padding: 20px;"><p>No items selected for checkout</p></div>`;
+        updateCheckoutTotals(0, 0, 0, 0, [], []);
+        return;
     }
 
+    let grandSubtotal = 0;
+    let totalSaleDiscountAmount = 0;
+    let totalBulkDiscountAmount = 0;
+    let grandTotal = 0;
+    let discountDetails = [];
+    let html = '';
 
+    itemsToRender.forEach(item => {
+        const originalPrice = Number(item.original_price) || Number(item.product_price) || 0;
+        const saleDiscount = Number(item.sale_discount) || 0;
+        const wholesaleDiscount = Number(item.wholesale_discount) || 0;
+        const quantity = Number(item.quantity) || 1;
 
-    function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails = [], couponDiscounts = []) {
-        const subtotalEl = document.getElementById('checkoutSubtotal');
-        const totalEl = document.getElementById('checkoutTotal');
-        const discountContainer = document.getElementById('discountBreakdown');
+        // Step 1: Subtotal
+        const subtotal = originalPrice * quantity;
+        grandSubtotal += subtotal;
 
-        // Round numbers
-        subtotal = Math.round(subtotal * 100) / 100;
-        saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
-        bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
-        finalTotal = Math.round(finalTotal * 100) / 100;
+        // Step 2: Sale discount
+        let priceAfterSale = originalPrice * (1 - saleDiscount / 100);
+        const saleAmount = (originalPrice - priceAfterSale) * quantity;
+        totalSaleDiscountAmount += saleAmount;
 
-        // Display subtotal
-        if (subtotalEl) {
-            subtotalEl.textContent = `₱${subtotal.toLocaleString()}`;
-            subtotalEl.style.color = '#8B4513';
-            subtotalEl.style.fontWeight = '700';
-            subtotalEl.style.fontSize = '18px';
-        }
+        // Step 3: Wholesale discount
+        let priceAfterWholesale = priceAfterSale * (1 - wholesaleDiscount / 100);
+        const bulkAmount = (priceAfterSale - priceAfterWholesale) * quantity;
+        totalBulkDiscountAmount += bulkAmount;
 
-        // Calculate total discounts including coupons
-        const couponTotal = couponDiscounts.reduce((acc, c) => acc + c.amount, 0);
-        const totalSavings = Math.round((saleDiscountTotal + bulkDiscountTotal + couponTotal) * 100) / 100;
+        // Step 4: Item total
+        const itemTotal = priceAfterWholesale * quantity;
+        grandTotal += itemTotal;
 
-        // Build discount HTML
-        let discountHTML = '';
-
-        // Sale discounts
-        if (saleDiscountTotal > 0) {
-            const salePercent = discountDetails.find(d => d.saleDiscount > 0)?.saleDiscount || 0;
-            discountHTML += `
-            <div style="display:flex;justify-content:space-between; padding:8px 0;">
-                <span style="color:#6B4423;">Sale Discount (${salePercent}%):</span>
-                <span style="color:#A0522D;">- ₱${saleDiscountTotal.toLocaleString()}</span>
-            </div>`;
-        }
-
-        // Bulk discounts (total per item, not per unit)
-        if (bulkDiscountTotal > 0) {
-            discountDetails.forEach(d => {
-                if (d.bulkAmount > 0) {
-                    discountHTML += `
-                <div style="display:flex;justify-content:space-between; padding:8px 0;">
-                    <span style="color:#6B4423;">Bulk Discount (${d.wholesaleDiscount}% - ${d.productName}):</span>
-                    <span style="color:#A0522D;">- ₱${d.bulkAmount.toLocaleString()}</span>
-                </div>`;
-                }
+        // Record per-item discount details
+        if (saleDiscount > 0 || wholesaleDiscount > 0) {
+            discountDetails.push({
+                productName: item.product_name,
+                saleDiscount,
+                wholesaleDiscount,
+                saleAmount: Math.round(saleAmount * 100) / 100,
+                bulkAmount: Math.round(bulkAmount * 100) / 100
             });
         }
 
-        // Coupon discounts
-        if (couponDiscounts.length > 0) {
-            couponDiscounts.forEach(c => {
+        // Extract color name
+        let displayColorName = '';
+        if (item.selected_color && item.selected_color.includes('|')) {
+            displayColorName = item.selected_color.split('|')[0].trim();
+        } else if (item.selected_color === 'Custom Color') {
+            displayColorName = '🎨 Custom Color';
+        } else {
+            displayColorName = item.selected_color || 'No Color';
+        }
+
+        const requestText = item.custom_color_details || item.general_customization || item.special_request || '';
+        let specialRequestHtml = '';
+        if (requestText) {
+            const bgColor = item.is_custom_color ? '#f5e6d3' : '#f9f7f4';
+            const label = item.is_custom_color ? '🎨 Custom Color' : 'Special Request';
+            specialRequestHtml = `
+                <div style="font-size: 11px; color: #8B4513; margin-top: 4px; font-style: italic; 
+                        background: ${bgColor}; padding: 4px 8px; border-radius: 4px;">
+                    ${label}: ${escapeHtml(requestText)}
+                </div>
+            `;
+        }
+
+        html += `
+            <div style="display: flex; padding: 16px; border-bottom: 1px solid #e0d0b8; 
+                    align-items: flex-start; gap: 12px; background: #faf8f5; 
+                    margin-bottom: 8px; border-radius: 4px;">
+                <img src="${escapeHtml(item.product_image || './images/placeholder.jpg')}" 
+                    alt="${escapeHtml(item.product_name)}"
+                    style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 2px solid #d4a574;"
+                    onerror="this.src='./images/placeholder.jpg'">
+                <div style="flex: 1;">
+                    <div style="font-weight: 600; margin-bottom: 6px; color: #5d4037; font-size: 14px;">
+                        ${escapeHtml(item.product_name)}
+                    </div>
+                    <div style="font-size: 11px; color: #8B4513; margin-bottom: 4px;">
+                        <span style="background: #d4a574; color: white; padding: 2px 6px; 
+                                    border-radius: 10px; margin-right: 4px;">
+                            Size: ${escapeHtml(item.selected_size)}
+                        </span>
+                        <span style="background: #8B4513; color: white; padding: 2px 6px; 
+                                    border-radius: 10px;">
+                            ${escapeHtml(displayColorName)}
+                        </span>
+                    </div>
+                    <div style="font-size: 12px; color: #5d4037; margin-top: 6px;">
+                        <strong>Quantity:</strong> ${quantity}
+                    </div>
+                    ${specialRequestHtml}
+                </div>
+                <div style="font-weight: 700; font-size: 16px; color: #8B4513; text-align: right;">
+                    ₱${Math.round(originalPrice).toLocaleString()}
+                </div>
+            </div>
+        `;
+    });
+
+    container.innerHTML = html;
+
+    // Step 5: Apply coupons
+    let couponDiscounts = [];
+    let totalCouponAmount = 0;
+    if (window.appliedCoupons && window.appliedCoupons.length > 0) {
+        window.appliedCoupons.forEach(coupon => {
+            let amount = 0;
+            if (coupon.type === 'percent') amount = grandTotal * (coupon.value / 100);
+            else if (coupon.type === 'fixed') amount = coupon.value;
+
+            amount = Math.min(amount, grandTotal);
+            totalCouponAmount += amount;
+
+            couponDiscounts.push({
+                name: coupon.code,
+                unit: coupon.type === 'percent' ? coupon.value + '%' : '₱' + coupon.value,
+                amount: Math.round(amount * 100) / 100
+            });
+        });
+        grandTotal -= totalCouponAmount;
+    }
+
+    // Round totals
+    grandSubtotal = Math.round(grandSubtotal * 100) / 100;
+    totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount * 100) / 100;
+    totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount * 100) / 100;
+    grandTotal = Math.round(grandTotal * 100) / 100;
+
+    // Update totals
+    updateCheckoutTotals(
+        grandSubtotal,
+        totalSaleDiscountAmount,
+        totalBulkDiscountAmount,
+        grandTotal,
+        discountDetails,
+        couponDiscounts
+    );
+}
+
+function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails = [], couponDiscounts = []) {
+    const subtotalEl = document.getElementById('checkoutSubtotal');
+    const totalEl = document.getElementById('checkoutTotal');
+    const discountContainer = document.getElementById('discountBreakdown');
+
+    // Round numbers
+    subtotal = Math.round(subtotal * 100) / 100;
+    saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
+    bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
+    finalTotal = Math.round(finalTotal * 100) / 100;
+
+    // Display subtotal
+    if (subtotalEl) {
+        subtotalEl.textContent = `₱${subtotal.toLocaleString()}`;
+        subtotalEl.style.color = '#8B4513';
+        subtotalEl.style.fontWeight = '700';
+        subtotalEl.style.fontSize = '18px';
+    }
+
+    // Calculate total discounts including coupons (with rounding)
+    const couponTotal = Math.round(couponDiscounts.reduce((acc, c) => acc + c.amount, 0) * 100) / 100;
+    
+    // Round individual bulk discounts and recalculate total
+    let roundedBulkTotal = 0;
+    discountDetails.forEach(d => {
+        if (d.bulkAmount > 0) {
+            d.bulkAmount = Math.round(d.bulkAmount * 100) / 100;
+            roundedBulkTotal += d.bulkAmount;
+        }
+    });
+    roundedBulkTotal = Math.round(roundedBulkTotal * 100) / 100;
+    
+    // Calculate total savings with rounded values
+    const totalSavings = Math.round((saleDiscountTotal + roundedBulkTotal + couponTotal) * 100) / 100;
+
+    // Build discount HTML
+    let discountHTML = '';
+
+    // Sale discounts
+    if (saleDiscountTotal > 0) {
+        const salePercent = discountDetails.find(d => d.saleDiscount > 0)?.saleDiscount || 0;
+        discountHTML += `
+        <div style="display:flex;justify-content:space-between; padding:8px 0;">
+            <span style="color:#6B4423;">Sale Discount (${salePercent}%):</span>
+            <span style="color:#A0522D;">- ₱${saleDiscountTotal.toLocaleString()}</span>
+        </div>`;
+    }
+
+    // Bulk discounts (total per item, not per unit) - with rounding
+    if (roundedBulkTotal > 0) {
+        discountDetails.forEach(d => {
+            if (d.bulkAmount > 0) {
                 discountHTML += `
             <div style="display:flex;justify-content:space-between; padding:8px 0;">
-                <span style="color:#6B4423;">${c.name} (${c.unit}):</span>
-                <span style="color:#A0522D;">- ₱${c.amount.toLocaleString()}</span>
+                <span style="color:#6B4423;">Bulk Discount (${d.wholesaleDiscount}% - ${d.productName}):</span>
+                <span style="color:#A0522D;">- ₱${d.bulkAmount.toLocaleString()}</span>
             </div>`;
-            });
-        }
-
-        if (totalSavings > 0 && discountContainer) {
-            discountHTML += `
-        <div style="display:flex;justify-content:space-between; padding:10px 0; background:#f5f0e8; border-radius:4px;">
-            <span style="color:#6B4423; font-weight:700;">Total Savings:</span>
-            <span style="color:#2d7a2d; font-weight:700;">- ₱${totalSavings.toLocaleString()}</span>
-        </div>`;
-            discountContainer.style.display = 'block';
-            discountContainer.innerHTML = discountHTML;
-        } else if (discountContainer) {
-            discountContainer.style.display = 'none';
-            discountContainer.innerHTML = '';
-        }
-
-        // Update final total
-        if (totalEl) {
-            totalEl.textContent = `₱${finalTotal.toLocaleString()}`;
-            totalEl.style.color = '#8B4513';
-            totalEl.style.fontWeight = 'bold';
-            totalEl.style.fontSize = '28px';
-        }
+            }
+        });
     }
+
+    // Coupon discounts - with rounding
+    if (couponDiscounts.length > 0) {
+        couponDiscounts.forEach(c => {
+            const roundedCouponAmount = Math.round(c.amount * 100) / 100;
+            discountHTML += `
+        <div style="display:flex;justify-content:space-between; padding:8px 0;">
+            <span style="color:#6B4423;">${c.name} (${c.unit}):</span>
+            <span style="color:#A0522D;">- ₱${roundedCouponAmount.toLocaleString()}</span>
+        </div>`;
+        });
+    }
+
+    if (totalSavings > 0 && discountContainer) {
+        discountHTML += `
+    <div style="display:flex;justify-content:space-between; padding:10px 0; background:#f5f0e8; border-radius:4px;">
+        <span style="color:#6B4423; font-weight:700;">Total Savings:</span>
+        <span style="color:#2d7a2d; font-weight:700;">- ₱${totalSavings.toLocaleString()}</span>
+    </div>`;
+        discountContainer.style.display = 'block';
+        discountContainer.innerHTML = discountHTML;
+    } else if (discountContainer) {
+        discountContainer.style.display = 'none';
+        discountContainer.innerHTML = '';
+    }
+
+    // Update final total
+    if (totalEl) {
+        totalEl.textContent = `₱${finalTotal.toLocaleString()}`;
+        totalEl.style.color = '#8B4513';
+        totalEl.style.fontWeight = 'bold';
+        totalEl.style.fontSize = '28px';
+    }
+}
 
 
 function toggleAddressSection() {
