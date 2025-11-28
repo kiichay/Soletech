@@ -162,20 +162,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         }
                     }
 
-                    // **RECALCULATE TOTALS W/ customfee BEFORE ACCEPTING**
+                    // Recalculate totals using stored discounted values
                     $recalc_stmt = $conn->prepare("
-                            SELECT 
-                                SUM(COALESCE(ci.product_price, i.shoe_price) * ci.quantity) as items_total,
-                                SUM(COALESCE(ci.customization_fee, 0)) as custom_total
-                            FROM checkout_items ci
-                            LEFT JOIN items i ON ci.product_id = i.shoe_id
-                            WHERE ci.checkout_id = ?
-                        ");
+                        SELECT 
+                            SUM(ci.item_subtotal) AS items_total,
+                            SUM(ci.customization_fee) AS custom_total
+                        FROM checkout_items ci
+                        WHERE ci.checkout_id = ?
+                    ");
                     $recalc_stmt->execute([$checkout_id]);
                     $totals = $recalc_stmt->fetch(PDO::FETCH_ASSOC);
 
                     if (!$totals) {
-                        throw new Exception('Failed to calculate totals');
+                        throw new Exception("Failed to calculate totals");
                     }
 
                     $subtotal = floatval($totals['items_total']) ?? 0;
@@ -184,29 +183,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     // Update checkout with correct totals
                     $update_checkout = $conn->prepare("
-                            UPDATE checkout 
-                            SET subtotal = ?, total = ? 
-                            WHERE checkout_id = ?
-                        ");
+                        UPDATE checkout 
+                        SET subtotal = ?, total = ? 
+                        WHERE checkout_id = ?
+                    ");
                     $update_checkout->execute([$subtotal, $final_total, $checkout_id]);
-
-                    // //Update stock for each item and record stock out
-                    // foreach ($orderItems as $item) {
-                    //     // Reduce stock in items table
-                    //     $updateStmt = $conn->prepare("
-                    //         UPDATE items 
-                    //         SET shoe_stock = shoe_stock - ? 
-                    //         WHERE shoe_id = ? AND seller_id = ?
-                    //     ");
-                    //     $updateStmt->execute([$item['quantity'], $item['product_id'], $seller_Id]);
-
-                    //     // Record stock out in stock_in_out table
-                    //     $stockOutStmt = $conn->prepare("
-                    //         INSERT INTO stock_in_out (shoe_id, seller_id, movement_type, restock_quantity, created_at) 
-                    //         VALUES (?, ?, 'OUT', ?, NOW())
-                    //     ");
-                    //     $stockOutStmt->execute([$item['product_id'], $seller_Id, $item['quantity']]);
-                    // }
 
                     // Update order status to accepted
                     $statusStmt = $conn->prepare("UPDATE checkout SET status = 'To Receive' WHERE checkout_id = ?");
@@ -578,105 +559,161 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     exit;
 }
 
-// Get order details for modal
-if (isset($_GET['get_order_details']) && isset($_GET['checkout_id'])) {
-    header('Content-Type: application/json');
+    // Get order details for modal
+    if (isset($_GET['get_order_details'], $_GET['checkout_id'])) {
+        header('Content-Type: application/json');
+        $checkout_id = $_GET['checkout_id'];
 
-    $checkout_id = $_GET['checkout_id'];
+        try {
 
-    try {
-        // ✅ Get checkout details with buyer information AND delivery info (shipping fee)
-        $stmt = $conn->prepare("
+            /* ---------------------------------------------------------
+            1. FETCH CHECKOUT + BUYER INFO + DELIVERY INFO
+        --------------------------------------------------------- */
+            $stmt = $conn->prepare("
             SELECT 
-                c.*, 
-                b.BUYER_ID as id, 
-                b.BUYER_FIRSTNAME as fname, 
-                b.BUYER_LASTNAME as lname, 
-                b.BUYER_EMAIL as email, 
-                b.BUYER_CONTACTNUMBER as buyer_contact,
+                c.*,
+                b.BUYER_ID AS buyer_id,
+                b.BUYER_FIRSTNAME AS fname,
+                b.BUYER_LASTNAME AS lname,
+                b.BUYER_EMAIL AS email,
+                b.BUYER_CONTACTNUMBER AS buyer_contact,
                 c.receipt_image,
-                c.updated_at as receipt_upload_date,
+                c.updated_at AS receipt_upload_date,
                 d.shipping_fee
             FROM checkout c
             LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             WHERE c.checkout_id = ?
         ");
-        $stmt->execute([$checkout_id]);
-        $checkout = $stmt->fetch(PDO::FETCH_ASSOC);
+            $stmt->execute([$checkout_id]);
+            $checkout = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$checkout) {
-            echo json_encode(['success' => false, 'message' => 'Order not found']);
-            exit;
-        }
+            if (!$checkout) {
+                echo json_encode(['success' => false, 'message' => 'Order not found']);
+                exit;
+            }
 
-        // ✅ Use the same query for checkout items
-        $stmt = $conn->prepare("
+
+            /* ---------------------------------------------------------
+            2. FETCH CHECKOUT ITEMS FOR THIS SELLER
+        --------------------------------------------------------- */
+            $stmt = $conn->prepare("
             SELECT 
-                ci.checkout_item_id as id,
-                ci.checkout_item_id as item_id,
                 ci.*,
+                ci.checkout_item_id AS id,
                 i.shoe_id,
                 i.shoe_name,
                 i.shoe_image,
                 i.shoe_price,
-                COALESCE(ci.product_name, i.shoe_name) as display_name,
-                COALESCE(ci.product_price, i.shoe_price) as display_price,
-                COALESCE(ci.customization_fee, 0) as customization_fee
+                ci.item_subtotal,
+                COALESCE(ci.product_name, i.shoe_name) AS display_name,
+                COALESCE(ci.product_price, i.shoe_price) AS display_price,
+                COALESCE(ci.customization_fee, 0) AS customization_fee
             FROM checkout_items ci
             LEFT JOIN items i ON ci.product_id = i.shoe_id
-            WHERE ci.checkout_id = ?
-            AND i.seller_id = ?
+            WHERE ci.checkout_id = ? 
+              AND i.seller_id = ?
         ");
-        $stmt->execute([$checkout_id, $seller_Id]);
-        $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $stmt->execute([$checkout_id, $seller_Id]);
+            $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // ✅ Calculate totals
-        $item_subtotal = 0;
-        $total_customization_fee = 0;
 
-        foreach ($items as &$item) {
-            $image = !empty($item['shoe_image']) ? getFirstProductImage($item['shoe_image']) : './images/placeholder.jpg';
-            $item['image'] = $image;
-            $item['product_name'] = $item['display_name'] ?? 'Unknown Product';
-            $item['product_price'] = $item['display_price'] ?? 0;
+            /* ---------------------------------------------------------
+            3. PROCESS ITEMS
+        --------------------------------------------------------- */
+            $subtotal = 0;
+            $total_customization_fee = 0;
 
-            $item_price = floatval($item['product_price']);
-            $item_quantity = intval($item['quantity'] ?? 1);
-            $item_subtotal += ($item_price * $item_quantity);
+            foreach ($items as &$item) {
 
-            $total_customization_fee += floatval($item['customization_fee']);
+                // IMAGE
+                $item['image'] = !empty($item['shoe_image'])
+                    ? getFirstProductImage($item['shoe_image'])
+                    : './images/placeholder.jpg';
+
+                // NAME & PRICE
+                $item['product_name'] = $item['display_name'] ?: 'Unknown Product';
+                $item['product_price'] = floatval($item['display_price'] ?: 0);
+
+                // SUBTOTAL
+                $subtotal += $item['item_subtotal'];
+
+                // CUSTOMIZATION 
+                $total_customization_fee += floatval($item['customization_fee']);
+            }
+
+
+            /* ---------------------------------------------------------
+            4. FIX missing payMethod_date (7-Day Auto)
+        --------------------------------------------------------- */
+            if (empty($checkout['payMethod_date'])) {
+                $order_date = new DateTime($checkout['created_at']);
+                $order_date->add(new DateInterval('P7D'));
+
+                $checkout['payMethod_date'] = $order_date->format('Y-m-d');
+
+                $update = $conn->prepare("UPDATE checkout SET payMethod_date = ? WHERE checkout_id = ?");
+                $update->execute([$checkout['payMethod_date'], $checkout_id]);
+            }
+
+
+            /* ---------------------------------------------------------
+            5. GET APPLIED COUPONS
+        --------------------------------------------------------- */
+            $stmt = $conn->prepare("
+            SELECT 
+                c.coupon_id,
+                c.coupon_code,
+                c.coupon_type,
+                c.discount_value,
+                c.discount_unit,
+                cu.discount_amount
+            FROM coupon_usage cu
+            JOIN coupons c ON cu.coupon_id = c.coupon_id
+            WHERE cu.order_id = ? 
+              AND cu.seller_id = ?
+        ");
+            $stmt->execute([$checkout_id, $seller_Id]);
+            $appliedCoupons = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+
+            // Total coupon discount
+            $coupon_total = 0;
+            foreach ($appliedCoupons as $coupon) {
+                $coupon_total += floatval($coupon['discount_amount'] ?? 0);
+            }
+
+
+            /* ---------------------------------------------------------
+            6. FINAL TOTALS
+        --------------------------------------------------------- */
+            $shipping_fee = floatval($checkout['shipping_fee'] ?? 0);
+
+            $checkout['items'] = $items;
+            $checkout['applied_coupons'] = $appliedCoupons;
+            $checkout['subtotal'] = $subtotal;
+            $checkout['customization_fee'] = $total_customization_fee;
+            $checkout['shipping_fee'] = $shipping_fee;
+            $checkout['coupon_discount'] = $coupon_total;
+
+            // seller view total = subtotal + customization + shipping - coupons
+            $checkout['total'] = ($subtotal + $total_customization_fee + $shipping_fee) - $coupon_total;
+
+
+            echo json_encode(['success' => true, 'order' => $checkout]);
+        } catch (Exception $e) {
+            echo json_encode([
+                'success' => false,
+                'message' => 'Error fetching order details: ' . $e->getMessage()
+            ]);
         }
 
-        // ✅ Compute total
-        $checkout['subtotal'] = $item_subtotal;
-        $checkout['customization_fee'] = $total_customization_fee;
-        $checkout['total'] = $item_subtotal;
-        $checkout['total_with_customization'] = $item_subtotal + $total_customization_fee;
-
-        // ✅ Handle payMethod_date auto-calculation
-        if (empty($checkout['payMethod_date'])) {
-            $order_date = new DateTime($checkout['created_at']);
-            $order_date->add(new DateInterval('P7D')); // Add 7 days
-            $checkout['payMethod_date'] = $order_date->format('Y-m-d');
-
-            $update_stmt = $conn->prepare("UPDATE checkout SET payMethod_date = ? WHERE checkout_id = ?");
-            $update_stmt->execute([$checkout['payMethod_date'], $checkout_id]);
-        }
-
-        // ✅ Include items and shipping fee
-        $checkout['items'] = $items;
-        $checkout['shipping_fee'] = $checkout['shipping_fee'] ?? 0; // ensure key always exists
-
-        echo json_encode(['success' => true, 'order' => $checkout]);
-    } catch (Exception $e) {
-        echo json_encode(['success' => false, 'message' => 'Error fetching order details: ' . $e->getMessage()]);
+        exit;
     }
-    exit;
-}
 
-// Fetch orders by status
-function getOrdersByStatus($conn, $status, $seller_id)
+
+    // Fetch orders by status
+    function getOrdersByStatus($conn, $status, $seller_id)
 {
     try {
         $stmt = $conn->prepare("
@@ -688,7 +725,7 @@ function getOrdersByStatus($conn, $status, $seller_id)
                MAX(d.shipping_fee) AS shipping_fee,
                COUNT(ci.checkout_id) AS item_count,
                GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') AS product_names,
-               SUM(COALESCE(ci.product_price, i.shoe_price) * ci.quantity) AS calculated_subtotal,
+               SUM(ci.item_subtotal) AS calculated_subtotal,
                SUM(COALESCE(ci.customization_fee, 0)) AS total_customization_fee
         FROM checkout c
         LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID

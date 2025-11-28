@@ -416,42 +416,19 @@ function renderOrderModal(order) {
                         </span>
                     </div>
 
-                    <!-- ✅ FIXED: Shipping Fee -->
                     <div class="info-item">
                         <span class="info-label">Shipping Fee:</span>
-                        ${
-                            order.status.toLowerCase() === 'pending' &&
-                            (order.payment_method.toLowerCase() !== 'gcash-pickup' &&
-                            order.payment_method.toLowerCase() !== 'cash-pickup')
-                            ? `
-                                <input type="number" id="shippingFeeInput"
-                                    value="${order.shipping_fee || 0}"
-                                    min="0"
-                                    step="0.01"
-                                    onchange="updateShippingFee('${order.checkout_id}', this.value)"
-                                    style="width:100px; padding:3px; border:1px solid #ccc; border-radius:5px;">
-                            `
-                            : `
-                                <span class="info-value">
-                                    ₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </span>
-                            `
-                        }
+                        <span class="info-value">₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                     </div>
                 </div>
             </div>
         </div>
     `;
 
-    // Add cancel/decline reason section for cancelled orders
+    // Cancelled orders section
     if (order.status.toLowerCase() === 'cancelled') {
-        modalContent += `
-            <div class="cancellation-info">
-                <h4></h4>
-                <div class="info-grid">
-        `;
-        
-        // Show decline reason if present (when seller declined)
+        modalContent += `<div class="cancellation-info"><h4></h4><div class="info-grid">`;
+
         if (order.decline_reason) {
             modalContent += `
                 <div class="info-item decline-reason">
@@ -460,8 +437,7 @@ function renderOrderModal(order) {
                 </div>
             `;
         }
-        
-        // Show cancel reason if present (when buyer cancelled)
+
         if (order.cancel_reason) {
             modalContent += `
                 <div class="info-item cancel-reason">
@@ -470,30 +446,21 @@ function renderOrderModal(order) {
                 </div>
             `;
         }
-        
-        modalContent += `
-                </div>
-            </div>
-        `;
+
+        modalContent += `</div></div>`;
     }
-        
+
+    // Order Items Section
     modalContent += `
         <div class="order-items-section">
             <h4>Order Items</h4>
             <div class="items-list">
     `;
-    
-    // FIXED: Add items with improved image handling
+
     if (order.items && order.items.length > 0) {
         order.items.forEach(item => {
-            let imagePath = item.image || './images/placeholder.jpg';
-            if (!imagePath || imagePath === 'null' || imagePath === '') {
-                imagePath = './images/placeholder.jpg';
-            }
-            // console.log('Item image path:', imagePath, 'for product:', item.product_name); // Debug log
-            
-            // Check if item has customization
-            const hasCustomization = (item.custom_color_details && item.custom_color_details !== '') || (item.general_customization && item.general_customization !== '');
+            const imagePath = item.image && item.image !== 'null' && item.image !== '' ? item.image : './images/placeholder.jpg';
+            const hasCustomization = (item.custom_color_details || item.general_customization);
             const customizationFee = parseFloat(item.customization_fee || 0);
 
             modalContent += `
@@ -501,7 +468,7 @@ function renderOrderModal(order) {
                     <div class="item-image">
                         <img src="${imagePath}" 
                              alt="${item.product_name || 'Product'}"
-                             onerror="this.onerror=null; this.src='./images/placeholder.jpg'; console.log('Image failed to load: ${imagePath}');">
+                             onerror="this.onerror=null; this.src='./images/placeholder.jpg';">
                     </div>
                     <div class="item-details">
                         <h5 class="item-name">${item.product_name || 'Unknown Product'}</h5>
@@ -514,16 +481,16 @@ function renderOrderModal(order) {
                             <div class="customization-fee-section" style="background: #f1dda6ff; padding: 3px; border-radius: 6px;">
                                 <span class="info-label">Customization Fee:</span>
                                 <span class="customization-fee-display">
-                                    ₱${customizationFee.toLocaleString(undefined, {minimumFractionDigits: 2})}
+                                    ₱${customizationFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                     <button class="edit-custom-fee-btn" onclick="openCustomFeeInput(${item.id}, ${customizationFee})">
                                         <i class="fas fa-edit"></i>
                                     </button>
                                 </span>
                             </div>
-                        ` : customizationFee > 0 ? `<p class="item-custom-fee" style="background: #e2ca93ff;">+ ₱${customizationFee.toLocaleString(undefined, {minimumFractionDigits: 2})} customization fee</p>` : ''}
+                        ` : customizationFee > 0 ? `<p class="item-custom-fee" style="background: #e2ca93ff;">+ ₱${customizationFee.toLocaleString(undefined, { minimumFractionDigits: 2 })} customization fee</p>` : ''}
                     </div>
                     <div class="item-price">
-                        <span class="price">₱${parseFloat(item.product_price || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                        <span class="price">₱${parseFloat(item.product_price || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                     </div>
                 </div>
             `;
@@ -531,99 +498,103 @@ function renderOrderModal(order) {
     } else {
         modalContent += '<p class="no-items">No items found</p>';
     }
-    
+
+    modalContent += `</div></div>`; // Close items list
+
+    // Order Summary
+    modalContent += `<div class="order-summary">`;
+
+    const subtotal = parseFloat(order.subtotal || 0);
+    const customizationFee = parseFloat(order.customization_fee || 0);
+    const shippingFee = parseFloat(order.shipping_fee || 0);
+    const saleDiscount = parseFloat(order.sale_discount || 0);
+    const bulkDiscount = parseFloat(order.bulk_discount || 0);
+    const couponDiscount = parseFloat(order.coupon_discount || 0);
+
     modalContent += `
-        <div class="order-summary">
-            <div class="summary-row">
-                <span class="summary-label">Subtotal:</span>
-                <span class="summary-value">₱${parseFloat(order.subtotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-            </div>
+        <div class="summary-row">
+            <span class="summary-label">Subtotal:</span>
+            <span class="summary-value">₱${subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+        </div>
     `;
 
-    if (order.customization_fee && order.customization_fee > 0) {
+    if (saleDiscount > 0) {
         modalContent += `
-            <div class="summary-row customization-fee-row">
-                <span class="summary-label">Customization Fee:</span>
-                <span class="summary-value">₱${parseFloat(order.customization_fee).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            <div class="summary-row">
+                <span class="summary-label">Sale Discount:</span>
+                <span class="summary-value">- ₱${saleDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
             </div>
         `;
     }
 
-    // ✅ New shipping fee row
+    if (bulkDiscount > 0) {
+        modalContent += `
+            <div class="summary-row">
+                <span class="summary-label">Bulk Discount:</span>
+                <span class="summary-value">- ₱${bulkDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+        `;
+    }
+
+    if (couponDiscount > 0 && order.applied_coupon) {
+        modalContent += `
+            <div class="summary-row">
+                <span class="summary-label">Coupon (${order.applied_coupon.coupon_name}):</span>
+                <span class="summary-value">- ₱${couponDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+        `;
+    }
+
+    if (customizationFee > 0) {
+        modalContent += `
+            <div class="summary-row">
+                <span class="summary-label">Customization Fee:</span>
+                <span class="summary-value">₱${customizationFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+        `;
+    }
+
     modalContent += `
         <div class="summary-row">
             <span class="summary-label">Shipping Fee:</span>
-            <span class="summary-value">₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            <span class="summary-value">₱${shippingFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
         </div>
     `;
 
-    // ✅ Adjusted total (includes shipping & customization)
-    const total =
-        (parseFloat(order.subtotal || 0) || 0) +
-        (parseFloat(order.customization_fee || 0) || 0) +
-        (parseFloat(order.shipping_fee || 0) || 0);
+    const total = subtotal - saleDiscount - bulkDiscount - couponDiscount + customizationFee + shippingFee;
 
     modalContent += `
         <div class="summary-row total-row">
             <span class="summary-label">Total:</span>
             <span class="summary-value">₱${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
         </div>
-    </div>
     `;
+
+    modalContent += `</div>`; // Close order-summary
 
     modalBody.innerHTML = modalContent;
 
-    // ✅ You can keep your button logic as-is
+    // Action buttons
     let actionButtons = '';
     const status = (order.status || '').toLowerCase();
-    // ...
 
-    // modalContent += `
-    //         </div>
-    //     </div>
-        
-    //     <div class="order-summary">
-    //         <div class="summary-row total-row">
-    //             <span class="summary-label">Total:</span>
-    //             <span class="summary-value">₱${parseFloat(order.total || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-    //         </div>
-    //     </div>
-    // `;
-    
     if (status === 'pending') {
         actionButtons = `
-            <button class="btn btn-success" onclick="updateOrderStatus('${order.checkout_id}', 'accept')">
-                 Accept
-            </button>
-            <button class="btn btn-danger" onclick="showDeclineModal('${order.checkout_id}')">
-                 Decline
-            </button>
+            <button class="btn btn-success" onclick="updateOrderStatus('${order.checkout_id}', 'accept')">Accept</button>
+            <button class="btn btn-danger" onclick="showDeclineModal('${order.checkout_id}')">Decline</button>
         `;
     } else if (status === 'completed-order') {
-        if (order.receipt_image && order.receipt_image.trim() !== '') {
-            actionButtons = `
-                <button class="btn btn-primary" onclick="viewReceipt('${order.checkout_id}')">
-                    <i class="fas fa-receipt"></i> Receipt
-                </button>
-            `;
-        } else {
-            actionButtons = `
-                <button class="btn btn-secondary" disabled style="opacity: 0.6;">
-                    <i class="fas fa-receipt"></i> No Receipt Uploaded
-                </button>
-            `;
-        }
+        actionButtons = order.receipt_image
+            ? `<button class="btn btn-primary" onclick="viewReceipt('${order.checkout_id}')"><i class="fas fa-receipt"></i> Receipt</button>`
+            : `<button class="btn btn-secondary" disabled><i class="fas fa-receipt"></i> No Receipt Uploaded</button>`;
     } else if (status === 'to receive') {
-        actionButtons = `
-            <button class="btn btn-primary" onclick="updateOrderStatus('${order.checkout_id}', 'complete')">
-                <i class="fas fa-check-double"></i> Complete Process
-            </button>
-        `;
+        actionButtons = `<button class="btn btn-primary" onclick="updateOrderStatus('${order.checkout_id}', 'complete')"><i class="fas fa-check-double"></i> Complete Process</button>`;
     }
-    
+
     actionButtons += `<button class="btn btn-secondary" onclick="closeOrderModal()">Close</button>`;
     modalActions.innerHTML = actionButtons;
 }
+
 
 // Show decline reason modal
 function showDeclineModal(checkoutId) {

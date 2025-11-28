@@ -1,7 +1,7 @@
 
 
 <!-- Updated Loyalty Customers Button with Coupon Integration -->
-<button id="openLoyalModal" class="fa fa-handshake-o">
+<button id="openLoyalModal" class="fa fa-handshake-o" style="font-size: 35px;">
     <span class="tooltiptext">Loyal Customer</span>
 </button>
 
@@ -39,9 +39,8 @@
 <style>
     .fa-handshake-o {
         position: fixed;
-        bottom: 100px;
+        bottom: 30px;
         right: 30px;
-        font-size: 35px;
         padding: 10px;
         border-radius: 30px;
         background-color: #c58949ff;
