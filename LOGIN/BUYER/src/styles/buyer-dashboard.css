@@ -297,7 +297,7 @@ body::before {
 .product-item .sale-banner {
   position: absolute;
   top: 225px;
-  left: 70px;
+  left: 86px;
   background-color: #e74c3c;
   color: #fff;
   font-size: 0.75rem;
@@ -305,6 +305,22 @@ body::before {
   padding: 5px 10px;
   border-radius: 5px;
 }
+
+
+
+/* .product-item .new-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px; 
+  background-color: #e74c3c;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: bold;
+  padding: 5px 10px;
+  border-radius: 5px;
+  text-transform: uppercase;
+  z-index: 2;
+} */
 
 .product-item:hover {
   transform: translateY(-8px);
@@ -2471,6 +2487,54 @@ select[name="barangay"]:focus,
   box-shadow: none;
 }
 
+/* =====================================================
+   COUPON DISCOUNT DROPDOWN
+   ===================================================== */
+   .coupon-field{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  
+  .coupon-field label{
+    font-size: 13px;
+    font-weight: 600;
+    color: #8B4513;
+    margin-bottom: 4px;
+  }
+  
+  .coupon-field select{
+    padding: 12px 16px;
+    border: 2px solid #e8ddd4;
+    border-radius: 8px;
+    font-size: 14px;
+    background: white;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: #2d1810;
+    font-family: inherit;
+    font-weight: 400;
+  }
+  
+  .coupon-field select:focus {
+    outline: none;
+    border-color: #8B4513;
+    box-shadow: 0 0 0 3px rgba(139, 69, 19, 0.1);
+    background: #fefefe;
+  }
+  
+  .coupon-field select option {
+    padding: 10px;
+    font-size: 14px;
+  }
+  
+  /* Empty option styling */
+  .coupon-field select option[value=""] {
+    color: #a1887f;
+  }
+  
+
 /* Payment Dropdown Field Styling */
 .form-field {
   display: flex;
@@ -2912,38 +2976,127 @@ select[name="barangay"]:focus,
     color: white;
 }
 
-/* Mobile responsive */
-@media (max-width: 768px) {
-    .seller-info-section {
-        flex-direction: column;
-        text-align: center;
-        gap: 12px;
-    }
-    
-    .seller-actions {
-        flex-direction: row;
-        justify-content: center;
-        width: 100%;
-    }
-    
-    .btn-message, .btn-view-shop {
-        flex: 1;
-        min-width: auto;
-    }
-    
-    .seller-stats {
-        justify-content: center;
-    }
+
+/*--------- --------------------
+Checkout Back Button 
+-------------------------------*/
+.checkout-back-btn {
+    font-family: inherit;
 }
 
-/* Loading state for seller section */
-.seller-loading {
-    background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-    background-size: 200% 100%;
-    animation: loading 1.5s infinite;
+.checkout-back-btn:active {
+    transform: translateX(-6px) scale(0.98) !important;
 }
 
-@keyframes loading {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
+.checkout-back-btn:focus {
+    outline: 2px solid #8B4513;
+    outline-offset: 2px;
+}
+
+/* Ensure checkout modal header has space for back button */
+.checkout-modal-content {
+    position: relative;
+    padding-top: 60px; /* Extra space for back button */
+}
+
+/* -----------------------------
+    BADGE
+-------------------------------*/
+
+/* Fire Badgn */
+.fire-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: linear-gradient(135deg, #ff8a65 0%, #ebb77b 100%);
+    color: white;
+    padding: 3px 7px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    box-shadow: 0 2px 6px rgba(255, 107, 53, 0.35);
+    z-index: 30;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    pointer-events: none;
+}
+
+.fire-badge::before {
+    content: '🔥';
+    font-size: 12px;
+}
+
+/*Most Rated Badge*/
+.most-rated-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: linear-gradient(135deg, #eabb45, #eebf6d);
+    color: white;
+    padding: 3px 7px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    z-index: 25;
+    box-shadow: 0 2px 6px rgba(251, 191, 36, 0.35);
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.most-rated-badge::before {
+    content: '⭐';
+    font-size: 11px;
+}
+
+/* New Badge*/
+.new-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: #e74c3c;
+    color: white;
+    padding: 3px 7px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    z-index: 24;
+    box-shadow: 0 2px 6px rgba(231, 76, 60, 0.35);
+    pointer-events: none;
+}
+
+/*New Badge Stacked*/
+.new-badge-stacked {
+    position: absolute;
+    top: 35px;
+    left: 8px;
+    background: #e74c3c;
+    color: white;
+    padding: 3px 7px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    z-index: 24;
+    box-shadow: 0 2px 6px rgba(231, 76, 60, 0.35);
+    pointer-events: none;
+}
+
+/*Very subtle hover effect */
+.product-item:hover .fire-badge,
+.product-item:hover .most-rated-badge,
+.product-item:hover .new-badge,
+.product-item:hover .new-badge-stacked {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+    transition: all 0.2s ease;
 }

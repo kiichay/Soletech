@@ -18,6 +18,9 @@ $query = "SELECT
             f.review,
             f.feedback_media,
             f.feedback_date,
+            f.created_at,
+            f.updated_at,
+            f.last_edited_at,
             f.buyer_id,
             b.BUYER_FIRSTNAME,
             b.BUYER_LASTNAME,
@@ -56,14 +59,13 @@ while ($row = $result->fetch_assoc()) {
         $profile_image = '../../' . $image_path;
     }
     
-    // ✅ FIXED: Parse feedback media - KEEP ORIGINAL PATH
+    // Parse feedback media
     $media = [];
     if (!empty($row['feedback_media'])) {
         $decoded_media = json_decode($row['feedback_media'], true);
         if (is_array($decoded_media)) {
             foreach ($decoded_media as $item) {
                 if (isset($item['path']) && isset($item['type'])) {
-                    // ✅ Just pass the raw path - JavaScript will handle it
                     $media[] = [
                         'path' => $item['path'],
                         'type' => $item['type'],
@@ -74,11 +76,25 @@ while ($row = $result->fetch_assoc()) {
         }
     }
     
+    // If last_edited_at exists and is different from created_at, show edited date
+    $display_date = $row['feedback_date'];
+    $is_edited = false;
+    
+    if (!empty($row['last_edited_at']) && $row['last_edited_at'] !== $row['created_at']) {
+        $display_date = $row['last_edited_at'];
+        $is_edited = true;
+    }
+    
     $reviews[] = [
         'feedback_id' => $row['feedback_id'],
         'rating' => floatval($row['rating']),
         'review' => $row['review'] ?: '',
         'feedback_date' => $row['feedback_date'],
+        'created_at' => $row['created_at'],
+        'updated_at' => $row['updated_at'],
+        'last_edited_at' => $row['last_edited_at'],
+        'display_date' => $display_date, // to display the correct date
+        'is_edited' => $is_edited,       // Flag to show "Edited" badge
         'buyer_id' => $row['buyer_id'],
         'buyer_name' => $buyer_name,
         'buyer_profile_image' => $profile_image,

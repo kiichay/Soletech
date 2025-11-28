@@ -444,6 +444,20 @@ include './sidebar.php';
         </div>
         <hr>
         
+        <!-- Coupon Discount -->
+        <div class="reorder-checkout-section">
+          <h3>Coupons</h3>
+          <div class="coupon-row" style="grid-template-columns: 1fr;">
+              <div class="coupon-field">
+              <label for="Coupon">Select Coupon Discount</label>
+                <select id="Coupon" name="coupons">
+                    <option value="">Select a coupon...</option>
+                </select>
+              </div>
+          </div>
+        </div>
+        <hr>
+        
         <!-- Order Summary -->
         <div class="reorder-checkout-section">
             <h3>Order Summary</h3>

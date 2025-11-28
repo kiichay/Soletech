@@ -1,6 +1,6 @@
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 
-<!-- Loyalty Customers Button -->
+
+<!-- Updated Loyalty Customers Button with Coupon Integration -->
 <button id="openLoyalModal" class="fa fa-handshake-o">
     <span class="tooltiptext">Loyal Customer</span>
 </button>
@@ -10,6 +10,12 @@
     <div class="modal-content">
         <span class="close">&times;</span>
         <h2>Loyal Customers</h2>
+        
+        <!-- Add button to open coupon modal -->
+        <button id="openCouponMgmt" class="btn-action" style="margin-bottom: 15px; padding: 10px 15px; background: #c58949ff; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 500;">
+            <i class="fa fa-gift"></i> Manage Coupons
+        </button>
+
         <table id="loyalTable">
             <thead>
                 <tr>
@@ -22,6 +28,7 @@
                     <th>Loyalty Level</th>
                     <th>Last Purchase</th>
                     <th>Points</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody></tbody>
@@ -63,7 +70,6 @@
         font-size: 14px;
     }
 
-    /* ✅ Show the tooltip when button is hovered */
     .fa-handshake-o:hover .tooltiptext {
         visibility: visible;
     }
@@ -84,9 +90,11 @@
         margin: 5% auto;
         padding: 20px;
         width: 80%;
+        max-height: 85vh;
         border-radius: 10px;
         box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
         animation: fadeIn 0.3s ease;
+        overflow-y: auto;
     }
 
     .close {
@@ -106,17 +114,33 @@
         border: 1px solid #ccc;
         padding: 8px;
         text-align: center;
+        font-size: 13px;
     }
 
     #loyalTable th {
         background-color: #f4f4f4;
+        font-weight: 600;
+    }
+
+    .btn-coupon {
+        padding: 5px 10px;
+        background: #c58949ff;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 500;
+    }
+
+    .btn-coupon:hover {
+        background: #b8764a;
     }
 
     @keyframes fadeIn {
         from {
             opacity: 0;
         }
-
         to {
             opacity: 1;
         }
@@ -127,7 +151,7 @@
     document.getElementById('openLoyalModal').addEventListener('click', function() {
         const modal = document.getElementById('loyalModal');
         const tbody = document.querySelector('#loyalTable tbody');
-        tbody.innerHTML = "<tr><td colspan='8'>Loading...</td></tr>";
+        tbody.innerHTML = "<tr><td colspan='10'>Loading...</td></tr>";
         modal.style.display = "block";
 
         fetch('get_loyalty_customers.php')
@@ -135,31 +159,40 @@
             .then(data => {
                 tbody.innerHTML = "";
                 if (data.customers.length === 0) {
-                    tbody.innerHTML = "<tr><td colspan='8'>No loyal customers yet.</td></tr>";
+                    tbody.innerHTML = "<tr><td colspan='10'>No loyal customers yet.</td></tr>";
                     return;
                 }
 
                 data.customers.forEach((c, index) => {
                     const row = `
-          <tr>
-            <td>${index + 1}</td>
-            <td>${c.buyer_name}</td>
-            <td>${c.buyer_email}</td>
-            <td>${c.total_orders}</td>
-            <td>${c.total_items_bought}</td>
-            <td>₱${parseFloat(c.total_spent).toFixed(2)}</td>
-            <td>${c.loyalty_level || '-'}</td>
-            <td>${c.last_purchase_date || '-'}</td>
-            <td>${c.points || 0}</td>
-          </tr>`;
+            <tr>
+              <td>${index + 1}</td>
+              <td>${c.buyer_name}</td>
+              <td>${c.buyer_email}</td>
+              <td>${c.total_orders}</td>
+              <td>${c.total_items_bought}</td>
+              <td>₱${parseFloat(c.total_spent).toFixed(2)}</td>
+              <td>${c.loyalty_level || '-'}</td>
+              <td>${c.last_purchase_date || '-'}</td>
+              <td>${c.points || 0}</td>
+              <td><button class="btn-coupon" onclick="assignQuickCoupon(${c.buyer_id})">Give Coupon</button></td>
+            </tr>`;
                     tbody.insertAdjacentHTML('beforeend', row);
                 });
             })
             .catch(err => {
-                tbody.innerHTML = "<tr><td colspan='8'>Error loading data.</td></tr>";
+                tbody.innerHTML = "<tr><td colspan='10'>Error loading data.</td></tr>";
                 console.error(err);
             });
     });
+
+    function assignQuickCoupon(buyerId) {
+        // Store the buyer ID and open coupon modal
+        window.selectedBuyerId = buyerId;
+        document.getElementById('couponModal').style.display = 'block';
+        document.getElementById('assignBuyerId').value = buyerId;
+        switchTab('assign-coupon');
+    }
 
     // Close modal
     document.querySelector('.close').addEventListener('click', function() {
@@ -173,4 +206,8 @@
             modal.style.display = "none";
         }
     };
+
+    document.getElementById('openCouponMgmt').addEventListener('click', function() {
+        document.getElementById('couponModal').style.display = 'block';
+    });
 </script>

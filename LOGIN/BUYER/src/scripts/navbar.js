@@ -1,7 +1,7 @@
 /* scripts/navbar.js */
-// ============================================================
-// CLIENT-SIDE SEARCH for Dashboard & Products (like myitems.php)
-// ============================================================
+// ============================================
+// CLIENT-SIDE SEARCH for Dashboard & Products 
+// ============================================
 (function () {
   const input = document.getElementById('searchInput');
   const form = document.getElementById('searchForm');
@@ -29,6 +29,18 @@
     // Use whichever exists
     allProducts = Array.from(dashboardProducts.length > 0 ? dashboardProducts : productPageItems);
   }
+
+  // Helper function to parse JSON arrays safely
+function parseJsonArray(jsonString) {
+    if (!jsonString) return [];
+    try {
+      const parsed = JSON.parse(jsonString);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      // If parsing fails, try splitting by comma
+      return jsonString.split(',').map(item => item.trim()).filter(Boolean);
+    }
+}
 
   function performSearch() {
     const searchTerm = input.value.toLowerCase().trim();
@@ -59,11 +71,36 @@
         ''
       ).toLowerCase();
       
-      // Check if search term matches
+      // Get material (checks both data-material and data-product-material)
+      const productMaterial = (
+        product.getAttribute('data-material') ||
+        product.getAttribute('data-product-material') ||
+        product.querySelector('.material, .product-material')?.textContent ||
+        ''
+      ).toLowerCase();
+      
+      // Get colors (parse JSON or comma-separated)
+      const colorData = product.getAttribute('data-color') || 
+                       product.getAttribute('data-product-colors') ||
+                       product.querySelector('.colors, .product-colors')?.textContent || 
+                       '[]';
+      const productColors = parseJsonArray(colorData).join(' ').toLowerCase();
+      
+      // Get sizes (parse JSON or comma-separated)
+      const sizeData = product.getAttribute('data-size') || 
+                      product.getAttribute('data-product-sizes') ||
+                      product.querySelector('.sizes, .product-sizes')?.textContent || 
+                      '[]';
+      const productSizes = parseJsonArray(sizeData).join(' ').toLowerCase();
+      
+      // checks 7 fields including material, colors, and sizes
       const matches = productName.includes(searchTerm) || 
                      productDescription.includes(searchTerm) || 
                      productCategory.includes(searchTerm) ||
-                     productType.includes(searchTerm);
+                     productType.includes(searchTerm) ||
+                     productMaterial.includes(searchTerm) ||
+                     productColors.includes(searchTerm) ||
+                     productSizes.includes(searchTerm);
       
       if (matches) {
         product.style.display = '';

@@ -4,7 +4,7 @@
     border-radius: 15px;
     padding: 20px;
     margin-top: 20px;
-    margin-left: 10px;
+    margin-left: 60px;
     width: 83vw;
     height: 85vh;
 }
@@ -479,6 +479,99 @@
     display: block;
 }
 
+/* Orders Pagination Styles */
+.orders-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 5px 5px;
+    background: #f8f9fa;
+    border-top: 1px solid #e9ecef;
+    margin-top: 20px;
+    border-radius: 0 0 12px 12px;
+}
+
+.orders-pagination.hidden {
+    display: none !important;
+}
+
+.orders-pagination .pagination {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: white;
+    padding: 3px 5px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    border: 1px solid #dee2e6;
+}
+
+.orders-pagination .pagination-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #666;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 12px;
+}
+
+.orders-pagination .pagination-btn:hover:not(:disabled) {
+    background: #e9ecef;
+    color: #333;
+}
+
+.orders-pagination .pagination-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.orders-pagination .pagination-numbers {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0 8px;
+}
+
+.orders-pagination .page-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #666;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.orders-pagination .page-number:hover {
+    background: #e9ecef;
+    color: #333;
+}
+
+.orders-pagination .page-number.active {
+    background: linear-gradient(135deg, #b88c58 0%, #8a6a42 100%);
+    color: white;
+    font-weight: 600;
+}
+
+.orders-items-count {
+    font-size: 13px;
+    font-weight: 500;
+    color: #6c757d;
+}
+
 /* Updated Status Badges */
 .status-badge {
     padding: 6px 10px;
@@ -586,6 +679,15 @@
     .orders-table td {
         padding: 8px;
         font-size: 12px;
+    }
+    .orders-pagination {
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .orders-pagination .pagination {
+        width: 100%;
+        justify-content: center;
     }
     
     .action-buttons {

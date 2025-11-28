@@ -3316,8 +3316,6 @@ function messageSeller(sellerId) {
     window.location.href = `/LOGIN/BUYER/src/buyer_start_chat.php?seller_id=${sellerId}`;
 }
 
-
-
 // Make functions globally available
 window.openDashboardProductModal = openDashboardProductModal;
 window.closeDashboardProductModal = closeDashboardProductModal;

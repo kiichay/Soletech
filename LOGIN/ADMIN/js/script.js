@@ -301,3 +301,27 @@ async function deleteImage(imageId, element) {
         alert("Error deleting image: " + error.message);
     }
 }
+
+// SEARCH FUNCTION FOR SHOE GRID
+document.getElementById("searchInput").addEventListener("keyup", function () {
+    const query = this.value.toLowerCase().trim();
+    const cards = document.querySelectorAll(".shoe-card");
+
+    cards.forEach(card => {
+        const name = card.querySelector("h3")?.textContent.toLowerCase() || "";
+        const category = card.querySelector(".category")?.textContent.toLowerCase() || "";
+        const description = card.querySelector(".description")?.textContent.toLowerCase() || "";
+
+        // Check if query matches any of the text
+        if (
+            name.includes(query) ||
+            category.includes(query) ||
+            description.includes(query)
+        ) {
+            card.style.display = "block"; // show card
+        } else {
+            card.style.display = "none"; // hide card
+        }
+    });
+});
+

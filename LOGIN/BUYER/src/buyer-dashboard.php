@@ -2,6 +2,7 @@
 // buyer-dashboard.php
 include './db-connect.php';
 include './Backend/dashboard.php';
+include './Backend/badge-helpers.php';
 
 // ===== SESSION MANAGEMENT =====
 session_start();
@@ -45,6 +46,27 @@ try {
     $buyer_name = $buyer_info['buyer_username'];
 } catch (PDOException $e) {
     die("DB Connection failed: " . $e->getMessage());
+}
+
+// ===== COLLECT ALL SALES DATA FOR FIRE BADGE LOGIC =====
+$allProductSales = [];
+
+// Collect from Best Selling products
+if ($bestSellingResult && $bestSellingResult->num_rows > 0) {
+    $bestSellingResult->data_seek(0); // Reset pointer to beginning
+    while ($row = $bestSellingResult->fetch_assoc()) {
+        $allProductSales[] = (int)$row['total_sales_quantity'];
+    }
+    $bestSellingResult->data_seek(0); // Reset again for display loop
+}
+
+// Collect from Latest products
+if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
+    $latestProductsResult->data_seek(0);
+    while ($row = $latestProductsResult->fetch_assoc()) {
+        $allProductSales[] = (int)$row['total_sales_quantity'];
+    }
+    $latestProductsResult->data_seek(0);
 }
 
 
@@ -99,8 +121,13 @@ try {
                         $allImages = getAllImages($productData['shoe_image']);
                         $firstImage = getFirstImage($productData['shoe_image']);
                         $sellerDisplayName = getSellerDisplayName($productData);
-                        $sellerFullName = getSellerFullName($productData);
+                        
+                        $averageRating = (float)($productData['average_rating'] ??  0);
+                        $totalReviews = (int)($productData['total_reviews'] ?? 0);
+                        $isNew = (strtotime($productData['created_at']) > strtotime('-7 days'));
+                        $showMostRated = ($averageRating >= 4.5 && $totalReviews >= 5);
                         ?>
+                        
 
                         <!-- Product Card -->
                         <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative"
@@ -111,6 +138,7 @@ try {
                             data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
                             data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
                             data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
+                             data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
                             data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
                             data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
                             data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
@@ -126,9 +154,26 @@ try {
                             data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
                             onclick="openProductModal(this)">
 
+                            <!-- MOST RATED BADGE  -->
+                            <?php if ($showMostRated): ?>
+                                <div class="most-rated-badge">MOST RATED</div>
+                            <?php endif; ?>
+
+                            <!-- NEW BADGE (Stacked below if Most Rated exists, otherwise Top-Left) -->
+                            <?php if ($isNew && ! $showMostRated): ?>
+                                <div class="new-badge">NEW</div>
+                            <?php elseif ($isNew && $showMostRated): ?>
+                                <div class="new-badge-stacked">NEW</div>
+                            <?php endif; ?>
+
+                            <!-- FIRE BADGE -->
+                            <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                                <div class="fire-badge">HOT</div>
+                            <?php endif; ?>
+
                             <?php if ($isOnSale): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                    Sale <?= number_format($discountPercentage, 0) ?>% OFF
+                                <?= number_format($discountPercentage, 0) ?>% OFF
                                 </div>
                             <?php endif; ?>
 
@@ -178,6 +223,12 @@ try {
                         $discountPercentage = $isOnSale ? $productData['shoe_sale'] : 0;
                         $allImages = getAllImages($productData['shoe_image']);
                         $firstImage = getFirstImage($productData['shoe_image']);
+
+                        $averageRating = (float)($productData['average_rating'] ??  0);
+                        $totalReviews = (int)($productData['total_reviews'] ?? 0);
+                        $isNew = (strtotime($productData['created_at']) > strtotime('-7 days'));
+                        $showMostRated = ($averageRating >= 4.5 && $totalReviews >= 5);
+
                         ?>
 
                         <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative"
@@ -188,6 +239,7 @@ try {
                             data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
                             data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
                             data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
+                              data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
                             data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
                             data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
                             data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
@@ -203,17 +255,39 @@ try {
                             data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
                             onclick="openProductModal(this)">
 
+                            <!-- FIRE BADGE HERE -->
+                            <!-- <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                                <div class="fire-badge"></div>
+                            <?php endif; ?> -->
+
+                            <!-- MOST RATED BADGE  -->
+                            <?php if ($showMostRated): ?>
+                                <div class="most-rated-badge">MOST RATED</div>
+                            <?php endif; ?>
+
+                            <!-- NEW BADGE (Stacked below if Most Rated exists, otherwise Top-Left) -->
+                            <?php if ($isNew && ! $showMostRated): ?>
+                                <div class="new-badge">NEW</div>
+                            <?php elseif ($isNew && $showMostRated): ?>
+                                <div class="new-badge-stacked">NEW</div>
+                            <?php endif; ?>
+
+                            <!-- FIRE BADGE (Top-Right) -->
+                            <?php if (shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
+                                <div class="fire-badge">HOT</div>
+                            <?php endif; ?>
+
                             <?php if ($isOnSale): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                    Sale <?= number_format($discountPercentage, 0) ?>% OFF
+                            <?= number_format($discountPercentage, 0) ?>% OFF
                                 </div>
                             <?php endif; ?>
 
-                            <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
-                                <div class="new-badge absolute top-0 right-0 bg-blue-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                    NEW
+                            <!-- <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
+                                <div class="new-badge absolute top-0 right-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
+                                    new
                                 </div>
-                            <?php endif; ?>
+                            <?php endif; ?> -->
 
                             <img src="<?= htmlspecialchars($firstImage) ?>"
                                 alt="<?= htmlspecialchars($productData['shoe_name']) ?>"
@@ -485,6 +559,20 @@ try {
                                 <option value="gcash-pickup">GCash - Pick-up</option>
                                 <option value="cash-delivery">Cash - Delivery</option>
                                 <option value="cash-pickup">Cash - Pick-up</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <hr>
+
+                <!-- Coupon Discount -->
+                <div class="checkout-section">
+                    <h3>Coupon Discount</h3>
+                    <div class="coupon-row" style="grid-template-columns: 1fr;">
+                        <div class="coupon-field">
+                        <label for="Coupon">Select Coupon Discount</label>
+                            <select id="Coupon" name="coupons">
+                                <option value="">Select a coupon...</option>
                             </select>
                         </div>
                     </div>

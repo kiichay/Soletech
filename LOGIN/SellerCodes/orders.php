@@ -339,13 +339,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $buyerIdFromCheckout = isset($checkoutRow['buyer_id']) ? $checkoutRow['buyer_id'] : null;
                     }
 
-                    // 3) Prevent duplicate delivery row: fetch existing delivery (use fetch instead of rowCount for portability)
-                    $checkDelivery = $conn->prepare("SELECT delivery_id FROM deliveries WHERE checkout_id = ? LIMIT 1");
-                    $checkDelivery->execute([$checkout_id]);
-                    $existingDelivery = $checkDelivery->fetch(PDO::FETCH_ASSOC);
-
-                    $delivery_id = $existingDelivery['delivery_id'];
-
                     if (!isset($seller_id)) {
                         // fallback: if you have $seller_Id (camel), set $seller_id to it
                         if (isset($seller_Id)) $seller_id = $seller_Id;
@@ -384,19 +377,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         }
                     }
 
+                    $checkDelivery = $conn->prepare("SELECT delivery_id FROM deliveries WHERE checkout_id = ? LIMIT 1");
+                    $checkDelivery->execute([$checkout_id]);
+                    $existingDelivery = $checkDelivery->fetch(PDO::FETCH_ASSOC);
+
+                    // Extract delivery_id safely
+                    $delivery_id = $existingDelivery ? $existingDelivery['delivery_id'] : null;
+
+                    // Insert or update
                     if (!$existingDelivery) {
-                        // decide initial delivery_status based on payment method
                         if (in_array($paymentMethod, ['gcash-pickup', 'cash-pickup'])) {
-                            $insertDelivery = $conn->prepare("INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) VALUES (?, ?, ?, ?, ?)");
-                            $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, 'Pickup Pending', null]);
+                            $insertDelivery = $conn->prepare("
+                                    INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) 
+                                    VALUES (?, ?, ?, 'Pickup Pending', ?)
+                                ");
+                            $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
                         } else {
-                            $insertDelivery = $conn->prepare("INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) VALUES (?, ?, ?, ?, ?)");
-                            $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, 'Pending', null]);
+                            $insertDelivery = $conn->prepare("
+                                    INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) 
+                                    VALUES (?, ?, ?, 'Pending', ?)
+                                ");
+                            $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
                         }
-                    } else{
-                        $insertDelivery = $conn->prepare("UPDATE deliveries SET delivery_status = ? WHERE seller_id = ? AND delivery_id = ?");
-                        $insertDelivery->execute(['Pending',$seller_id, $delivery_id]);
+                    } else {
+                        $updateDelivery = $conn->prepare("
+                                UPDATE deliveries 
+                                SET delivery_status = 'Pending' 
+                                WHERE seller_id = ? AND delivery_id = ?
+                            ");
+                        $updateDelivery->execute([$seller_id, $delivery_id]);
                     }
+
 
                     // 4) Create buyer notifications (guard against duplicates)
                     if ($checkoutRow && $buyerIdFromCheckout) {
@@ -730,9 +741,11 @@ function getOrdersByStatus($conn, $status, $seller_id)
 $pendingOrders = getOrdersByStatus($conn, 'Pending', $seller_Id);
 $processingOrders = getOrdersByStatus($conn, 'To Receive', $seller_Id);
 $completedOrders = getOrdersByStatus($conn, 'Completed-order', $seller_Id);
-$cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
-
-
+// $cancelledOrders = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
+$cancelledOrders = [];
+$cancelled1 = getOrdersByStatus($conn, 'Cancelled', $seller_Id);
+$cancelled2 = getOrdersByStatus($conn, 'Cancelled-order', $seller_Id);
+$cancelledOrders = array_merge($cancelled1, $cancelled2);
 
 function canAccess($feature)
 {
@@ -780,7 +793,6 @@ $is_free = ($plan === 'Free');
                 <li><a href="home.php">Home</a></li>
                 <li><a href="myitems.php">My Items</a></li>
                 <li><a href="inventory.php">Inventory</a></li>
-                <li><a href="orders.php" class="active">Orders</a></li>
                 <li><a href="seller_inbox.php">Inbox
                         <?php if ($unreadMessages > 0): ?>
                             <span class="notification-badge"><?php echo $unreadMessages; ?></span>
@@ -791,6 +803,7 @@ $is_free = ($plan === 'Free');
                             <span class="notification-badge"><?php echo $unreadCount; ?></span>
                         <?php endif; ?>
                     </a></li>
+                <li><a href="orders.php" class="active">Orders</a></li>
                 <li><a href="delivery.php">Delivery</a></li>
                 <?php if (canAccess('designs')): ?>
                     <li><a href="designs.php">Designs</a></li>
@@ -876,6 +889,17 @@ $is_free = ($plan === 'Free');
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                        <div id="pendingPaginationControls" class="pagination-container orders-pagination hidden">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="pendingPrevBtn" onclick="changeOrdersPage('pending', pendingCurrentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="pendingPaginationNumbers"></div>
+                                <button class="pagination-btn next-btn" id="pendingNextBtn" onclick="changeOrdersPage('pending', pendingCurrentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -930,6 +954,17 @@ $is_free = ($plan === 'Free');
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                        <div id="processingPaginationControls" class="pagination-container orders-pagination hidden">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="processingPrevBtn" onclick="changeOrdersPage('processing', processingCurrentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="processingPaginationNumbers"></div>
+                                <button class="pagination-btn next-btn" id="processingNextBtn" onclick="changeOrdersPage('processing', processingCurrentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -980,6 +1015,17 @@ $is_free = ($plan === 'Free');
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                        <div id="completedPaginationControls" class="pagination-container orders-pagination hidden">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="completedPrevBtn" onclick="changeOrdersPage('completed', completedCurrentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="completedPaginationNumbers"></div>
+                                <button class="pagination-btn next-btn" id="completedNextBtn" onclick="changeOrdersPage('completed', completedCurrentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -1036,6 +1082,17 @@ $is_free = ($plan === 'Free');
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                        <div id="cancelledPaginationControls" class="pagination-container orders-pagination hidden">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="cancelledPrevBtn" onclick="changeOrdersPage('cancelled', cancelledCurrentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="cancelledPaginationNumbers"></div>
+                                <button class="pagination-btn next-btn" id="cancelledNextBtn" onclick="changeOrdersPage('cancelled', cancelledCurrentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1081,7 +1138,6 @@ $is_free = ($plan === 'Free');
                 <h3 class="modal-title">Set Customization Fee</h3>
             </div>
             <div class="modal-body">
-                <!-- <p style="margin-bottom: 15px;">Enter the customization fee for this item:</p> -->
                 <div class="fee-input-group">
                     <span class="fee-prefix">₱</span>
                     <input

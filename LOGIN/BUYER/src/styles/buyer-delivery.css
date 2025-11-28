@@ -32,6 +32,7 @@ body::before {
 .main-content {
     margin-left: 0;
     padding: 0;
+    margin-top: -80px;
 }
 
 /* Header */
@@ -92,6 +93,33 @@ body::before {
     grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
     gap: 24px;
 }
+
+.delivery-tabs {
+    display: flex;
+    overflow-x: auto;
+    border-bottom: solid 3px #b88c58;
+    margin-bottom: 10px;
+}
+
+.delivery-tabs .tab {
+    padding: 10px 20px;
+    border-radius: 8px 8px 0 0;
+    margin-right: 5px;
+    border: none;
+    background: #ddd;
+    color: #333;
+    transition: background 0.3s;
+}
+
+.delivery-tabs .tab.active {
+    background: #b88c58;
+        color: white;
+}
+
+.delivery-tabs .tab:hover {
+    background: #b88c58;
+        color: white;
+    }
 
 /* Card */
 .delivery-card {

@@ -30,7 +30,7 @@ $sellerProfile = $profileStmt->fetch(PDO::FETCH_ASSOC);
 $profileImage = 'images/profile.jpg'; // default
 if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
     $profileImage = $sellerProfile['seller_profileImage'];
-    
+
     if (strpos($profileImage, 'uploads/') === 0) {
         $profileImage = '../' . $profileImage;
     }
@@ -184,7 +184,8 @@ $stmt = $pdo->prepare("
         i.shoe_status,
         i.created_at,
         COALESCE(sold.total_sold, 0) as shoe_sold,
-        COALESCE(sales.total_sales, 0) as actual_total_sales
+        COALESCE(sales.total_sales, 0) as actual_total_sales,
+        COALESCE(custom_fees.total_custom_fee, 0) as total_custom_fee
     FROM items i
     LEFT JOIN (
         SELECT 
@@ -198,7 +199,7 @@ $stmt = $pdo->prepare("
     LEFT JOIN (
         SELECT 
             ci.product_id,
-            SUM(c.total) as total_sales
+            SUM(ci.item_subtotal) as total_sales
         FROM checkout_items ci
         INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
         WHERE c.status IN ('Completed-order')
@@ -209,13 +210,27 @@ $stmt = $pdo->prepare("
         )
         GROUP BY ci.product_id
     ) sales ON i.shoe_id = sales.product_id
+    LEFT JOIN (
+        SELECT 
+            ci.product_id,
+            SUM(ci.customization_fee) as total_custom_fee
+        FROM checkout_items ci
+        INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
+        WHERE c.status IN ('Completed-order')
+        AND EXISTS (
+            SELECT 1 FROM items 
+            WHERE shoe_id = ci.product_id 
+            AND seller_id = ?
+        )
+        GROUP BY ci.product_id
+    ) custom_fees ON i.shoe_id = custom_fees.product_id
     WHERE i.seller_id = ?
     ORDER BY 
         CASE WHEN i.shoe_stock > 0 THEN 0 ELSE 1 END,
         i.shoe_stock DESC,
         i.created_at DESC
 ");
-$stmt->execute([$seller_Id, $seller_Id, $seller_Id]);
+$stmt->execute([$seller_Id, $seller_Id, $seller_Id, $seller_Id]);
 $allItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Filter only active items for inventory display
@@ -241,7 +256,7 @@ $outOfStockItems = array_filter($items, function ($item) {
     return $item['shoe_stock'] == 0;
 });
 
-// Month/Daily filter (default current month)
+// Month/Daily filter
 $selectedMonth = isset($_GET['month']) ? $_GET['month'] : date('Y-m');
 $selectedDate = isset($_GET['date']) ? $_GET['date'] : date('Y-m-d');
 
@@ -330,17 +345,17 @@ $is_free = ($plan === 'Free');
                     <li><a href="home.php">Home</a></li>
                     <li><a href="myitems.php">My Items</a></li>
                     <li><a href="inventory.php" class="active">Inventory</a></li>
-                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox
-                        <?php if ($unreadMessages > 0): ?>
-                            <span class="notification-badge"><?php echo $unreadMessages; ?></span>
-                        <?php endif; ?>
-                    </a></li>
+                            <?php if ($unreadMessages > 0): ?>
+                                <span class="notification-badge"><?php echo $unreadMessages; ?></span>
+                            <?php endif; ?>
+                        </a></li>
                     <li><a href="notification.php">Notification
-                        <?php if ($unreadCount > 0): ?>
-                            <span class="notification-badge"><?php echo $unreadCount; ?></span>
-                        <?php endif; ?>
-                    </a></li>
+                            <?php if ($unreadCount > 0): ?>
+                                <span class="notification-badge"><?php echo $unreadCount; ?></span>
+                            <?php endif; ?>
+                        </a></li>
+                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
@@ -406,15 +421,31 @@ $is_free = ($plan === 'Free');
                                 <p>Out of Stock</p>
                             </div>
                         </div>
+                        <?php
+                            // Calculate total sales + customization fees
+                            $totalSales = 0;
+                            foreach ($items as $item) {
+                                $totalSales += floatval($item['actual_total_sales']);
+                            }
+                            $customFeesStmt = $pdo->prepare("
+                                SELECT SUM(ci.customization_fee) as total_custom_fees
+                                FROM checkout_items ci
+                                INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
+                                INNER JOIN items i ON ci.product_id = i.shoe_id
+                                WHERE i.seller_id = ?
+                                AND c.status IN ('Completed-order')
+                                AND LOWER(i.shoe_status) = 'active'
+                            ");
+                            $customFeesStmt->execute([$seller_Id]);
+                            $customFeesResult = $customFeesStmt->fetch(PDO::FETCH_ASSOC);
+                            if ($customFeesResult && $customFeesResult['total_custom_fees'] > 0) {
+                                $totalSales += floatval($customFeesResult['total_custom_fees']);
+                            }
+                        ?>
                         <div class="overview-card total-value">
                             <i class="fas fa-peso-sign"></i>
                             <div class="card-info">
-                                <h3>₱<?php 
-                                    $totalSales = array_sum(array_map(function ($item) {
-                                        return floatval($item['actual_total_sales']);
-                                    }, $items));
-                                    echo number_format($totalSales, 2); 
-                                ?></h3>
+                                <h3>₱<?php echo number_format($totalSales, 2); ?></h3>
                                 <p>All Total Sales</p>
                             </div>
                         </div>
@@ -422,7 +453,7 @@ $is_free = ($plan === 'Free');
                         <div class="overview-card report-card">
                             <div class="report-dropdown">
                                 <button class="btn btn-download" onclick="toggleReportDropdown()">
-                                    <i class="fas fa-download"></i> 
+                                    <i class="fas fa-download"></i>
                                     <span>Download Report</span>
                                     <i class="fas fa-chevron-down"></i>
                                 </button>
@@ -430,17 +461,17 @@ $is_free = ($plan === 'Free');
                                     <a href="generate_inventory_report.php?type=inventory" class="dropdown-item">
                                         <i class="fas fa-file-excel"></i>
                                         <div>
-                                            <strong>Inventory Summary</strong>
+                                            <strong>Inventory Report</strong>
                                             <small>Inventory list with stock levels</small>
                                         </div>
                                     </a>
-                                    <a href="generate_inventory_report.php?type=stock_movement&month=<?php echo $selectedMonth; ?>" class="dropdown-item">
+                                    <!-- <a href="generate_inventory_report.php?type=stock_movement&month=<?php echo $selectedMonth; ?>" class="dropdown-item">
                                         <i class="fas fa-exchange-alt"></i>
                                         <div>
                                             <strong>Stock Movement</strong>
                                             <small>List report for Stock In/Out</small>
                                         </div>
-                                    </a>
+                                    </a> -->
                                 </div>
                             </div>
                         </div>
@@ -466,8 +497,8 @@ $is_free = ($plan === 'Free');
                                 <thead>
                                     <tr>
                                         <th>Item</th>
-                                        <th>Item Name</th>
                                         <th>ID</th>
+                                        <th>Item Name</th>
                                         <th>Category</th>
                                         <th>Price</th>
                                         <th>Current Stocks</th>
@@ -493,8 +524,8 @@ $is_free = ($plan === 'Free');
                                                 <td>
                                                     <img src="<?php echo $firstImage; ?>" alt="<?php echo htmlspecialchars($item['shoe_name']); ?>" class="item-thumbnail">
                                                 </td>
-                                                <td class="item-name"><?php echo htmlspecialchars($item['shoe_name']); ?></td>
                                                 <td>#<?php echo str_pad($item['shoe_id'], 4, '0', STR_PAD_LEFT); ?></td>
+                                                <td class="item-name"><?php echo htmlspecialchars($item['shoe_name']); ?></td>
                                                 <td><?php echo ucfirst($item['shoe_category']); ?></td>
                                                 <td>₱<?php echo number_format($item['shoe_price'], 2); ?></td>
                                                 <td>
@@ -509,7 +540,7 @@ $is_free = ($plan === 'Free');
                                                 </td>
                                                 <td>
                                                     <span class="total-sales">
-                                                        ₱<?php echo number_format(floatval($item['actual_total_sales']), 2); ?>
+                                                        ₱<?php echo number_format(floatval($item['actual_total_sales'])+ floatval($item['total_custom_fee']), 2); ?>
                                                     </span>
                                                 </td>
                                                 <!-- <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td> -->
@@ -533,7 +564,7 @@ $is_free = ($plan === 'Free');
                                         </tr>
                                     <?php endif; ?>
                                     <!-- Inactive items for filter -->
-                                    <?php 
+                                    <?php
                                     $inactiveItems = array_filter($allItems, function ($item) {
                                         return strtolower($item['shoe_status']) === 'inactive';
                                     });
@@ -567,7 +598,7 @@ $is_free = ($plan === 'Free');
                                             </td>
                                             <td>
                                                 <span class="total-sales">
-                                                    ₱<?php echo number_format(floatval($item['actual_total_sales']), 2); ?>
+                                                    ₱<?php echo number_format(floatval($item['actual_total_sales'])+ floatval($item['total_custom_fee']), 2); ?>
                                                 </span>
                                             </td>
                                             <!-- <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td> -->
@@ -581,6 +612,19 @@ $is_free = ($plan === 'Free');
                                     <?php endforeach; ?>
                                 </tbody>
                             </table>
+                        </div>
+                        <!-- Pagination Controls -->
+                        <div id="inventoryPaginationControls" class="pagination-container inventory-pagination">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="inventoryPrevPageBtn" onclick="changeInventoryPage(currentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="inventoryPaginationNumbers">
+                                </div>
+                                <button class="pagination-btn next-btn" id="inventoryNextPageBtn" onclick="changeInventoryPage(currentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
                         </div>
                     </section>
 
@@ -605,7 +649,7 @@ $is_free = ($plan === 'Free');
                                             <th>Restock Date</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody id="stockInTableBody">
                                         <?php if (!empty($stockInLogs)): ?>
                                             <?php foreach ($stockInLogs as $log): ?>
                                                 <?php
@@ -630,6 +674,19 @@ $is_free = ($plan === 'Free');
                                     </tbody>
                                 </table>
                             </div>
+                            <!-- Stock In Pagination-->
+                            <div id="stockInPaginationControls" class="pagination-container stock-pagination hidden">
+                                <span id="stockInItemsCount" class="stock-items-count"></span>
+                                <div class="pagination">
+                                    <button class="pagination-btn prev-btn" id="stockInPrevBtn" onclick="changeStockInPage(stockInCurrentPage - 1)">
+                                        <i class="fas fa-chevron-left"></i>
+                                    </button>
+                                    <div class="pagination-numbers" id="stockInPaginationNumbers"></div>
+                                    <button class="pagination-btn next-btn" id="stockInNextBtn" onclick="changeStockInPage(stockInCurrentPage + 1)">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         <!-- STOCK OUT -->
                         <div class="stock-section stock-out">
@@ -650,7 +707,7 @@ $is_free = ($plan === 'Free');
                                             <!-- <th>Last De-stocking</th> -->
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody id="stockOutTableBody">
                                         <?php if (!empty($stockOutLogs)): ?>
                                             <?php foreach ($stockOutLogs as $log): ?>
                                                 <?php
@@ -674,6 +731,19 @@ $is_free = ($plan === 'Free');
                                         <?php endif; ?>
                                     </tbody>
                                 </table>
+                            </div>
+                            <!-- Stock Out Pagination-->
+                            <div id="stockOutPaginationControls" class="pagination-container stock-pagination hidden">
+                                <span id="stockOutItemsCount" class="stock-items-count"></span>
+                                <div class="pagination">
+                                    <button class="pagination-btn prev-btn" id="stockOutPrevBtn" onclick="changeStockOutPage(stockOutCurrentPage - 1)">
+                                        <i class="fas fa-chevron-left"></i>
+                                    </button>
+                                    <div class="pagination-numbers" id="stockOutPaginationNumbers"></div>
+                                    <button class="pagination-btn next-btn" id="stockOutNextBtn" onclick="changeStockOutPage(stockOutCurrentPage + 1)">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </section>
@@ -716,5 +786,4 @@ $is_free = ($plan === 'Free');
     <script src="js/profile.js"></script>
     <script src="js/inventory.js"></script>
 </body>
-
 </html>

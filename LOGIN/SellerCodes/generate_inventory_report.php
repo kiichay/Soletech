@@ -33,7 +33,7 @@ $sellerName = $seller['seller_username'] ?? 'Seller';
 
 // Set headers for CSV download (Excel)
 header('Content-Type: text/csv; charset=utf-8');
-header('Content-Disposition: attachment; filename="Report_' . date('Y-m-d_His') . '.csv"');
+header('Content-Disposition: attachment; filename="Inventory_Report_' . date('Y-m-d_His') . '.csv"');
 header('Cache-Control: max-age=0');
 
 $output = fopen('php://output', 'w');
@@ -73,7 +73,7 @@ if ($reportType === 'inventory') {
         LEFT JOIN (
             SELECT 
                 ci.product_id,
-                SUM(c.total) as total_sales
+                SUM(ci.item_subtotal) as total_sales
             FROM checkout_items ci
             INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
             WHERE c.status IN ('Completed-order')
@@ -84,10 +84,19 @@ if ($reportType === 'inventory') {
             )
             GROUP BY ci.product_id
         ) sales ON i.shoe_id = sales.product_id
+        LEFT JOIN (
+            SELECT 
+                shoe_id,
+                SUM(restock_quantity) as total_in
+            FROM stock_in_out
+            WHERE movement_type = 'IN'
+            AND seller_id = ?
+            GROUP BY shoe_id
+        ) stock_in ON i.shoe_id = stock_in.shoe_id
         WHERE i.seller_id = ?
         ORDER BY i.shoe_name
     ");
-    $stmt->execute([$seller_Id, $seller_Id, $seller_Id]);
+    $stmt->execute([$seller_Id, $seller_Id, $seller_Id, $seller_Id]);
     $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     // Totals
@@ -97,15 +106,29 @@ if ($reportType === 'inventory') {
     $inStock = count(array_filter($items, fn($i) => $i['shoe_stock'] > 0));
     $outOfStock = count(array_filter($items, fn($i) => $i['shoe_stock'] == 0));
     
-    // Total Inventory Sales = Sum of actual_total_sales from completed orders
-    $totalInventorySales = array_sum(array_column($items, 'actual_total_sales'));
-    
+    // Total Inventory Sales
+    $totalInventorySales = array_sum(array_column($items, 'actual_total_sales'));  
+        foreach ($items as $item) {
+            $customFeeStmt = $pdo->prepare("
+            SELECT SUM(ci.customization_fee) as total_custom_fee
+            FROM checkout_items ci
+            INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
+            WHERE ci.product_id = ?
+            AND c.status IN ('Completed-order')
+     ");
+        $customFeeStmt->execute([$item['shoe_id']]);
+        $customFeeResult = $customFeeStmt->fetch(PDO::FETCH_ASSOC);
+        if ($customFeeResult && $customFeeResult['total_custom_fee'] > 0) {
+        $totalInventorySales += $customFeeResult['total_custom_fee'];
+        }
+    }
     $totalUnitsSold = array_sum(array_column($items, 'shoe_sold'));
 
     // HEADER
     writeCsv($output, ['INVENTORY REPORT']);
-    writeCsv($output, ['Seller:', $sellerName]);
-    writeCsv($output, ['Generated:', date('n/j/Y G:i')]);
+    writeCsv($output, ['Seller:', $sellerName. "'s shop"]);
+    date_default_timezone_set('Asia/Manila');
+    writeCsv($output, ['Generated:', date('n/j/Y h:i A')]);
     writeCsv($output, []);
 
     // SUMMARY
@@ -120,16 +143,16 @@ if ($reportType === 'inventory') {
 
     // ITEMS DETAILS
     writeCsv($output, ['ITEMS DETAILS']);
-    writeCsv($output, ['Item ID', 'Item Name', 'Category', 'Price', 'Current Stock', 'Units Sold', 'Sale%', 'CustomFee', 'Total Value', 'Status', 'Created Date']);
+    writeCsv($output, ['Item ID', 'Item Name', 'Category', 'Unit Price', 'Stock Release', 'Total Value', 'Current Stock', 'Units Sold', 'Sale%', 'CustomFee', 'Total Sales', 'Status', 'Created Date']);
 
     $totalCustomFee = 0;
     $totalValue = 0;
+    $totalSale = 0;
     
     foreach ($items as $item) {
         // Get customization_fee
         $customFeeStmt = $pdo->prepare("
-            SELECT 
-                SUM(ci.customization_fee) as total_custom_fee
+            SELECT SUM(ci.customization_fee) as total_custom_fee
             FROM checkout_items ci
             INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
             WHERE ci.product_id = ?
@@ -139,33 +162,42 @@ if ($reportType === 'inventory') {
         $customFeeResult = $customFeeStmt->fetch(PDO::FETCH_ASSOC);
         
         $salePercentage = '';
-        $customFee = '';
+        $customFee = ''; $customFeeAmount = 0;
         
         // Sale percentage
         if ($item['shoe_sale'] > 0) {
             $salePercentage = round($item['shoe_sale']) . '%';
         }
-        
         // Custom fee from customization_fee
         if ($customFeeResult && $customFeeResult['total_custom_fee'] > 0) {
-            $customFee = '₱' . number_format($customFeeResult['total_custom_fee'], 2);
-            $totalCustomFee += $customFeeResult['total_custom_fee'];
+            $customFeeAmount = $customFeeResult['total_custom_fee'];
+            $customFee = '₱' . number_format($customFeeAmount, 2);
+            $totalCustomFee += $customFeeAmount;
         }
         
-        // Total Value = actual_total_sales
-        $itemTotalValue = $item['actual_total_sales'];
+        // Overall Stocks - Stock Release
+        $overallStock = $item['shoe_stock'] + $item['shoe_sold'];
+        
+        // Total Value
+        $itemTotalValue = $item['shoe_price'] * $overallStock;
         $totalValue += $itemTotalValue;
+
+        // Total Sales = actual_total_sales
+        $itemTotalSale = $item['actual_total_sales'] + $customFeeAmount;
+        $totalSale += $itemTotalSale;
         
         writeCsv($output, [
             '#' . str_pad($item['shoe_id'], 4, '0', STR_PAD_LEFT),
             $item['shoe_name'],
             ucfirst($item['shoe_category']),
             '₱' . number_format($item['shoe_price'], 2),
+            $overallStock,
+            '₱' . number_format($itemTotalValue, 2),
             $item['shoe_stock'],
             $item['shoe_sold'],
             $salePercentage,
             $customFee,
-            '₱' . number_format($itemTotalValue, 2),
+            '₱' . number_format($itemTotalSale, 2),
             ucfirst($item['shoe_status']),
             date('j-M-y', strtotime($item['created_at']))
         ]);
@@ -173,19 +205,15 @@ if ($reportType === 'inventory') {
     
     // Add totals row
     writeCsv($output, []);
-    writeCsv($output, ['', '', '', '', '', '', '', '₱' . number_format($totalCustomFee, 2), '₱' . number_format($totalValue, 2), '', '']);
+    writeCsv($output, ['TOTALS:','', '', '', '', '₱' . number_format($totalValue, 2), '', '', '', '₱' . number_format($totalCustomFee, 2), '₱' . number_format($totalSale, 2), '', '']);
 
-} elseif ($reportType === 'stock_movement') {
-    // STOCK MOVEMENT REPORT -----------------------------------------
-    $rangeStmt = $pdo->prepare("
-        SELECT 
-            MIN(created_at) as first_movement,
-            MAX(created_at) as last_movement
-        FROM stock_in_out
-        WHERE seller_id = ?
-    ");
-    $rangeStmt->execute([$seller_Id]);
-    $dateRange = $rangeStmt->fetch(PDO::FETCH_ASSOC);
+    // ADD STOCK MOVEMENT SECTION
+    writeCsv($output, []);
+    writeCsv($output, []);
+    writeCsv($output, []);
+    writeCsv($output, ['----------------------------------------------------------------------------------------------------------------------------------']);
+    writeCsv($output, ['STOCK MOVEMENT']);
+    writeCsv($output, []);
 
     // Stock IN query - grouped by date
     $stmtIn = $pdo->prepare("
@@ -205,20 +233,19 @@ if ($reportType === 'inventory') {
     $stmtIn->execute([$seller_Id]);
     $stockIn = $stmtIn->fetchAll(PDO::FETCH_ASSOC);
 
-    // Stock OUT query - get actual sales values from checkout table
+    // Stock OUT query
     $stmtOut = $pdo->prepare("
         SELECT 
-            i.shoe_name, 
-            i.shoe_category, 
-            i.shoe_price,
+            i.shoe_name, i.shoe_category, i.shoe_price,
             sm.shoe_id,
+            sm.sale_price,
             SUM(sm.restock_quantity) as total_quantity,
             DATE(sm.created_at) as movement_date
         FROM stock_in_out sm
         JOIN items i ON sm.shoe_id = i.shoe_id
         WHERE sm.seller_id = ? 
           AND sm.movement_type = 'OUT'
-        GROUP BY i.shoe_id, i.shoe_name, i.shoe_category, i.shoe_price, DATE(sm.created_at)
+        GROUP BY i.shoe_id, i.shoe_name, i.shoe_category, i.shoe_price, sm.sale_price, DATE(sm.created_at)
         ORDER BY DATE(sm.created_at) DESC, i.shoe_name ASC
     ");
     $stmtOut->execute([$seller_Id]);
@@ -227,44 +254,32 @@ if ($reportType === 'inventory') {
     $totalStockIn = array_sum(array_column($stockIn, 'total_quantity'));
     $totalStockOut = array_sum(array_column($stockOut, 'total_quantity'));
     
-    // Calculate total sales value from actual checkout totals
+    // Total sales value
     $totalSalesValue = 0;
     foreach ($stockOut as &$item) {
-        // Get actual sales value for this product on this date (from checkout.total)
-        $salesStmt = $pdo->prepare("
-            SELECT SUM(c.total) as sales_total
-            FROM checkout c
-            INNER JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
-            WHERE ci.product_id = ?
-            AND DATE(c.created_at) = ?
-            AND c.status IN ('Completed-order')
+        $customFeeStmt = $pdo->prepare("
+            SELECT SUM(ci.customization_fee) as total_custom_fee
+            FROM checkout_items ci
+            INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
+            WHERE ci.product_id = ? 
+            AND DATE(c.created_at) = ? 
+            AND c.status = 'Completed-order'
         ");
-        $salesStmt->execute([$item['shoe_id'], $item['movement_date']]);
-        $salesResult = $salesStmt->fetch(PDO::FETCH_ASSOC);
-        
+        $customFeeStmt->execute([$item['shoe_id'], $item['movement_date']]);
+        $customFeeResult = $customFeeStmt->fetch(PDO::FETCH_ASSOC);
+
+        $customFeeAmount = $customFeeResult['total_custom_fee'] ??  0;
+    
         // Use actual checkout total, or fallback to price × quantity
-        $item['sales_value'] = $salesResult['sales_total'] ?? ($item['shoe_price'] * $item['total_quantity']);
+        $item['sales_value'] = ($item['sale_price'] * $item['total_quantity']) + $customFeeAmount;
+        $item['custom_fee'] = $customFeeAmount;
         $totalSalesValue += $item['sales_value'];
     }
 
     $stockInTransactions = count($stockIn);
     $stockOutTransactions = count($stockOut);
 
-    // HEADER
-    writeCsv($output, ['COMPLETE STOCK MOVEMENT REPORT']);
-    writeCsv($output, ['Seller:', $sellerName]);
-
-    if ($dateRange['first_movement'] && $dateRange['last_movement']) {
-        writeCsv($output, ['Period:', date('M j, Y', strtotime($dateRange['first_movement'])) . ' - ' . date('M j, Y', strtotime($dateRange['last_movement']))]);
-    } else {
-        writeCsv($output, ['Period:', 'All Time']);
-    }
-
-    writeCsv($output, ['Generated:', date('n/j/Y G:i')]);
-    writeCsv($output, []);
-
-    // SUMMARY
-    writeCsv($output, ['MOVEMENT SUMMARY']);
+    // STOCK MOVEMENT SUMMARY
     writeCsv($output, ['Total Stock In:', $totalStockIn . ' units']);
     writeCsv($output, ['Total Stock Out:', $totalStockOut . ' units']);
     writeCsv($output, ['Total Sales Value:', '₱' . number_format($totalSalesValue, 2)]);
@@ -274,7 +289,7 @@ if ($reportType === 'inventory') {
 
     // STOCK IN
     writeCsv($output, ['STOCK IN (Restocking)']);
-    writeCsv($output, ['Item Name', 'Category', 'Price', 'Quantity', 'Date']);
+    writeCsv($output, ['Item Name', 'Category', 'Unit Price', 'Quantity', 'Date']);
     
     if (!empty($stockIn)) {
         foreach ($stockIn as $log) {
@@ -296,12 +311,12 @@ if ($reportType === 'inventory') {
     writeCsv($output, []);
 
     // STOCK OUT
+    writeCsv($output, ['----------------------------------------------------------------------------------------------------------------------------------']);
     writeCsv($output, ['STOCK OUT (Sales)']);
-    writeCsv($output, ['Item Name', 'Category', 'Price', 'Quantity', 'Sales Value', 'Date']);
+    writeCsv($output, ['Item Name', 'Category', 'Unit Price', 'Quantity', 'Sales Value', 'Date']);
     
     if (!empty($stockOut)) {
         foreach ($stockOut as $log) {
-            // $itemSalesValue = $log['shoe_price'] * $log['total_quantity'];
             writeCsv($output, [
                 $log['shoe_name'],
                 ucfirst($log['shoe_category']),
@@ -316,6 +331,9 @@ if ($reportType === 'inventory') {
     } else {
         writeCsv($output, ['No stock-out records found']);
     }
+
+} else {
+    writeCsv($output, ['Invalid report type specified.']);
 }
 
 fclose($output);

@@ -162,7 +162,7 @@ body {
     margin-top: 80px;
     padding: 40px;
     min-height: calc(100vh - 80px);
-    width: 1640px;
+    width: 80vw;
 }
 
 .content-header {
@@ -352,10 +352,10 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 2rem;
+    margin-top: 0;
     padding: 1rem;
     background: rgba(255, 255, 255, 0.9);
-    border-radius: 8px;
+    border-radius: 0 0 8px 8px;
     flex-direction: row-reverse;
 }
 

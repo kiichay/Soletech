@@ -55,8 +55,8 @@ function getColorMapping()
         '#DCDCDC' => 'Grey',
         '#FFFFFF' => 'White',
         '#10B981' => 'Green',
-        '#f1e421ff' => 'Yellow',
-        '#ee9b1eff' => 'Orange',
+        '#F1E421' => 'Yellow',
+        '#EE9B1E' => 'Orange',
         '#c4b388' => 'Khaki',
         '#EBCB90' => 'Beige',
         '#654320' => 'Brown',
@@ -64,7 +64,7 @@ function getColorMapping()
         '#8B5CF6' => 'Purple',
         '#EC4899' => 'Pink',
         '#3B82F6' => 'Blue',
-        '#123458' => 'Navy',
+        '#123458' => 'Navy Blue',
         '#E62727' => 'Red',
         '#660B05' => 'Maroon'
     ];
@@ -132,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             // IMPORTANT: (Color-base-Image) Only store mapping if color is selected
                             if (isset($_POST['image_color_' . $i]) && $_POST['image_color_' . $i] !== '') {
                                 $colorIndex = (int)$_POST['image_color_' . $i];
-                                
+
                                 if (isset($_POST['colors'][$colorIndex]) && isset($_POST['color_names'][$colorIndex])) {
                                     $colorImageMappings[] = [
                                         'color_hex' => $_POST['colors'][$colorIndex],
@@ -203,7 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 (shoe_id, color_hex, color_name, image_path, display_order, is_primary) 
                 VALUES (?, ?, ?, ?, ?, ?)
             ");
-            
+
             foreach ($colorImageMappings as $mapping) {
                 $colorImageStmt->execute([
                     $itemId,  // Now we have a valid shoe_id
@@ -326,7 +326,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             // Store color-image mapping for new images
                             if (isset($_POST['image_color_' . $i]) && $_POST['image_color_' . $i] !== '') {
                                 $colorIndex = (int)$_POST['image_color_' . $i];
-                                
+
                                 if (isset($_POST['colors'][$colorIndex]) && isset($_POST['color_names'][$colorIndex])) {
                                     $colorImageMappings[] = [
                                         'color_hex' => $_POST['colors'][$colorIndex],
@@ -395,9 +395,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     $mapping['color_hex'],
                     $mapping['image_path']
                 ]);
-                
+
                 $existingMapping = $checkStmt->fetch(PDO::FETCH_ASSOC);
-                
+
                 if ($existingMapping) {
                     // UPDATE existing mapping
                     $updateStmt = $pdo->prepare("
@@ -434,9 +434,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $cleanupStmt = $pdo->prepare("
             DELETE FROM product_color_images 
             WHERE shoe_id = ? 
-            AND image_path NOT IN ('" . implode("','", array_map(function($img) use ($pdo) {
-                return $pdo->quote($img);
-            }, $finalImages)) . "')
+            AND image_path NOT IN ('" . implode("','", array_map(function ($img) use ($pdo) {
+            return $pdo->quote($img);
+        }, $finalImages)) . "')
         ");
         if (!empty($finalImages)) {
             $placeholders = implode(',', array_fill(0, count($finalImages), '?'));
@@ -591,7 +591,6 @@ $is_free = ($plan === 'Free');
                     <li><a href="home.php">Home</a></li>
                     <li><a href="myitems.php" class="active">My Items</a></li>
                     <li><a href="inventory.php">Inventory</a></li>
-                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="seller_inbox.php">Inbox
                             <?php if ($unreadMessages > 0): ?>
                                 <span class="notification-badge"><?php echo $unreadMessages; ?></span>
@@ -602,6 +601,7 @@ $is_free = ($plan === 'Free');
                                 <span class="notification-badge"><?php echo $unreadCount; ?></span>
                             <?php endif; ?>
                         </a></li>
+                    <li><a href="orders.php">Orders</a></li>
                     <li><a href="delivery.php">Delivery</a></li>
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
@@ -652,21 +652,6 @@ $is_free = ($plan === 'Free');
                     <!-- Search Section -->
                     <section class="search-section">
                         <span class="items-count">My Items (<?php echo count($items); ?>)</span>
-
-                        <!-- Pagination Controls -->
-                        <div id="paginationControls" class="pagination-container">
-                            <div class="pagination">
-                                <button class="pagination-btn prev-btn" id="prevPageBtn" onclick="changePage(currentPage - 1)">
-                                    <i class="fas fa-chevron-left"></i>
-                                </button>
-                                <div class="pagination-numbers" id="paginationNumbers">
-                                </div>
-                                <button class="pagination-btn next-btn" id="nextPageBtn" onclick="changePage(currentPage + 1)">
-                                    <i class="fas fa-chevron-right"></i>
-                                </button>
-                            </div>
-                        </div>
-
                         <!-- Search -->
                         <div class="search-container">
                             <input type="text" class="search-input" placeholder="Search items..." id="searchInput">
@@ -775,6 +760,19 @@ $is_free = ($plan === 'Free');
                                 </div>
                             </article>
                         <?php endforeach; ?>
+                        <!-- Pagination Controls -->
+                        <div id="paginationControls" class="pagination-container">
+                            <div class="pagination">
+                                <button class="pagination-btn prev-btn" id="prevPageBtn" onclick="changePage(currentPage - 1)">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <div class="pagination-numbers" id="paginationNumbers">
+                                </div>
+                                <button class="pagination-btn next-btn" id="nextPageBtn" onclick="changePage(currentPage + 1)">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -928,32 +926,44 @@ $is_free = ($plan === 'Free');
                             <option value="Brogues">Brogues</option>
                             <option value="Boots">Boots</option>
                             <option value="Chelsea boots">Chelsea boots</option>
+                            <option value="Chunky Sneakers">Chunky Sneakers</option>
                             <option value="Chukka boots">Chukka boots</option>
                             <option value="Clogs">Clogs</option>
                             <option value="Combat boots">Combat boots</option>
                             <option value="Cowboy boots">Cowboy boots</option>
+                            <option value="Crocs">Crocs</option>
+                            <option value="Dad Shoes">Dad Shoes</option>
                             <option value="Derby shoes">Derby shoes</option>
                             <option value="Dress shoes">Dress shoes</option>
                             <option value="Espadrilles">Espadrilles</option>
                             <option value="Figure skates">Figure skates</option>
                             <option value="Flats">Flats</option>
                             <option value="Flip flops">Flip flops</option>
+                            <option value="Foam Runners">Foam Runners</option>
                             <option value="Formal shoes">Formal shoes</option>
                             <option value="Golf shoes">Golf shoes</option>
                             <option value="Heeled shoes">Heeled shoes</option>
                             <option value="High tops">High tops</option>
                             <option value="Hiking shoes">Hiking shoes</option>
+                            <option value="Hybrid Sandals">Hybrid Sandals</option>
                             <option value="Jelly shoes">Jelly shoes</option>
+                            <option value="Knit Sneakers">Knit Sneakers</option>
+                            <option value="LED Light-Up Shoes">LED Light-Up Shoes</option>
                             <option value="Loafers">Loafers</option>
                             <option value="Mary Janes">Mary Janes</option>
+                            <option value="Mesh Sneakers">Mesh Sneakers</option>
+                            <option value="Minimalist Barefoot Shoes">Minimalist Barefoot Shoes</option>
                             <option value="Moccasins">Moccasins</option>
                             <option value="Monk strap shoes">Monk strap shoes</option>
                             <option value="Mules">Mules</option>
                             <option value="Oxford shoes">Oxford shoes</option>
                             <option value="Peep toes">Peep toes</option>
+                            <option value="Platform Sandals">Platform Sandals</option>
                             <option value="Platform shoes">Platform shoes</option>
+                            <option value="Platform Sneakers">Platform Sneakers</option>
                             <option value="Pumps">Pumps</option>
                             <option value="Rain boots">Rain boots</option>
+                            <option value="Running Slides">Running Slides</option>
                             <option value="Running shoes">Running shoes</option>
                             <option value="Sandals">Sandals</option>
                             <option value="School shoes">School shoes</option>
@@ -963,9 +973,14 @@ $is_free = ($plan === 'Free');
                             <option value="Slippers">Slippers</option>
                             <option value="Sneakers">Sneakers</option>
                             <option value="Soccer shoes">Soccer shoes</option>
+                            <option value="Sock Shoes">Sock Shoes</option>
+                            <option value="Sport Slides">Sport Slides</option>
                             <option value="Stilettos">Stilettos</option>
+                            <option value="Streetwear Sneakers">Streetwear Sneakers</option>
                             <option value="Tap shoes">Tap shoes</option>
+                            <option value="Techwear Shoes">Techwear Shoes</option>
                             <option value="Training shoes">Training shoes</option>
+                            <option value="Trail Runners">Trail Runners</option>
                             <option value="Trekking shoes">Trekking shoes</option>
                             <option value="Wedges">Wedges</option>
                             <option value="Work boots">Work boots</option>
@@ -996,8 +1011,7 @@ $is_free = ($plan === 'Free');
                         <div class="tier-headers">
                             <span>Min Order</span>
                             <span>Max Order</span>
-                            <span>Discount (%)</span>
-
+                            <span>Discount(%)</span>
                             <button type="button" class="add-tier-btn" onclick="addTier()">
                                 <i class="fas fa-plus"></i> Add Tier
                             </button>
@@ -1012,7 +1026,6 @@ $is_free = ($plan === 'Free');
                         </div>
                     </div>
                 </div>
-
                 <div class="form-group">
                     <label class="form-label">Colors</label>
                     <div class="color-grid" id="colorOptions">
@@ -1020,8 +1033,8 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" data-name="Grey" title="Grey"></div>
                         <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" data-name="White" title="White"></div>
                         <div class="color-option" style="background-color: #10B981" data-color="#10B981" data-name="Green" title="Green"></div>
-                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" data-name="Yellow" title="Yellow"></div>
-                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" data-name="Orange" title="Orange"></div>
+                        <div class="color-option" style="background-color: #F1E421" data-color="#F1E421" data-name="Yellow" title="Yellow"></div>
+                        <div class="color-option" style="background-color: #EE9B1E" data-color="#EE9B1E" data-name="Orange" title="Orange"></div>
                         <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
                         <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
                         <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
@@ -1029,7 +1042,7 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
                         <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
                         <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
-                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy" title="Navy"></div>
+                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy Blue" title="Navy Blue"></div>
                         <div class="color-option" style="background-color: #E62727" data-color="#E62727" data-name="Red" title="Red"></div>
                         <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>
@@ -1053,9 +1066,8 @@ $is_free = ($plan === 'Free');
                         <?php endfor; ?>
                     </div>
                 </div>
-
                 <div class="form-group">
-                    <label class="form-label">Upload Images</label>
+                    <label class="form-label">Upload Images (select color before image)</label>
                     <div class="upload-area" onclick="document.getElementById('imageInput').click()">
                         <input type="file" name="images[]" multiple accept="image/*" id="imageInput" style="display: none;">
                         <i class="fas fa-cloud-upload-alt"></i>
@@ -1126,32 +1138,44 @@ $is_free = ($plan === 'Free');
                             <option value="Brogues">Brogues</option>
                             <option value="Boots">Boots</option>
                             <option value="Chelsea boots">Chelsea boots</option>
+                            <option value="Chunky Sneakers">Chunky Sneakers</option>
                             <option value="Chukka boots">Chukka boots</option>
                             <option value="Clogs">Clogs</option>
                             <option value="Combat boots">Combat boots</option>
                             <option value="Cowboy boots">Cowboy boots</option>
+                            <option value="Crocs">Crocs</option>
+                            <option value="Dad Shoes">Dad Shoes</option>
                             <option value="Derby shoes">Derby shoes</option>
                             <option value="Dress shoes">Dress shoes</option>
                             <option value="Espadrilles">Espadrilles</option>
                             <option value="Figure skates">Figure skates</option>
                             <option value="Flats">Flats</option>
                             <option value="Flip flops">Flip flops</option>
+                            <option value="Foam Runners">Foam Runners</option>
                             <option value="Formal shoes">Formal shoes</option>
                             <option value="Golf shoes">Golf shoes</option>
                             <option value="Heeled shoes">Heeled shoes</option>
                             <option value="High tops">High tops</option>
                             <option value="Hiking shoes">Hiking shoes</option>
+                            <option value="Hybrid Sandals">Hybrid Sandals</option>
                             <option value="Jelly shoes">Jelly shoes</option>
+                            <option value="Knit Sneakers">Knit Sneakers</option>
+                            <option value="LED Light-Up Shoes">LED Light-Up Shoes</option>
                             <option value="Loafers">Loafers</option>
                             <option value="Mary Janes">Mary Janes</option>
+                            <option value="Mesh Sneakers">Mesh Sneakers</option>
+                            <option value="Minimalist Barefoot Shoes">Minimalist Barefoot Shoes</option>
                             <option value="Moccasins">Moccasins</option>
                             <option value="Monk strap shoes">Monk strap shoes</option>
                             <option value="Mules">Mules</option>
                             <option value="Oxford shoes">Oxford shoes</option>
                             <option value="Peep toes">Peep toes</option>
+                            <option value="Platform Sandals">Platform Sandals</option>
                             <option value="Platform shoes">Platform shoes</option>
+                            <option value="Platform Sneakers">Platform Sneakers</option>
                             <option value="Pumps">Pumps</option>
                             <option value="Rain boots">Rain boots</option>
+                            <option value="Running Slides">Running Slides</option>
                             <option value="Running shoes">Running shoes</option>
                             <option value="Sandals">Sandals</option>
                             <option value="School shoes">School shoes</option>
@@ -1161,9 +1185,14 @@ $is_free = ($plan === 'Free');
                             <option value="Slippers">Slippers</option>
                             <option value="Sneakers">Sneakers</option>
                             <option value="Soccer shoes">Soccer shoes</option>
+                            <option value="Sock Shoes">Sock Shoes</option>
+                            <option value="Sport Slides">Sport Slides</option>
                             <option value="Stilettos">Stilettos</option>
+                            <option value="Streetwear Sneakers">Streetwear Sneakers</option>
                             <option value="Tap shoes">Tap shoes</option>
+                            <option value="Techwear Shoes">Techwear Shoes</option>
                             <option value="Training shoes">Training shoes</option>
+                            <option value="Trail Runners">Trail Runners</option>
                             <option value="Trekking shoes">Trekking shoes</option>
                             <option value="Wedges">Wedges</option>
                             <option value="Work boots">Work boots</option>
@@ -1211,8 +1240,8 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #DCDCDC" data-color="#DCDCDC" data-name="Grey" title="Grey"></div>
                         <div class="color-option" style="background-color: #FFFFFF; border: 2px solid #ccc" data-color="#FFFFFF" data-name="White" title="White"></div>
                         <div class="color-option" style="background-color: #10B981" data-color="#10B981" data-name="Green" title="Green"></div>
-                        <div class="color-option" style="background-color: #f1e421ff" data-color="#f1e421ff" data-name="Yellow" title="Yellow"></div>
-                        <div class="color-option" style="background-color: #ee9b1eff" data-color="#ee9b1eff" data-name="Orange" title="Orange"></div>
+                        <div class="color-option" style="background-color: #F1E421" data-color="#F1E421" data-name="Yellow" title="Yellow"></div>
+                        <div class="color-option" style="background-color: #EE9B1E" data-color="#EE9B1E" data-name="Orange" title="Orange"></div>
                         <div class="color-option" style="background-color: #c4b388" data-color="#c4b388" data-name="Khaki" title="Khaki"></div>
                         <div class="color-option" style="background-color: #EBCB90" data-color="#EBCB90" data-name="Beige" title="Beige"></div>
                         <div class="color-option" style="background-color: #654320" data-color="#654320" data-name="Brown" title="Brown"></div>
@@ -1220,7 +1249,7 @@ $is_free = ($plan === 'Free');
                         <div class="color-option" style="background-color: #8B5CF6" data-color="#8B5CF6" data-name="Purple" title="Purple"></div>
                         <div class="color-option" style="background-color: #EC4899" data-color="#EC4899" data-name="Pink" title="Pink"></div>
                         <div class="color-option" style="background-color: #3B82F6" data-color="#3B82F6" data-name="Blue" title="Blue"></div>
-                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy" title="Navy"></div>
+                        <div class="color-option" style="background-color: #123458" data-color="#123458" data-name="Navy Blue" title="Navy Blue"></div>
                         <div class="color-option" style="background-color: #E62727" data-color="#E62727" data-name="Red" title="Red"></div>
                         <div class="color-option" style="background-color: #660B05" data-color="#660B05" data-name="Maroon" title="Maroon"></div>
                     </div>

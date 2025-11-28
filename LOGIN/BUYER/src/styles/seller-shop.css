@@ -45,17 +45,19 @@ body {
     background: white;
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    overflow: hidden;
+    overflow: visible;
     border: 1px solid #f0f0f0;
     display: flex;
     flex-direction: column;
     height: 100%;
+    position: relative;
 }
 
 .product-card:hover {
     transform: translateY(-8px);
     box-shadow: 0 12px 24px rgba(139, 90, 60, 0.15);
     border-color: #d4a574;
+    z-index: 1;
 }
 
 /* Product Image Container */
@@ -65,6 +67,7 @@ body {
     height: 280px;
     background: #fafafa;
     overflow: hidden;
+    border-radius: 12px 12px 0 0;
 }
 
 .product-card .relative img {
@@ -79,7 +82,7 @@ body {
 }
 
 /* Badge Styling - Sale Badge */
-.product-card .absolute.top-2.left-2 {
+/* .product-card .absolute.top-2.left-2 {
     background: linear-gradient(135deg, #ff4444, #cc0000);
     color: white;
     padding: 6px 12px;
@@ -89,6 +92,93 @@ body {
     box-shadow: 0 2px 8px rgba(255, 68, 68, 0.3);
     letter-spacing: 0.5px;
     z-index: 10;
+} */
+
+/*  SALE BANNER*/
+/* .sale-banner {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: #e74c3c;
+    color: #fff;
+    font-size: 0.65rem;  
+    font-weight: bold;
+    padding: 4px 8px;    
+    border-radius: 4px;
+    z-index: 35;
+    pointer-events: none;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    box-shadow: 0 2px 6px rgba(231, 76, 60, 0.4);
+    white-space: nowrap;
+} */
+
+/* Sale Badge - Next to Product Name */
+.product-name-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    min-height: 50px;
+}
+
+.product-name-with-sale {
+    flex: 1;
+    font-size: 18px;
+    font-weight: 700;
+    color: #1a1a1a;
+    line-height: 1.4;
+    display: -webkit-box;
+    /* -webkit-line-clamp: 2; */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.sale-tag-inline {
+    background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(231, 76, 60, 0.3);
+    animation: badgePulse 2s ease-in-out infinite;
+}
+
+@keyframes badgePulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1. 05);
+    }
+}
+
+/* Remove the old bottom sale banner */
+.sale-banner {
+    display: none;
+}
+
+
+/* SOLD OUT BADGE - */
+.sold-out-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: #6b7280;
+    color: white;
+    padding: 6px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(107, 114, 128, 0.3);
+    letter-spacing: 0.5px;
+    z-index: 20;
+    pointer-events: none;
+    text-transform: uppercase;
 }
 
 /* Low Stock Badge */
@@ -544,6 +634,8 @@ select:active {
   animation: fadeIn 0.3s ease-out;
 }
 
+
+
 /* FOR THE POP UP */
 .modal {
   display: none;
@@ -744,6 +836,40 @@ select:active {
 /* ========================================
    RIGHT SIDE - PRODUCT DETAILS
    ======================================== */
+
+/* NEW BADGE - Right Side, Below Fire Badge */
+/* .new-badge {
+    position: absolute;
+    top: 97%;
+    right: 8px;
+    transform: translateY(-50%);
+    background: linear-gradient(135deg, #dc1d53 0%, #da2540 100%);
+    color: white;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+    border-radius: 4px;
+    z-index: 20;
+    box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
+    animation: newBadgePulse 2s ease-in-out infinite;
+    letter-spacing: 0.5px;
+    pointer-events: none;
+} */
+
+/* Pulse animation for NEW badge */
+/* @keyframes newBadgePulse {
+    0%, 100% {
+        transform: translateY(-50%) scale(1);
+        box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
+    }
+    50% {
+        transform: translateY(-50%) scale(1. 05);
+        box-shadow: 0 4px 8px rgba(59, 130, 246, 0.5);
+    }
+} */
+
+  
 .product-details {
   flex: 1;
   padding: 30px;
@@ -2532,3 +2658,106 @@ select[name="barangay"]:focus,
 .product-card[data-is-sold-out="1"] img {
     filter: grayscale(100%);
 }
+
+/* -----------------------------
+    BADGE
+-------------------------------*/
+
+/* 🔥 Fire Badge Styles */
+.fire-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: linear-gradient(135deg, #e3d8d4 0%, #f7931e 100%);
+    color: white;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 2px 8px rgba(255, 107, 53, 0.4);
+    z-index: 30; /* ✅ INCREASED to 30 */
+    animation: firePulse 2s infinite;
+    pointer-events: none;
+}
+
+.fire-badge::before {
+    content: '🔥';
+    font-size: 14px;
+}
+
+@keyframes firePulse {
+    0%, 100% { 
+        transform: scale(1); 
+        box-shadow: 0 2px 8px rgba(255, 107, 53, 0.4);
+    }
+    50% { 
+        transform: scale(1.05); 
+        box-shadow: 0 4px 12px rgba(255, 107, 53, 0.6);
+    }
+}
+
+/* ⭐ MOST RATED BADGE - Clean & Simple */
+.most-rated-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: linear-gradient(135deg, #f6bf35, #f1ce90);
+    color: white;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+    border-radius: 4px;
+    z-index: 25;
+    box-shadow: 0 2px 4px rgba(251, 191, 36, 0.3);
+    letter-spacing: 0.5px;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.most-rated-badge::before {
+    content: '⭐';
+    font-size: 11px;
+}
+
+/* NEW BADGE - Clean & Simple */
+.new-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: #e74c3c;
+    color: white;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+    border-radius: 4px;
+    z-index: 24;
+    box-shadow: 0 2px 4px rgba(231, 76, 60, 0.3);
+    letter-spacing: 0.5px;
+    pointer-events: none;
+}
+
+/* NEW BADGE - Stacked Below Most Rated */
+.new-badge-stacked {
+    position: absolute;
+    top: 38px;
+    left: 8px;
+    background: #e74c3c;
+    color: white;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+    border-radius: 4px;
+    z-index: 24;
+    box-shadow: 0 2px 4px rgba(231, 76, 60, 0.3);
+    letter-spacing: 0.5px;
+    pointer-events: none;
+}
+
