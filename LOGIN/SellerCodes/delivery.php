@@ -37,11 +37,15 @@ if (strpos($profile_image, 'uploads/') === 0) {
 
 $profile_img_src = htmlspecialchars($profile_img_src);
 
-
 // ---- Status filter ----
 $status = isset($_GET['delivery_status']) ? $_GET['delivery_status'] : 'Pending';
 $validTransactions = ['gcash-delivery', 'cash-delivery'];
 $validPickup = ['gcash-pickup', 'cash-pickup'];
+
+// ---- Pagination Setup ----
+$records_per_page = 15; //page size
+$current_page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
+$offset = ($current_page - 1) * $records_per_page;
 
 // --- START OF CORRECTED PICKUP PAYMENT LOGIC ---
 $requested_method = $_GET['payment_method'] ?? null;
@@ -68,6 +72,30 @@ $cancelledResults = null;
 // --- DELIVERY-LIKE TAB LOGIC (Pending, In Transit, Delivered) ---
 if (in_array($status, ['Pending', 'In Transit', 'Delivered'])) {
     $placeholders = implode(',', array_fill(0, count($validTransactions), '?'));
+    
+    // Total records for pagination
+    $count_sql = "SELECT COUNT(DISTINCT d.delivery_id) as total
+                  FROM deliveries d
+                  JOIN checkout c ON c.checkout_id = d.checkout_id
+                  WHERE d.delivery_status = ?
+                    AND d.seller_id = ?
+                    AND c.payment_method IN ($placeholders)";
+    $count_stmt = $conn->prepare($count_sql);
+    $count_params = array_merge([$status, $seller_id], $validTransactions);
+    $count_types = 'si' . str_repeat('s', count($validTransactions));
+    $count_bind_names = [];
+    $count_bind_names[] = $count_types;
+    for ($i = 0; $i < count($count_params); $i++) {
+        $count_bind_name = 'c' . $i;
+        $$count_bind_name = $count_params[$i];
+        $count_bind_names[] = &$$count_bind_name;
+    }
+    call_user_func_array([$count_stmt, 'bind_param'], $count_bind_names);
+    $count_stmt->execute();
+    $total_records = $count_stmt->get_result()->fetch_assoc()['total'];
+    $total_pages = ceil($total_records / $records_per_page);
+    $count_stmt->close();
+    
     $sql = "SELECT 
                 d.delivery_id,
                 GROUP_CONCAT(CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity) SEPARATOR ', ') AS items_summary,
@@ -87,10 +115,11 @@ if (in_array($status, ['Pending', 'In Transit', 'Delivered'])) {
             WHERE d.delivery_status = ?
               AND d.seller_id = ?
               AND c.payment_method IN ($placeholders)
-            GROUP BY d.delivery_id";
+            GROUP BY d.delivery_id
+            LIMIT ? OFFSET ?";
     $stmt = $conn->prepare($sql);
-    $params = array_merge([$status, $seller_id], $validTransactions);
-    $types = 'si' . str_repeat('s', count($validTransactions));
+    $params = array_merge([$status, $seller_id], $validTransactions, [$records_per_page, $offset]);
+    $types = 'si' . str_repeat('s', count($validTransactions)) . 'ii';
     $bind_names = [];
     $bind_names[] = $types;
     for ($i = 0; $i < count($params); $i++) {
@@ -111,6 +140,29 @@ if ($status === 'Pickup Pending' || $status === 'Picked Up') {
     // Use the potentially filtered list $methods_to_check for the query
     $placeholders = implode(',', array_fill(0, count($methods_to_check), '?'));
 
+    // Total records pagination
+    $count_sql = "SELECT COUNT(DISTINCT d.delivery_id) as total
+                  FROM deliveries d
+                  JOIN checkout c ON c.checkout_id = d.checkout_id
+                  WHERE d.delivery_status = ?
+                    AND d.seller_id = ?
+                    AND c.payment_method IN ($placeholders)";
+    $count_stmt = $conn->prepare($count_sql);
+    $count_params = array_merge([$pickupStatus, $seller_id], $methods_to_check);
+    $count_types = 'si' . str_repeat('s', count($methods_to_check));
+    $count_bind_names = [];
+    $count_bind_names[] = $count_types;
+    for ($i = 0; $i < count($count_params); $i++) {
+        $count_bind_name = 'cp' . $i;
+        $$count_bind_name = $count_params[$i];
+        $count_bind_names[] = &$$count_bind_name;
+    }
+    call_user_func_array([$count_stmt, 'bind_param'], $count_bind_names);
+    $count_stmt->execute();
+    $total_records = $count_stmt->get_result()->fetch_assoc()['total'];
+    $total_pages = ceil($total_records / $records_per_page);
+    $count_stmt->close();
+
     $sql = "SELECT 
                 d.delivery_id,
                 GROUP_CONCAT(CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity) SEPARATOR ', ') AS items_summary,
@@ -129,11 +181,12 @@ if ($status === 'Pickup Pending' || $status === 'Picked Up') {
             WHERE d.delivery_status = ?
               AND d.seller_id = ?
               AND c.payment_method IN ($placeholders)
-            GROUP BY d.delivery_id";
+            GROUP BY d.delivery_id
+            LIMIT ? OFFSET ?";
     $stmt = $conn->prepare($sql);
     // Combine status, seller_id, and the methods to check
-    $params = array_merge([$pickupStatus, $seller_id], $methods_to_check);
-    $types = 'si' . str_repeat('s', count($methods_to_check));
+    $params = array_merge([$pickupStatus, $seller_id], $methods_to_check, [$records_per_page, $offset]);
+    $types = 'si' . str_repeat('s', count($methods_to_check)) . 'ii';
     $bind_names = [];
     $bind_names[] = $types;
     for ($i = 0; $i < count($params); $i++) {
@@ -151,6 +204,30 @@ if ($status === 'Pickup Pending' || $status === 'Picked Up') {
 if ($status === 'Cancelled') {
     $allPayments = array_merge($validTransactions, $validPickup);
     $placeholders = implode(',', array_fill(0, count($allPayments), '?'));
+    
+    // Count total records
+    $count_sql = "SELECT COUNT(DISTINCT d.delivery_id) as total
+                  FROM deliveries d
+                  JOIN checkout c ON c.checkout_id = d.checkout_id
+                  WHERE d.delivery_status = 'Cancelled'
+                    AND d.seller_id = ?
+                    AND c.payment_method IN ($placeholders)";
+    $count_stmt = $conn->prepare($count_sql);
+    $count_params = array_merge([$seller_id], $allPayments);
+    $count_types = 'i' . str_repeat('s', count($allPayments));
+    $count_bind_names = [];
+    $count_bind_names[] = $count_types;
+    for ($i = 0; $i < count($count_params); $i++) {
+        $count_bind_name = 'cc' . $i;
+        $$count_bind_name = $count_params[$i];
+        $count_bind_names[] = &$$count_bind_name;
+    }
+    call_user_func_array([$count_stmt, 'bind_param'], $count_bind_names);
+    $count_stmt->execute();
+    $total_records = $count_stmt->get_result()->fetch_assoc()['total'];
+    $total_pages = ceil($total_records / $records_per_page);
+    $count_stmt->close();
+    
     $sql = "SELECT 
                 d.delivery_id,
                 GROUP_CONCAT(CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity) SEPARATOR ', ') AS items_summary,
@@ -168,10 +245,11 @@ if ($status === 'Cancelled') {
             WHERE d.delivery_status = 'Cancelled'
               AND d.seller_id = ?
               AND c.payment_method IN ($placeholders)
-            GROUP BY d.delivery_id";
+            GROUP BY d.delivery_id
+            LIMIT ? OFFSET ?";
     $stmt = $conn->prepare($sql);
-    $params = array_merge([$seller_id], $allPayments);
-    $types = 'i' . str_repeat('s', count($allPayments));
+    $params = array_merge([$seller_id], $allPayments, [$records_per_page, $offset]);
+    $types = 'i' . str_repeat('s', count($allPayments)) . 'ii';
     $bind_names = [];
     $bind_names[] = $types;
     for ($i = 0; $i < count($params); $i++) {
@@ -760,6 +838,50 @@ $msgStmt->close();
                             ?>
                         </tbody>
                     </table>
+                    <!-- Pagination Controls -->
+                    <?php if (isset($total_pages) && $total_pages > 1): ?>
+                        <div class="pagination">
+                            <?php
+                            $query_params = $_GET;
+                            // Previous button
+                            if ($current_page > 1):
+                                $query_params['page'] = $current_page - 1;
+                                $prev_link = 'delivery.php?' . http_build_query($query_params);
+                            ?>
+                                <a href="<?= $prev_link ?>" class="pagination-btn">&laquo;</a>
+                            <?php else: ?>
+                                <span class="pagination-btn disabled">&laquo;</span>
+                            <?php endif; ?>       
+                            <?php
+                            // Calculate which pages to show (show 3 pages at a time)
+                            $pages_to_show = 3;
+                            $half_pages = floor($pages_to_show / 2);
+                            $start_page = max(1, $current_page - $half_pages);
+                            $end_page = min($total_pages, $start_page + $pages_to_show - 1);
+                            
+                            if ($end_page - $start_page < $pages_to_show - 1) {
+                                $start_page = max(1, $end_page - $pages_to_show + 1);
+                            }
+                            for ($i = $start_page; $i <= $end_page; $i++): 
+                                $query_params['page'] = $i;
+                            ?>
+                                <a href="delivery.php?<?= http_build_query($query_params) ?>" 
+                                   class="pagination-number <?= ($i == $current_page) ? 'active' : '' ?>">
+                                    <?= $i ?>
+                                </a>
+                            <?php endfor; ?>
+                            <!-- Next button -->
+                            <?php
+                            if ($current_page < $total_pages):
+                                $query_params['page'] = $current_page + 1;
+                                $next_link = 'delivery.php?' . http_build_query($query_params);
+                            ?>
+                                <a href="<?= $next_link ?>" class="pagination-btn">&raquo;</a>
+                            <?php else: ?>
+                                <span class="pagination-btn disabled">&raquo;</span>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </main>
