@@ -242,15 +242,16 @@ $is_free = ($plan === 'Free');
                                         $icon = 'fa-check-circle';
                                         break;
                                 }
+                                $orderId = !empty($notif['checkout_id']) ? $notif['checkout_id'] : null;
 
                                 // Extract order ID from notification message
-                                $orderId = null;
-                                if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
-                                    preg_match('/#(\d+)/', $notif['notif_message'], $matches);
-                                    if (isset($matches[1])) {
-                                        $orderId = $matches[1];
-                                    }
-                                }
+                                // $orderId = null;
+                                // if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
+                                //     preg_match('/#(\d+)/', $notif['notif_message'], $matches);
+                                //     if (isset($matches[1])) {
+                                //         $orderId = $matches[1];
+                                //     }
+                                // }
                     ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">
@@ -309,15 +310,7 @@ $is_free = ($plan === 'Free');
                                         $icon = 'fa-check-circle';
                                         break;
                                 }
-
-                                // Extract order ID from notification message
-                                $orderId = null;
-                                if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
-                                    preg_match('/#(\d+)/', $notif['notif_message'], $matches);
-                                    if (isset($matches[1])) {
-                                        $orderId = $matches[1];
-                                    }
-                                }
+                                $orderId = !empty($notif['checkout_id']) ? $notif['checkout_id'] : null;
                             ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">
@@ -376,15 +369,7 @@ $is_free = ($plan === 'Free');
                                         $icon = 'fa-check-circle';
                                         break;
                                 }
-
-                                // Extract order ID from notification message
-                                $orderId = null;
-                                if (in_array($notif['notif_type'], ['new_order', 'buyer_cancelled', 'order_received'])) {
-                                    preg_match('/#(\d+)/', $notif['notif_message'], $matches);
-                                    if (isset($matches[1])) {
-                                        $orderId = $matches[1];
-                                    }
-                                }
+                                $orderId = !empty($notif['checkout_id']) ? $notif['checkout_id'] : null;
                             ?>
                                 <div class="notif-card notif-<?php echo $notif['notif_type']; ?> <?php echo $notif['notif_status'] == 'unread' ? 'unread' : ''; ?>">
                                     <div class="notif-content">

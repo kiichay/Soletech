@@ -273,7 +273,7 @@ try {
         $checkResult = $checkBuyerNotif->get_result();
 
         if ($checkResult->num_rows == 0) {
-            $buyerMessage = "Thank you for your order #{$checkout_id}! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
+            $buyerMessage = "Thank you for your order! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
             $insertBuyerNotif = $conn->prepare("
                         INSERT INTO buyer_notifications 
                         (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 

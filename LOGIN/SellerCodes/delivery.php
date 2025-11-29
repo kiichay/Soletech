@@ -409,7 +409,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             $checkResult = $checkBuyerNotif->get_result();
 
                             if ($checkResult->num_rows == 0) {
-                                $buyerMessage = "Your order #" . $checkout_id . " is now in transit! It's on its way to you. Please keep your phone nearby for delivery updates.";
+                                $buyerMessage = "Your order #" . $checkout_id . " is now in transit! It's on its way to you. Please stay tuned for delivery updates.";
 
                                 $insertBuyerNotif = $conn->prepare("
                                     INSERT INTO buyer_notifications 
@@ -605,7 +605,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $checkNotif->close();
 
                     if (!$notifExists) {
-                        $buyerMessage = "Thank you for your order #{$checkout_id}! Please leave feedback.";
+                        $buyerMessage = "Thank you for your order! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
                         $insertNotif = $conn->prepare("
                     INSERT INTO buyer_notifications
                     (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at)

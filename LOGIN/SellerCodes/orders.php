@@ -95,18 +95,17 @@ try {
             ? "{$order['item_count']} items"
             : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
 
-        $notif_message = "NEW ORDER: Order #{$order['checkout_id']} with {$item_text} is waiting for your review. Please accept or decline.";
+        $notif_message = "NEW ORDER: {$item_text} is waiting for your review. Please accept or decline.";
 
-        // Check if notification already exists for this order (to avoid duplicates)
+        // Check checkout_id to avoid duplicates
         $checkNotifStmt = $conn->prepare("
             SELECT notif_id 
             FROM notifications 
             WHERE seller_id = ? 
-            AND notif_message LIKE ?
+            AND checkout_id = ?
             AND notif_type = ?
         ");
-        $searchPattern = "%Order #{$order['checkout_id']}%";
-        $checkNotifStmt->execute([$seller_Id, $searchPattern, $notif_type]);
+        $checkNotifStmt->execute([$seller_Id, $order['checkout_id'], $notif_type]);
 
         // Only create notification if none exists for this order
         if ($checkNotifStmt->rowCount() == 0) {
@@ -202,12 +201,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             UPDATE notifications 
                             SET notif_status = 'read' 
                             WHERE seller_id = ? 
+                            AND checkout_id = ? 
                             AND notif_type = 'new_order'
-                            AND notif_message LIKE ?
                             AND notif_status = 'unread'
                         ");
-                        $orderSearchPattern = "%Order #{$checkout_id}%";
-                        $updateOrderNotifStmt->execute([$seller_Id, $orderSearchPattern]);
+                        $updateOrderNotifStmt->execute([$seller_Id, $checkout_id]);
                     } catch (Exception $e) {
                         error_log("Order notification update error: " . $e->getMessage());
                     }
@@ -228,7 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
 
                             if ($checkBuyerNotif->rowCount() == 0) {
-                                $buyerMessage = "Great news! Your order #" . $checkout_id . " has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
+                                $buyerMessage = "Great news! Your order has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
 
                                 $insertBuyerNotif = $conn->prepare("    
                             INSERT INTO buyer_notifications 
@@ -276,7 +274,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
 
                         if ($checkBuyerNotif->rowCount() == 0) {
-                            $buyerMessage = "We're sorry, but your order #" . $checkout_id . " has been cancelled. Reason: " . $decline_reason . " If you have any questions, please contact support.";
+                            $buyerMessage = "We're sorry, but your order has been cancelled. Reason: " . $decline_reason . ". If you have any questions, please contact support.";
 
                             $insertBuyerNotif = $conn->prepare("
                                 INSERT INTO buyer_notifications 
@@ -402,7 +400,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             $notifExists = $checkBuyerNotif->fetch(PDO::FETCH_ASSOC);
 
                             if (!$notifExists) {
-                                $buyerMessage = "Your order #{$checkout_id} is being prepared for delivery! It will be in transit soon. Please keep your phone nearby for delivery updates.";
+                                $buyerMessage = "Your order is being prepared for delivery! It will be in transit soon. Please stay tuned for delivery updates.";
                                 $insertBuyerNotif = $conn->prepare("
                                     INSERT INTO buyer_notifications 
                                     (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
@@ -423,7 +421,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                             if (!$notifExists) {
                                 $pickupDate = $paymethod_date ? date('F j, Y', strtotime($paymethod_date)) : 'the scheduled date';
-                                $buyerMessage = "Your order #{$checkout_id} is ready for pickup! Please collect it by {$pickupDate}. Don't forget to bring a valid ID.";
+                                $buyerMessage = "Your order is ready for pickup! Please collect it by {$pickupDate}. Don't forget to bring a proof for identity.";
                                 $insertBuyerNotif = $conn->prepare("
                                     INSERT INTO buyer_notifications 
                                     (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 

@@ -43,8 +43,8 @@ try {
         $checkStmt->execute([$buyer_id, $order['checkout_id']]);
         
         if ($checkStmt->rowCount() == 0) {
-            $message = "Great news! Your order #" . $order['checkout_id'] . " has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
-            
+            $message = "Great news! Your order has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
+            // $message = "Great news! Your order #" . $order['checkout_id'] . " has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
             $insertStmt = $pdo->prepare("
                 INSERT INTO buyer_notifications 
                 (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
@@ -80,7 +80,7 @@ try {
             $checkStmt->execute([$buyer_id, $order['checkout_id']]);
             
             if ($checkStmt->rowCount() == 0) {
-                $message = "Your order #" . $order['checkout_id'] . " is being prepared for delivery! It will be in transit soon. Please keep your phone nearby for delivery updates.";
+                $message = "Your order is being prepared for delivery! It will be in transit soon. Please stay tuned for delivery updates.";
                 
                 $insertStmt = $pdo->prepare("
                     INSERT INTO buyer_notifications 
@@ -104,7 +104,7 @@ try {
             
             if ($checkStmt->rowCount() == 0) {
                 $pickupDate = $order['payMethod_date'] ? date('F j, Y', strtotime($order['payMethod_date'])) : 'the scheduled date';
-                $message = "Your order #" . $order['checkout_id'] . " is ready for pickup! Please collect it by " . $pickupDate . ". Don't forget to bring a proof for identity";
+                $message = "Your order is ready for pickup! Please collect it by " . $pickupDate . ". Don't forget to bring a proof for identity";
                 
                 $insertStmt = $pdo->prepare("
                     INSERT INTO buyer_notifications 
@@ -138,7 +138,7 @@ try {
         $checkStmt->execute([$buyer_id, $order['checkout_id']]);
         
         if ($checkStmt->rowCount() == 0) {
-            $message = "Thank you for your order #" . $order['checkout_id'] . "! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
+            $message = "Thank you for your order! We hope you love your purchase. Please take a moment to rate your experience and share your feedback.";
             
             $insertStmt = $pdo->prepare("
                 INSERT INTO buyer_notifications 
@@ -181,7 +181,7 @@ try {
             // }
             
             $reason = " Reason: " . $order['decline_reason'];
-            $message = "We're sorry, but your order #" . $order['checkout_id'] . " has been cancelled." . $reason . " If you have any questions, please contact the seller.";
+            $message = "We're sorry, but your order has been cancelled." . $reason . ". If you have any questions, please contact the seller.";
             
             $insertStmt = $pdo->prepare("
                 INSERT INTO buyer_notifications 

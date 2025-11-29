@@ -94,36 +94,30 @@ try {
     $pendingOrdersCheck = $checkOrdersStmt->fetchAll(PDO::FETCH_ASSOC);
 
     foreach ($pendingOrdersCheck as $order) {
-        $notif_type = 'new_order';
-        $item_text = $order['item_count'] > 1
-            ? "{$order['item_count']} items"
-            : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
-
-        $notif_message = "NEW ORDER: Order #{$order['checkout_id']} with {$item_text} is waiting for your review. Please accept or decline.";
-
-        // Check if notification already exists for this order (to avoid duplicates)
+        // Check if notification already exists for this checkout_id
         $checkNotifStmt = $pdo->prepare("
             SELECT notif_id 
             FROM notifications 
             WHERE seller_id = ? 
-            AND notif_message LIKE ?
-            AND notif_type = ?
+            AND checkout_id = ?
+            AND notif_type = 'new_order'
         ");
-        $searchPattern = "%Order #{$order['checkout_id']}%";
-        $checkNotifStmt->execute([$seller_Id, $searchPattern, $notif_type]);
+        $checkNotifStmt->execute([$seller_Id, $order['checkout_id']]);
 
         // Only create notification if none exists for this order
         if ($checkNotifStmt->rowCount() == 0) {
+            $item_text = $order['item_count'] > 1
+                ? "{$order['item_count']} items"
+                : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
+
+            $notif_message = "NEW ORDER: {$item_text} is waiting for your review. Please accept or decline.";
+
             $insertNotifStmt = $pdo->prepare("
                 INSERT INTO notifications 
-                (seller_id, shoe_id, notif_message, notif_type, notif_status, created_at) 
-                VALUES (?, NULL, ?, ?, 'unread', NOW())
+                (seller_id, shoe_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                VALUES (?, NULL, ?, ?, 'new_order', 'unread', NOW())
             ");
-            $insertNotifStmt->execute([
-                $seller_Id,
-                $notif_message,
-                $notif_type
-            ]);
+            $insertNotifStmt->execute([$seller_Id, $order['checkout_id'], $notif_message]);
             $notifications_created++;
         }
     }
@@ -148,39 +142,34 @@ try {
     $cancelledOrders = $checkCancelledStmt->fetchAll(PDO::FETCH_ASSOC);
 
     foreach ($cancelledOrders as $order) {
-        $buyer_name = trim(($order['BUYER_FIRSTNAME'] ?? '') . ' ' . ($order['BUYER_LASTNAME'] ?? ''));
-        $buyer_name = !empty($buyer_name) ? $buyer_name : 'A buyer';
-        
-        $item_text = $order['item_count'] > 1
-            ? "{$order['item_count']} items"
-            : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
-
-         $notif_message = "ORDER CANCELLED: A buyer cancelled Order #{$order['checkout_id']} ({$item_text}). Reason: {$order['cancel_reason']}";
-        // $notif_message = "ORDER CANCELLED: {$buyer_name} cancelled Order #{$order['checkout_id']} ({$item_text}). Reason: {$order['cancel_reason']}";
-
-        // Check if notification already exists (avoid duplicates)
+        // Check if notification already exists for this checkout_id
         $checkNotifStmt = $pdo->prepare("
             SELECT notif_id 
             FROM notifications 
             WHERE seller_id = ? 
-            AND notif_message LIKE ?
+            AND checkout_id = ?
             AND notif_type = 'buyer_cancelled'
         ");
-        $searchPattern = "%Order #{$order['checkout_id']}%";
-        $checkNotifStmt->execute([$seller_Id, $searchPattern]);
+        $checkNotifStmt->execute([$seller_Id, $order['checkout_id']]);
 
+        // Only create notification if none exists for this order
         if ($checkNotifStmt->rowCount() == 0) {
+            $item_text = $order['item_count'] > 1
+                ? "{$order['item_count']} items"
+                : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
+
+            $notif_message = "ORDER CANCELLED: A buyer cancelled an order ({$item_text}). Reason: {$order['cancel_reason']}";
+
             $insertNotifStmt = $pdo->prepare("
                 INSERT INTO notifications 
-                (seller_id, shoe_id, notif_message, notif_type, notif_status, created_at) 
-                VALUES (?, NULL, ?, 'buyer_cancelled', 'unread', NOW())
+                (seller_id, shoe_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                VALUES (?, NULL, ?, ?, 'buyer_cancelled', 'unread', NOW())
             ");
-            $insertNotifStmt->execute([$seller_Id, $notif_message]);
+            $insertNotifStmt->execute([$seller_Id, $order['checkout_id'], $notif_message]);
             $notifications_created++;
         }
     }
 
-    // ===== CHECK FOR RECEIVED ORDERS =====
     // ===== CHECK FOR RECEIVED ORDERS =====
     $checkReceivedStmt = $pdo->prepare("
     SELECT DISTINCT c.checkout_id, c.updated_at,
@@ -199,30 +188,30 @@ try {
     $receivedOrders = $checkReceivedStmt->fetchAll(PDO::FETCH_ASSOC);
 
     foreach ($receivedOrders as $order) {
-        $item_text = $order['item_count'] > 1
-            ? "{$order['item_count']} items"
-            : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
-
-        $notif_message = "ORDER RECEIVED: A buyer has received {$item_text} from Order #{$order['checkout_id']}. Transaction completed successfully!";
-
+        // Check if notification already exists for this checkout_id
         $checkNotifStmt = $pdo->prepare("
-        SELECT notif_id 
-        FROM notifications 
-        WHERE seller_id = ? 
-        AND notif_message LIKE ?
-        AND notif_type = 'order_received'
-        AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
-    ");
-        $searchPattern = "%Order #{$order['checkout_id']}%";
-        $checkNotifStmt->execute([$seller_Id, $searchPattern]);
-
-        if ($checkNotifStmt->rowCount() == 0) {
-            $insertNotifStmt = $pdo->prepare("
-            INSERT INTO notifications 
-            (seller_id, shoe_id, notif_message, notif_type, notif_status, created_at) 
-            VALUES (?, NULL, ?, 'order_received', 'unread', NOW())
+            SELECT notif_id 
+            FROM notifications 
+            WHERE seller_id = ? 
+            AND checkout_id = ?
+            AND notif_type = 'order_received'
         ");
-            $insertNotifStmt->execute([$seller_Id, $notif_message]);
+        $checkNotifStmt->execute([$seller_Id, $order['checkout_id']]);
+
+        // Only create notification if none exists for this order
+        if ($checkNotifStmt->rowCount() == 0) {
+            $item_text = $order['item_count'] > 1
+                ? "{$order['item_count']} items"
+                : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
+
+            $notif_message = "ORDER RECEIVED: The buyer has received {$item_text}. Transaction completed successfully!";
+
+            $insertNotifStmt = $pdo->prepare("
+                INSERT INTO notifications 
+                (seller_id, shoe_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                VALUES (?, NULL, ?, ?, 'order_received', 'unread', NOW())
+            ");
+            $insertNotifStmt->execute([$seller_Id, $order['checkout_id'], $notif_message]);
             $notifications_created++;
         }
     }
