@@ -2363,6 +2363,14 @@ window.messageReorderSeller = function () {
     alert('Messaging feature coming soon!');
 };
 
+// Go back navigation 
+function goBackbutton() {
+  closeReceiptModal();
+  closeCancelModal();
+  closeRatingModal();
+  setTimeout(() => openCheckoutModal(currentOrderId), 300);
+}
+
 // Pre-fill previous order selections
 function prefillReorderSelections(reorderData) {
     console.log('📝 Pre-filling reorder data:', reorderData);

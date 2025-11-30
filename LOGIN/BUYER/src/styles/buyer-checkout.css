@@ -214,6 +214,17 @@
       border: 1px solid #c3e6cb;
     }
 
+/* Go back button to modals */
+.modal-header { display: flex; align-items: center; gap: 12px; }
+.modal-back-btn {
+  background: none; border: none; font-size: 35px; 
+  color: #8B4513; cursor: pointer; padding: 0;
+  transition: transform 0.2s;
+}
+.modal-back-btn:hover { transform: translateX(-3px); }
+.modal-title { flex: 1; margin: 0; }
+.close-btn { margin-left: auto; }
+
     /* Decline reason styling */
 .product-detail-item.decline-reason {
     background-color: #fff3cd;

@@ -82,10 +82,11 @@ include './sidebar.php';
     <div id="cancelModal" class="modal cancel-modal">
         <div class="modal-content">
             <div class="modal-header">
+              <button class="modal-back-btn" onclick="goBackbutton()" title="Back">←</button>
                 <h3 class="cancel-modal-title">
-                    <svg class="cancel-icon" fill="currentColor" viewBox="0 0 20 20">
+                    <!-- <svg class="cancel-icon" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
-                    </svg>
+                    </svg> -->
                     Cancel Order
                 </h3>
                 <button class="close-btn" onclick="closeCancelModal()">&times;</button>
@@ -110,17 +111,6 @@ include './sidebar.php';
                             <input type="radio" name="cancel_reason" value="Seller is not responsive to my inquiries">
                             <span class="cancel-reason-text">Seller is not responsive to my inquiries</span>
                         </label>
-                        
-                        <!-- <label class="cancel-reason-option">
-                            <input type="radio" name="cancel_reason" value="Found better price elsewhere">
-                            <span class="cancel-reason-text">Found better price elsewhere</span>
-                        </label>
-                        
-                        <label class="cancel-reason-option">
-                            <input type="radio" name="cancel_reason" value="Changed my mind">
-                            <span class="cancel-reason-text">Changed my mind</span>
-                        </label> -->
-                        
                         <label class="cancel-reason-option">
                             <input type="radio" name="cancel_reason" value="Others">
                             <span class="cancel-reason-text">Others</span>
@@ -141,6 +131,7 @@ include './sidebar.php';
 <div id="ratingModal" class="modal">
   <div class="modal-content">
     <div class="modal-header">
+      <button class="modal-back-btn" onclick="goBackbutton()" title="Back">←</button>
       <h3 class="modal-title">Rate Your Order</h3>
       <button class="close-btn" onclick="closeRatingModal()">&times;</button>
     </div>
@@ -195,6 +186,7 @@ include './sidebar.php';
     <div class="modal-content receipt-modal-content">
       <div class="modal-header">
         <h3 class="modal-title">
+          <button class="modal-back-btn" onclick="goBackbutton()" title="Back">←</button>
           <span style="color: #28a745; margin-right: 8px;"></span>
           Receipt & Proof of Order
         </h3>
