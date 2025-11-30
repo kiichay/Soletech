@@ -360,88 +360,121 @@ function renderOrderModal(order) {
 
     modalTitle.textContent = `Order #${order.checkout_id}`;
 
-    let modalContent = `
-        <div class="order-info-section">
-            <div class="buyer-info">
-                <h4>Buyer Information</h4>
-                <div class="info-grid">
-                    <div class="info-item">
-                        <span class="info-label">Name:</span>
-                        <span class="info-value">${order.full_name || ''}</span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">Email:</span>
-                        <span class="info-value">${order.email || 'N/A'}</span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">Contact:</span>
-                        <span class="info-value">${order.phone_number || order.buyer_contact || 'N/A'}</span>
-                    </div>
-                    <div class="info-item">
-                        <a href="/LOGIN/SellerCodes/start_chat.php?buyer_id=${order.buyer_id}" class="chat-link">
-                            💬 Message Buyer
-                        </a>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="delivery-info">
-                <h4>Order Information</h4>
-                <div class="info-grid">
-                    <div class="info-item">
-                        <span class="info-label">Pay Method:</span>
-                        <span class="info-value">${(order.payment_method || '').toUpperCase()}</span>
-                    </div>
-                    <div class="info-item payMethod-date-section">
-                        <span class="info-label">To get by:</span>
-                        <span class="info-value payMethod-date-display">
-                            ${order.payMethod_date ? formatPayMethodDate(order.payMethod_date) : 'Not set'}
-                            ${order.status.toLowerCase() === 'pending' ? `
-                                <button class="edit-date-btn" onclick="openDatePicker('${order.checkout_id}', '${order.payMethod_date || ''}')">
-                                    <i class="fas fa-calendar"></i>
-                                </button>
-                            ` : ''}
-                        </span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">Order Date:</span>
-                        <span class="info-value">${new Date(order.created_at).toLocaleString()}</span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">Address:</span>
-                        <span class="info-value">
-                            ${order.street_address || ''}, ${order.barangay || ''}, 
-                            ${order.city || ''}, ${order.province || ''}, 
-                            ${order.region || ''} ${order.postal_code || ''}
-                        </span>
-                    </div>
+// Check if buyer used a Pay Later coupon
+const hasPayLater = order.applied_coupons?.some(c => c.is_pay_later);
 
-                    <!-- ✅ FIXED: Shipping Fee -->
-                    <div class="info-item">
-                        <span class="info-label">Shipping Fee:</span>
-                        ${
-        order.status.toLowerCase() === 'pending' &&
-            (order.payment_method.toLowerCase() !== 'gcash-pickup' &&
-                order.payment_method.toLowerCase() !== 'cash-pickup')
-            ? `
-                                <input type="number" id="shippingFeeInput"
-                                    value="${order.shipping_fee || 0}"
-                                    min="0"
-                                    step="0.01"
-                                    onchange="updateShippingFee('${order.checkout_id}', this.value)"
-                                    style="width:100px; padding:3px; border:1px solid #ccc; border-radius:5px;">
-                            `
-            : `
-                                <span class="info-value">
-                                    ₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </span>
-                            `
-        }
-                    </div>
-                </div>
+let modalContent = `
+<div class="order-info-section">
+    <div class="buyer-info">
+        <h4>Buyer Information</h4>
+        <div class="info-grid">
+            <div class="info-item">
+                <span class="info-label">Name:</span>
+                <span class="info-value">${order.full_name || ''}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Email:</span>
+                <span class="info-value">${order.email || 'N/A'}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Contact:</span>
+                <span class="info-value">${order.phone_number || order.buyer_contact || 'N/A'}</span>
+            </div>
+            <div class="info-item">
+                <a href="/LOGIN/SellerCodes/start_chat.php?buyer_id=${order.buyer_id}" class="chat-link">
+                    💬 Message Buyer
+                </a>
             </div>
         </div>
-    `;
+    </div>
+
+    <div class="delivery-info">
+        <h4>Order Information</h4>
+        <div class="info-grid" style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between;">
+            
+            <!-- Left Column -->
+            <div style="flex: 1; min-width: 250px;">
+                <div class="info-item">
+                    <span class="info-label">Pay Method:</span>
+                    <span class="info-value">${(order.payment_method || '').toUpperCase()}</span>
+                </div>
+
+                <!-- To Get By -->
+                <div class="info-item payMethod-date-section">
+                    <span class="info-label">To get by:</span>
+                    <span class="info-value payMethod-date-display">
+                        ${order.payMethod_date ? formatPayMethodDate(order.payMethod_date) : 'Not set'}
+                        ${order.status.toLowerCase() === 'pending' ? `
+                            <button class="edit-date-btn" onclick="openDatePicker('${order.checkout_id}', '${order.payMethod_date || ''}')">
+                                <i class="fas fa-calendar"></i>
+                            </button>
+                        ` : ''}
+                    </span>
+                </div>
+
+                <div class="info-item">
+                    <span class="info-label">Order Date:</span>
+                    <span class="info-value">${new Date(order.created_at).toLocaleString()}</span>
+                </div>
+
+                <div class="info-item">
+                    <span class="info-label">Address:</span>
+                    <span class="info-value">
+                        ${order.street_address || ''}, ${order.barangay || ''}, 
+                        ${order.city || ''}, ${order.province || ''}, 
+                        ${order.region || ''} ${order.postal_code || ''}
+                    </span>
+                </div>
+
+                <!-- Shipping Fee -->
+                <div class="info-item">
+                    <span class="info-label">Shipping Fee:</span>
+                    ${
+                        order.status.toLowerCase() === 'pending' &&
+                        (order.payment_method.toLowerCase() !== 'gcash-pickup' &&
+                        order.payment_method.toLowerCase() !== 'cash-pickup')
+                        ? `<input type="number" id="shippingFeeInput"
+                                  value="${order.shipping_fee || 0}"
+                                  min="0"
+                                  step="0.01"
+                                  onchange="updateShippingFee('${order.checkout_id}', this.value)"
+                                  style="width:100px; padding:3px; border:1px solid #ccc; border-radius:5px;">`
+                        : `<span class="info-value">
+                               ₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                           </span>`
+                    }
+                </div>
+            </div>
+
+            <!-- Right Column: To Pay By (Pay Later) -->
+            ${
+                hasPayLater ? `
+                <div style="flex: 1; min-width: 250px;">
+                    <!-- Reminder: Buyer used Pay Later coupon -->
+                    <div style="margin-bottom:5px; font-size:12px; color:#c57c00; font-style:italic;">
+                        Note: Buyer used a Pay Later coupon
+                    </div>
+                    <div class="info-item payLater-date-section">
+                        <span class="info-label">To Pay By:</span>
+                        <span class="info-value">
+                            ${
+                                order.status.toLowerCase() === 'pending'
+                                ? `<input type="date" id="payLaterDateInput"
+                                        value="${order.pay_later_date || ''}"
+                                        onchange="updatePayLaterDate('${order.checkout_id}', this.value)"
+                                        style="padding:3px; border:1px solid #ccc; border-radius:5px;">`
+                                : (order.pay_later_date ? formatPayMethodDate(order.pay_later_date) : 'Not set')
+                            }
+                        </span>
+                    </div>
+                </div>
+                ` : ''
+            }
+        </div>
+    </div>
+</div>
+`;
+
 
     // Add cancel/decline reason section for cancelled orders
     if (order.status.toLowerCase() === 'cancelled') {
@@ -792,6 +825,39 @@ function createDatePicker() {
     document.body.appendChild(datePicker);
     return datePicker;
 }
+
+function updatePayLaterDate(checkoutId, newDate) {
+    if (!newDate) return;
+
+    // Ensure order is pending
+    if (currentOrderData && currentOrderData.status.toLowerCase() !== 'pending') {
+        showNotification('Cannot update Pay Later date for non-pending orders', 'error');
+        return;
+    }
+
+    // Send AJAX request to update the date
+    fetch('update_pay_later_date.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ checkout_id: checkoutId, pay_later_date: newDate })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('Pay Later date updated successfully', 'success');
+            currentOrderData.pay_later_date = newDate;
+
+            // Optional: re-render modal
+        } else {
+            showNotification(data.message || 'Failed to update Pay Later date', 'error');
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        showNotification('Error updating Pay Later date', 'error');
+    });
+}
+
 
 // Open date picker - only for pending orders
 function openDatePicker(checkoutId, currentDate) {

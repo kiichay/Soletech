@@ -44,14 +44,14 @@
             color: #333;
         }
 
-        .close {
+        .closes {
             font-size: 28px;
             font-weight: bold;
             color: #999;
             cursor: pointer;
         }
 
-        .close:hover {
+        .closes:hover {
             color: #333;
         }
 
@@ -277,7 +277,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2>Coupon Management</h2>
-                <span class="close">&times;</span>
+                <span class="closes">&times;</span>
             </div>
 
             <div class="tab-buttons">
@@ -304,7 +304,7 @@
                             <label for="couponType">Coupon Type *</label>
                             <select id="couponType" required>
                                 <option value="">Select Type</option>
-                                <option value="shipping_discount">Shipping Discount</option>
+                                <!-- <option value="shipping_discount">Shipping Discount</option> -->
                                 <option value="pay_later">Pay Later</option>
                                 <option value="item_discount">Item Discount</option>
                             </select>
@@ -426,7 +426,7 @@
         // Initialize modal
         function initCouponModal() {
             const modal = document.getElementById('couponModal');
-            const closeBtn = document.querySelector('.close');
+            const closeBtn = document.querySelector('.closes');
 
             // Tab switching
             document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -479,12 +479,24 @@
             e.preventDefault();
             const msgEl = document.getElementById('createMessage');
 
+            // Get form values
+            let coupon_type = document.getElementById('couponType').value;
+            let discount_value = document.getElementById('discountValue').value;
+            let discount_unit = document.getElementById('discountUnit').value;
+            let max_uses = document.getElementById('maxUses').value;
+            let expiry_date = document.getElementById('expiryDate').value || null;
+
+            // Force pay_later to use FIXED amount (₱)
+            if (coupon_type === 'pay_later') {
+                discount_unit = 'fixed';
+            }
+
             const formData = {
-                coupon_type: document.getElementById('couponType').value,
-                discount_value: document.getElementById('discountValue').value,
-                discount_unit: document.getElementById('discountUnit').value,
-                max_uses: document.getElementById('maxUses').value,
-                expiry_date: document.getElementById('expiryDate').value || null
+                coupon_type: coupon_type,
+                discount_value: discount_value,
+                discount_unit: discount_unit,
+                max_uses: max_uses,
+                expiry_date: expiry_date
             };
 
             try {

@@ -9,7 +9,7 @@ if (!isset($_SESSION['user_id'])) {
 $seller_id = $_SESSION['user_id'];
 
 $servername = "localhost";
-$username = "root";
+$username = "root"; 
 $password = "1234";
 $dbname = "capstone";
 
@@ -34,7 +34,7 @@ $sql = "
         lc.points
     FROM loyal_customers lc
     JOIN buyer b ON lc.buyer_id = b.buyer_id
-    WHERE lc.seller_id = ?
+    WHERE lc.seller_id = ? AND lc.total_spent >= 10000
     ORDER BY lc.total_spent DESC
     LIMIT 10;
 ";

@@ -8,12 +8,6 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode(["error" => "Method not allowed"]);
-    exit;
-}
-
 $seller_id = $_SESSION['user_id'];
 $data = json_decode(file_get_contents('php://input'), true);
 

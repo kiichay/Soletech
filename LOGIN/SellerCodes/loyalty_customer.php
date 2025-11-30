@@ -5,6 +5,12 @@
     <span class="tooltiptext">Loyal Customer</span>
 </button>
 
+
+<button id="openPayLaterModal" class="price" title="Pay Later">
+    <span class="tooltiptext">Pay Later</span>
+</button>
+
+
 <!-- Loyalty Customers Modal -->
 <div id="loyalModal" class="modal">
     <div class="modal-content">
@@ -36,6 +42,32 @@
     </div>
 </div>
 
+
+<!-- Pay Later Modal -->
+<div id="payLaterModal" class="modal">
+    <div class="modal-content pay-later-modal">
+        <span class="close-pay-later">&times;</span>
+        <h2>Pay Later Tracking</h2>
+        <table id="payLaterTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Buyer Name</th>
+                    <th>Email</th>
+                    <th>Contact No.</th>
+                    <th>Order ID</th>
+                    <th>Total to Pay (₱)</th>
+                    <th>Created at</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
 <style>
     .fa-handshake-o {
         position: fixed;
@@ -47,6 +79,10 @@
         color: black;
         cursor: pointer;
         border: none;
+    }
+
+    .price::before {
+    content: "₱";
     }
 
     .fa-handshake-o:hover {
@@ -136,6 +172,111 @@
         background: #b8764a;
     }
 
+        #openPayLaterModal {
+        position: fixed;
+        bottom: 110px;
+        right: 30px;
+        font-size: 30px;
+        padding: 6px 25px 6px 25px;
+        border-radius: 30px;
+        background-color: #c58949ff;
+        cursor: pointer;
+        border: none;
+        transition: background-color 0.3s ease;
+    }
+
+    #openPayLaterModal:hover {
+        background-color: #b8764a;
+    }
+
+    #openPayLaterModal .tooltiptext {
+        visibility: hidden;
+        width: max-content;
+        background-color: #000;
+        color: #fff;
+        text-align: center;
+        padding: 4px 8px;
+        border-radius: 5px;
+        position: absolute;
+        bottom: 110%;
+        right: 0;
+        white-space: nowrap;
+        z-index: 1;
+        font-size: 14px;
+    }
+
+    #openPayLaterModal:hover .tooltiptext {
+        visibility: visible;
+    }
+
+    .pay-later-modal {
+        width: 85%;
+    }
+
+    #payLaterTable {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+
+    #payLaterTable th,
+    #payLaterTable td {
+        border: 1px solid #ddd;
+        padding: 10px;
+        text-align: center;
+    }
+
+    #payLaterTable th {
+        background-color: #e8f4f8;
+        font-weight: bold;
+    }
+
+    #payLaterTable tbody tr {
+        transition: background-color 0.2s ease;
+    }
+
+    #payLaterTable tbody tr:hover {
+        background-color: #f0f8ff;
+    }
+
+    /* Status styling for overdue items */
+    .status-pending {
+        background-color: #fffacd;
+        color: #856404;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-weight: 500;
+    }
+
+    .status-overdue {
+        background-color: #f8d7da;
+        color: #721c24;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-weight: 500;
+    }
+
+    .close-pay-later {
+        float: right;
+        font-size: 24px;
+        cursor: pointer;
+    }
+
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .modal-content {
+        animation: slideIn 0.3s ease;
+    }
+
     @keyframes fadeIn {
         from {
             opacity: 0;
@@ -147,43 +288,175 @@
 </style>
 
 <script>
-    document.getElementById('openLoyalModal').addEventListener('click', function() {
-        const modal = document.getElementById('loyalModal');
-        const tbody = document.querySelector('#loyalTable tbody');
-        tbody.innerHTML = "<tr><td colspan='10'>Loading...</td></tr>";
-        modal.style.display = "block";
+document.getElementById('openLoyalModal').addEventListener('click', function() {
+    const modal = document.getElementById('loyalModal');
+    const tbody = document.querySelector('#loyalTable tbody');
+    tbody.innerHTML = "<tr><td colspan='10'>Loading...</td></tr>";
+    modal.style.display = "block";
 
-        fetch('get_loyalty_customers.php')
+    fetch('get_loyalty_customers.php')
+        .then(res => res.json())
+        .then(data => {
+            tbody.innerHTML = "";
+            if (data.customers.length === 0) {
+                tbody.innerHTML = "<tr><td colspan='10'>No loyal customers yet.</td></tr>";
+                return;
+            }
+
+            data.customers.forEach((c, index) => {
+                // Format last purchase date
+                const lastPurchase = c.last_purchase_date
+                    ? new Date(c.last_purchase_date).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })
+                    : "-";
+
+                const row = `
+                    <tr>
+                      <td>${index + 1}</td>
+                      <td>${c.buyer_name}</td>
+                      <td>${c.buyer_email}</td>
+                      <td>${c.total_orders}</td>
+                      <td>${c.total_items_bought}</td>
+                      <td>₱${parseFloat(c.total_spent).toFixed(2)}</td>
+                      <td>${c.loyalty_level || '-'}</td>
+                      <td>${lastPurchase}</td>
+                      <td>${c.points || 0}</td>
+                      <td><button class="btn-coupon" onclick="assignQuickCoupon(${c.buyer_id})">Give Coupon</button></td>
+                    </tr>`;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        })
+        .catch(err => {
+            tbody.innerHTML = "<tr><td colspan='10'>Error loading data.</td></tr>";
+            console.error(err);
+        });
+});
+
+document.getElementById('openPayLaterModal').addEventListener('click', function () {
+    const modal = document.getElementById('payLaterModal');
+    const tbody = document.querySelector('#payLaterTable tbody');
+
+    tbody.innerHTML = "<tr><td colspan='10'>Loading...</td></tr>";
+    modal.style.display = "block";
+
+    fetchPayLaterData();
+
+    function fetchPayLaterData() {
+        fetch('get_pay_later.php')
             .then(res => res.json())
             .then(data => {
                 tbody.innerHTML = "";
-                if (data.customers.length === 0) {
-                    tbody.innerHTML = "<tr><td colspan='10'>No loyal customers yet.</td></tr>";
+
+                if (!data.customers || data.customers.length === 0) {
+                    tbody.innerHTML = "<tr><td colspan='10'>No pay later records.</td></tr>";
                     return;
                 }
 
-                data.customers.forEach((c, index) => {
+                // Map customers by unique email
+                const customerMap = {};
+
+                data.customers.forEach(c => {
+                    const key = `${c.buyer_email}-${c.checkout_id}`;
+                    if (!customerMap[key]) {
+                        customerMap[key] = {
+                            buyer_name: c.buyer_name,
+                            buyer_email: c.buyer_email,
+                            buyer_contactnumber: c.buyer_contactnumber,
+                            checkout_id: c.checkout_id,
+                            total_due: parseFloat(c.total_due) || 0,
+                            created_at: c.created_at,
+                            due_date: c.due_date ?? "—",
+                            status: c.status ?? "unpaid"
+                        };
+                    } else {
+                        customerMap[key].total_due += parseFloat(c.total_due) || 0;
+                    }
+                });
+
+                let index = 1;
+
+                Object.values(customerMap).forEach(c => {
+                    const isPaid = c.status.toLowerCase() === 'paid';
+
+                    // Format dates
+                    const createdAt = c.created_at && c.created_at !== "—"
+                        ? new Date(c.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })
+                        : "—";
+
+                    const dueDate = c.due_date && c.due_date !== "—"
+                        ? new Date(c.due_date).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })
+                        : "—";
+
                     const row = `
-            <tr>
-              <td>${index + 1}</td>
-              <td>${c.buyer_name}</td>
-              <td>${c.buyer_email}</td>
-              <td>${c.total_orders}</td>
-              <td>${c.total_items_bought}</td>
-              <td>₱${parseFloat(c.total_spent).toFixed(2)}</td>
-              <td>${c.loyalty_level || '-'}</td>
-              <td>${c.last_purchase_date || '-'}</td>
-              <td>${c.points || 0}</td>
-              <td><button class="btn-coupon" onclick="assignQuickCoupon(${c.buyer_id})">Give Coupon</button></td>
-            </tr>`;
+                        <tr>
+                            <td>${index++}</td>
+                            <td><strong>${c.buyer_name}</strong></td>
+                            <td>${c.buyer_email}</td>
+                            <td>${c.buyer_contactnumber}</td>
+                            <td>${c.checkout_id ?? "—"}</td>
+                            <td>₱${c.total_due.toFixed(2)}</td>
+                            <td>${createdAt}</td>
+                            <td>${dueDate}</td>
+                            <td class="${isPaid ? 'status-paid' : 'status-pending'}">${c.status}</td>
+                            <td>
+                                ${
+                                    !isPaid
+                                    ? `<button class="btn-action-pay" onclick="markAsPaid('${c.checkout_id}', '${c.buyer_email}')">Mark Paid</button>`
+                                    : `<span style="color:green;font-weight:600;">✔ Paid</span>`
+                                }
+                            </td>
+                        </tr>
+                    `;
                     tbody.insertAdjacentHTML('beforeend', row);
                 });
+
             })
             .catch(err => {
-                tbody.innerHTML = "<tr><td colspan='10'>Error loading data.</td></tr>";
+                tbody.innerHTML = "<tr><td colspan='9'>Error loading data.</td></tr>";
                 console.error(err);
             });
+    }
+
+    // Function to mark a record as paid
+    window.markAsPaid = function(checkoutId, buyerEmail) {
+        if (!confirm("Are you sure you want to mark this record as Paid?")) return;
+
+        fetch('update_pay_later_status.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ checkout_id: checkoutId, buyer_email: buyerEmail })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                showNotification('Payment status updated to Paid', 'success');
+                // Refresh the table
+                fetchPayLaterData();
+            } else {
+                showNotification(data.message || 'Failed to update status', 'error');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            showNotification('Error updating status', 'error');
+        });
+    };
+});
+
+
+     document.querySelector('.close-pay-later').addEventListener('click', function() {
+        document.getElementById('payLaterModal').style.display = "none";
     });
+
+    window.onclick = function(event) {
+        const loyalModal = document.getElementById('loyalModal');
+        const payLaterModal = document.getElementById('payLaterModal');
+        if (event.target === loyalModal) {
+            loyalModal.style.display = "none";
+        }
+        if (event.target === payLaterModal) {
+            payLaterModal.style.display = "none";
+        }
+    };
 
     function assignQuickCoupon(buyerId) {
         // Store the buyer ID and open coupon modal

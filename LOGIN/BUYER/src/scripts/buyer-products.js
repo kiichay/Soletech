@@ -2944,21 +2944,15 @@ async function loadCoupons() {
             if (data.coupons && data.coupons.length > 0) {
                 data.coupons.forEach(c => {
                     if (c.usable) {
-
                         const opt = document.createElement('option');
-
-                        // ID stays the same
                         opt.value = c.coupon_id;
-
-                        // ADD IMPORTANT DATASET FIELDS
                         opt.dataset.name = c.coupon_name;
                         opt.dataset.value = c.discount_value;
                         opt.dataset.unit = (c.discount_unit === 'percentage') ? '%' : '₱';
-                        opt.dataset.type = c.coupon_type;
+                        opt.dataset.type = c.coupon_type; // important
+                        opt.dataset.isPayLater = (c.coupon_type === 'pay_later') ? "1" : "0";
 
-                        // Visible label
                         opt.textContent = `${c.coupon_name} - ${c.discount_value}${opt.dataset.unit}`;
-
                         couponSelect.appendChild(opt);
                     }
                 });
@@ -3043,23 +3037,82 @@ function closeCheckoutModal(clearSource = false) {
     if (totalEl) totalEl.textContent = '₱0';
 }
 
-   function renderOrderedItems() {
+// Utility to round numbers to 2 decimals
+function round2(n) {
+    return Math.round(n * 100) / 100;
+}
+
+// -------------------------------
+// Validate Pay Later eligibility
+// -------------------------------
+function validatePayLaterEligibility(subtotal) {
+    const couponSelect = document.getElementById('Coupon');
+    if (!couponSelect) return;
+
+    [...couponSelect.options].forEach(opt => {
+        // Only for Pay Later coupons
+        if (opt.dataset.isPayLater === "1") {
+            const originalValue = Number(opt.dataset.value); // always use original value
+            if (subtotal > originalValue) {
+                opt.disabled = true;
+                opt.textContent = `${opt.dataset.name} - ₱${originalValue.toLocaleString()} (Cannot use)`;
+            } else {
+                opt.disabled = false;
+                opt.textContent = `${opt.dataset.name} - ₱${originalValue.toLocaleString()}`;
+            }
+        }
+    });
+}
+
+// -------------------------------
+// Coupon selection handler
+// -------------------------------
+document.getElementById('Coupon').addEventListener('change', (e) => {
+    const selectedOption = e.target.selectedOptions[0];
+    if (!selectedOption) return;
+
+    const isPayLater = selectedOption.dataset.isPayLater === "1";
+    const couponValue = Number(selectedOption.dataset.value);
+
+    // Prevent Pay Later if subtotal too high
+    if (isPayLater && window.currentSubtotal > couponValue) {
+        alert(`Cannot use Pay Later: total must be below ₱${couponValue.toLocaleString()}.`);
+        e.target.value = ""; // reset selection
+        return;
+    }
+
+    // Apply coupon
+    const coupon = {
+        code: selectedOption.dataset.name,
+        type: selectedOption.dataset.type,
+        value: couponValue,
+        isPayLater: isPayLater
+    };
+
+    window.appliedCoupons = window.appliedCoupons || [];
+    const existingIndex = window.appliedCoupons.findIndex(c => c.code === coupon.code);
+    if (existingIndex >= 0) window.appliedCoupons[existingIndex] = coupon;
+    else window.appliedCoupons.push(coupon);
+
+    renderOrderedItems(); // refresh totals and UI
+});
+
+// -------------------------------
+// Render items + totals
+// -------------------------------
+function renderOrderedItems() {
     const container = document.getElementById('orderedItems');
     if (!container) return;
 
     let itemsToRender = window.checkoutItems || checkoutItems || [];
     if (!itemsToRender || itemsToRender.length === 0) {
-        container.innerHTML = `<div style="text-align: center; color: #666; padding: 20px;"><p>No items selected for checkout</p></div>`;
+        container.innerHTML = `<div style="text-align:center;color:#666;padding:20px;"><p>No items selected for checkout</p></div>`;
         updateCheckoutTotals(0, 0, 0, 0, [], []);
         return;
     }
 
-    let grandSubtotal = 0;
-    let totalSaleDiscountAmount = 0;
-    let totalBulkDiscountAmount = 0;
-    let grandTotal = 0;
-    let discountDetails = [];
-    let html = '';
+    let grandSubtotal = 0, totalSaleDiscount = 0, totalBulkDiscount = 0, grandTotal = 0;
+    let discountDetails = [], html = '';
 
     itemsToRender.forEach(item => {
         const originalPrice = Number(item.original_price) || Number(item.product_price) || 0;
@@ -3067,34 +3120,33 @@ function closeCheckoutModal(clearSource = false) {
         const wholesaleDiscount = Number(item.wholesale_discount) || 0;
         const quantity = Number(item.quantity) || 1;
 
-        // Step 1: Subtotal
         const subtotal = originalPrice * quantity;
         grandSubtotal += subtotal;
 
-        // Step 2: Sale discount
-        let priceAfterSale = originalPrice * (1 - saleDiscount / 100);
+        // Sale & Bulk discounts
+        const priceAfterSale = originalPrice * (1 - saleDiscount / 100);
         const saleAmount = (originalPrice - priceAfterSale) * quantity;
-        totalSaleDiscountAmount += saleAmount;
+        totalSaleDiscount += saleAmount;
 
-        // Step 3: Wholesale discount
-        let priceAfterWholesale = priceAfterSale * (1 - wholesaleDiscount / 100);
+        const priceAfterWholesale = priceAfterSale * (1 - wholesaleDiscount / 100);
         const bulkAmount = (priceAfterSale - priceAfterWholesale) * quantity;
-        totalBulkDiscountAmount += bulkAmount;
+        totalBulkDiscount += bulkAmount;
 
-        // Step 4: Item total
         const itemTotal = priceAfterWholesale * quantity;
         grandTotal += itemTotal;
 
-        // Record per-item discount details
         if (saleDiscount > 0 || wholesaleDiscount > 0) {
             discountDetails.push({
                 productName: item.product_name,
                 saleDiscount,
                 wholesaleDiscount,
-                saleAmount: Math.round(saleAmount * 100) / 100,
-                bulkAmount: Math.round(bulkAmount * 100) / 100
+                saleAmount: round2(saleAmount),
+                bulkAmount: round2(bulkAmount)
             });
         }
+
+        // Current subtotal for Pay Later validation
+        window.currentSubtotal = grandSubtotal;
 
         // Extract color name
         let displayColorName = '';
@@ -3111,87 +3163,67 @@ function closeCheckoutModal(clearSource = false) {
         if (requestText) {
             const bgColor = item.is_custom_color ? '#f5e6d3' : '#f9f7f4';
             const label = item.is_custom_color ? '🎨 Custom Color' : 'Special Request';
-            specialRequestHtml = `
-                <div style="font-size: 11px; color: #8B4513; margin-top: 4px; font-style: italic; 
-                        background: ${bgColor}; padding: 4px 8px; border-radius: 4px;">
-                    ${label}: ${escapeHtml(requestText)}
-                </div>
-            `;
+            specialRequestHtml = `<div style="font-size:11px;color:#8B4513;margin-top:4px;font-style:italic;background:${bgColor};padding:4px 8px;border-radius:4px;">
+                ${label}: ${escapeHtml(requestText)}
+            </div>`;
         }
 
-        html += `
-            <div style="display: flex; padding: 16px; border-bottom: 1px solid #e0d0b8; 
-                    align-items: flex-start; gap: 12px; background: #faf8f5; 
-                    margin-bottom: 8px; border-radius: 4px;">
-                <img src="${escapeHtml(item.product_image || './images/placeholder.jpg')}" 
-                    alt="${escapeHtml(item.product_name)}"
-                    style="width: 70px; height: 70px; object-fit: cover; border-radius: 8px; border: 2px solid #d4a574;"
-                    onerror="this.src='./images/placeholder.jpg'">
-                <div style="flex: 1;">
-                    <div style="font-weight: 600; margin-bottom: 6px; color: #5d4037; font-size: 14px;">
-                        ${escapeHtml(item.product_name)}
-                    </div>
-                    <div style="font-size: 11px; color: #8B4513; margin-bottom: 4px;">
-                        <span style="background: #d4a574; color: white; padding: 2px 6px; 
-                                    border-radius: 10px; margin-right: 4px;">
-                            Size: ${escapeHtml(item.selected_size)}
-                        </span>
-                        <span style="background: #8B4513; color: white; padding: 2px 6px; 
-                                    border-radius: 10px;">
-                            ${escapeHtml(displayColorName)}
-                        </span>
-                    </div>
-                    <div style="font-size: 12px; color: #5d4037; margin-top: 6px;">
-                        <strong>Quantity:</strong> ${quantity}
-                    </div>
-                    ${specialRequestHtml}
+        html += `<div style="display:flex;padding:16px;border-bottom:1px solid #e0d0b8;align-items:flex-start;gap:12px;background:#faf8f5;margin-bottom:8px;border-radius:4px;">
+            <img src="${escapeHtml(item.product_image || './images/placeholder.jpg')}" alt="${escapeHtml(item.product_name)}"
+            style="width:70px;height:70px;object-fit:cover;border-radius:8px;border:2px solid #d4a574;" onerror="this.src='./images/placeholder.jpg'">
+            <div style="flex:1;">
+                <div style="font-weight:600;margin-bottom:6px;color:#5d4037;font-size:14px;">${escapeHtml(item.product_name)}</div>
+                <div style="font-size:11px;color:#8B4513;margin-bottom:4px;">
+                    <span style="background:#d4a574;color:white;padding:2px 6px;border-radius:10px;margin-right:4px;">Size: ${escapeHtml(item.selected_size)}</span>
+                    <span style="background:#8B4513;color:white;padding:2px 6px;border-radius:10px;">${escapeHtml(displayColorName)}</span>
                 </div>
-                <div style="font-weight: 700; font-size: 16px; color: #8B4513; text-align: right;">
-                    ₱${Math.round(originalPrice).toLocaleString()}
-                </div>
+                <div style="font-size:12px;color:#5d4037;margin-top:6px;"><strong>Quantity:</strong> ${quantity}</div>
+                ${specialRequestHtml}
             </div>
-        `;
+            <div style="font-weight:700;font-size:16px;color:#8B4513;text-align:right;">₱${Math.round(originalPrice).toLocaleString()}</div>
+        </div>`;
     });
 
     container.innerHTML = html;
 
-    // Step 5: Apply coupons
+    // -------------------------------
+    // Apply coupons
+    // -------------------------------
     let couponDiscounts = [];
     let totalCouponAmount = 0;
-    if (window.appliedCoupons && window.appliedCoupons.length > 0) {
+
+    if (window.appliedCoupons?.length) {
         window.appliedCoupons.forEach(coupon => {
             let amount = 0;
             if (coupon.type === 'percent') amount = grandTotal * (coupon.value / 100);
-            else if (coupon.type === 'fixed') amount = coupon.value;
+            else amount = coupon.value;
 
             amount = Math.min(amount, grandTotal);
             totalCouponAmount += amount;
 
             couponDiscounts.push({
                 name: coupon.code,
-                unit: coupon.type === 'percent' ? coupon.value + '%' : '₱' + coupon.value,
-                amount: Math.round(amount * 100) / 100
+                unit: coupon.type === 'percent' ? `${coupon.value}%` : `₱${coupon.value}`,
+                amount: round2(amount),
+                isPayLater: coupon.isPayLater
             });
         });
         grandTotal -= totalCouponAmount;
     }
 
-    // Round totals
-    grandSubtotal = Math.round(grandSubtotal * 100) / 100;
-    totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount * 100) / 100;
-    totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount * 100) / 100;
-    grandTotal = Math.round(grandTotal * 100) / 100;
+    // Validate Pay Later eligibility dynamically
+    validatePayLaterEligibility(grandSubtotal);
 
-    // Update totals
-    updateCheckoutTotals(
-        grandSubtotal,
-        totalSaleDiscountAmount,
-        totalBulkDiscountAmount,
-        grandTotal,
-        discountDetails,
-        couponDiscounts
-    );
+    // Round totals
+    grandSubtotal = round2(grandSubtotal);
+    totalSaleDiscount = round2(totalSaleDiscount);
+    totalBulkDiscount = round2(totalBulkDiscount);
+    grandTotal = round2(grandTotal);
+
+    // Update totals UI
+    updateCheckoutTotals(grandSubtotal, totalSaleDiscount, totalBulkDiscount, grandTotal, discountDetails, couponDiscounts);
 }
+
 
 function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails = [], couponDiscounts = []) {
     const subtotalEl = document.getElementById('checkoutSubtotal');
@@ -3518,217 +3550,233 @@ function hidePickupAddress() {
         updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails, couponDiscounts);
     }
 
-    async function placeOrder() {
-        const itemsToOrder = window.checkoutItems || checkoutItems || [];
+async function placeOrder() {
+    const itemsToOrder = window.checkoutItems || checkoutItems || [];
 
-        if (!itemsToOrder || itemsToOrder.length === 0) {
-            showToast('No items to checkout', 'error');
+    if (!itemsToOrder || itemsToOrder.length === 0) {
+        showToast('No items to checkout', 'error');
+        return;
+    }
+
+    const paymentSelect = document.getElementById('paymentMethod');
+    const finalPaymentMethod = paymentSelect?.value;
+
+    if (!finalPaymentMethod) {
+        showToast('Please select a payment and delivery method', 'warning');
+        paymentSelect?.focus();
+        return;
+    }
+
+    const buyerId = window.currentBuyerId || window.currentUserId || window.buyerId || 1;
+    const isDelivery = finalPaymentMethod.includes('delivery');
+
+    // -------------------------
+    // 1. HANDLE DELIVERY INFO
+    // -------------------------
+    let fullName = '', phoneNumber = '', region = '', province = '', city = '', barangay = '', streetAddress = '';
+
+    if (isDelivery) {
+        fullName = document.getElementById('fullName')?.value?.trim();
+        phoneNumber = document.getElementById('phoneNumber')?.value?.trim();
+        region = document.getElementById('region')?.selectedOptions[0]?.text?.trim();
+        province = document.getElementById('province')?.selectedOptions[0]?.text?.trim();
+        city = document.getElementById('city')?.selectedOptions[0]?.text?.trim();
+        barangay = document.getElementById('barangay')?.selectedOptions[0]?.text?.trim();
+        streetAddress = document.querySelector('input[name="street_address"]')?.value?.trim();
+
+        const missingFields = [];
+        if (!fullName) missingFields.push('Full Name');
+        if (!phoneNumber) missingFields.push('Phone Number');
+        if (!region || region === 'Select Region') missingFields.push('Region');
+        if (!province || province === 'Select Province') missingFields.push('Province');
+        if (!city || city === 'Select City') missingFields.push('City');
+        if (!barangay || barangay === 'Select Barangay') missingFields.push('Barangay');
+        if (!streetAddress) missingFields.push('Street Address');
+
+        if (missingFields.length > 0) {
+            showToast(`Please fill in: ${missingFields.join(', ')}`, 'warning');
             return;
         }
 
-        const paymentSelect = document.getElementById('paymentMethod');
-        const finalPaymentMethod = paymentSelect?.value;
-
-        if (!finalPaymentMethod) {
-            showToast('Please select a payment and delivery method', 'warning');
-            paymentSelect?.focus();
+        if (phoneNumber.length !== 11 || !isValidPhilippineNumber(phoneNumber)) {
+            showToast('Invalid Philippine phone number', 'error');
+            document.getElementById('phoneNumber')?.focus();
             return;
         }
+    }
 
-        const buyerId = window.currentBuyerId || window.currentUserId || window.buyerId || 1;
-        const isDelivery = finalPaymentMethod.includes('delivery');
+    // -------------------------
+    // 2. CALCULATE ORDER TOTAL
+    // -------------------------
+    let subtotal = 0, saleDiscountTotal = 0, bulkDiscountTotal = 0;
 
-        // -------------------------
-        // 1. HANDLE DELIVERY INFO
-        // -------------------------
-        let fullName = '', phoneNumber = '', region = '', province = '', city = '', barangay = '', streetAddress = '';
+    const orderItems = itemsToOrder.map(item => {
+        const originalPrice = parseFloat(item.original_price) || 0;
+        const saleDiscount = parseFloat(item.sale_discount) || 0;
+        const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
+        const quantity = parseInt(item.quantity) || 1;
 
-        if (isDelivery) {
-            fullName = document.getElementById('fullName')?.value?.trim();
-            phoneNumber = document.getElementById('phoneNumber')?.value?.trim();
-            region = document.getElementById('region')?.selectedOptions[0]?.text?.trim();
-            province = document.getElementById('province')?.selectedOptions[0]?.text?.trim();
-            city = document.getElementById('city')?.selectedOptions[0]?.text?.trim();
-            barangay = document.getElementById('barangay')?.selectedOptions[0]?.text?.trim();
-            streetAddress = document.querySelector('input[name="street_address"]')?.value?.trim();
+        const priceAfterSale = originalPrice * (1 - saleDiscount / 100);
+        const saleAmount = (originalPrice - priceAfterSale) * quantity;
 
-            const missingFields = [];
-            if (!fullName) missingFields.push('Full Name');
-            if (!phoneNumber) missingFields.push('Phone Number');
-            if (!region || region === 'Select Region') missingFields.push('Region');
-            if (!province || province === 'Select Province') missingFields.push('Province');
-            if (!city || city === 'Select City') missingFields.push('City');
-            if (!barangay || barangay === 'Select Barangay') missingFields.push('Barangay');
-            if (!streetAddress) missingFields.push('Street Address');
+        const priceAfterWholesale = priceAfterSale * (1 - wholesaleDiscount / 100);
+        const bulkAmount = (priceAfterSale - priceAfterWholesale) * quantity;
 
-            if (missingFields.length > 0) {
-                showToast(`Please fill in: ${missingFields.join(', ')}`, 'warning');
-                return;
-            }
+        subtotal += originalPrice * quantity;
+        saleDiscountTotal += saleAmount;
+        bulkDiscountTotal += bulkAmount;
 
-            if (phoneNumber.length !== 11 || !isValidPhilippineNumber(phoneNumber)) {
-                showToast('Invalid Philippine phone number', 'error');
-                document.getElementById('phoneNumber')?.focus();
-                return;
-            }
-        }
+        return {
+            product_id: parseInt(item.product_id || item.shoe_id) || 0,
+            product_name: item.product_name || '',
+            product_price: Math.round(priceAfterSale * 100) / 100,
+            quantity,
+            selected_size: item.selected_size || '',
+            selected_color: item.selected_color || '',
+            is_custom_color: item.is_custom_color ? 1 : 0,
+            custom_color_details: item.custom_color_details || '',
+            general_customization: item.general_customization || '',
+            cart_item_id: item.cart_item_id && !item.cart_item_id.toString().startsWith('buynow_')
+                ? parseInt(item.cart_item_id) : null,
+            item_subtotal: Math.round(priceAfterWholesale * quantity * 100) / 100,
+            sale_discount_percent: saleDiscount,
+            wholesale_discount_percent: wholesaleDiscount,
+            sale_discount_amount: Math.round(saleAmount * 100) / 100,
+            wholesale_discount_amount: Math.round(bulkAmount * 100) / 100
+        };
+    });
 
-        // -------------------------
-        // 2. CALCULATE SUBTOTAL, SALE & WHOLESALE DISCOUNTS PER ITEM
-        // -------------------------
-        let subtotal = 0, saleDiscountTotal = 0, bulkDiscountTotal = 0;
+    subtotal = Math.round(subtotal * 100) / 100;
+    saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
+    bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
 
-        const orderItems = itemsToOrder.map(item => {
-            const originalPrice = parseFloat(item.original_price) || 0;
-            const saleDiscount = parseFloat(item.sale_discount) || 0;
-            const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
-            const quantity = parseInt(item.quantity) || 1;
+    // -------------------------
+    // 3. HANDLE COUPON (INCLUDING PAY LATER)
+    // -------------------------
+    const couponSelect = document.getElementById('Coupon');
+    const selectedOption = couponSelect?.selectedOptions[0];
 
-            // Sale discount per unit
-            const priceAfterSale = originalPrice * (1 - saleDiscount / 100);
-            const saleAmount = (originalPrice - priceAfterSale) * quantity;
+    let couponDiscount = 0, appliedCoupon = null;
+    let discountBase = orderItems.reduce((sum, item) => sum + item.item_subtotal, 0);
 
-            // Wholesale discount per unit
-            const priceAfterWholesale = priceAfterSale * (1 - wholesaleDiscount / 100);
-            const bulkAmount = (priceAfterSale - priceAfterWholesale) * quantity;
+    if (selectedOption && selectedOption.value) {
+        const name = selectedOption.dataset.name;
+        const value = parseFloat(selectedOption.dataset.value);
+        const unit = selectedOption.dataset.unit;
+        const type = selectedOption.dataset.type; // 'item_discount' or 'pay_later'
 
-            subtotal += originalPrice * quantity;
-            saleDiscountTotal += saleAmount;
-            bulkDiscountTotal += bulkAmount;
+        if (type === "item_discount") {
+            if (unit === "%") couponDiscount = discountBase * (value / 100);
+            else couponDiscount = value;
 
-            return {
-                product_id: parseInt(item.product_id || item.shoe_id) || 0,
-                product_name: item.product_name || '',
-                product_price: Math.round(priceAfterSale * 100) / 100, // unit price after SALE
-                quantity,
-                selected_size: item.selected_size || '',
-                selected_color: item.selected_color || '',
-                is_custom_color: item.is_custom_color ? 1 : 0,
-                custom_color_details: item.custom_color_details || '',
-                general_customization: item.general_customization || '',
-                cart_item_id: item.cart_item_id && !item.cart_item_id.toString().startsWith('buynow_')
-                    ? parseInt(item.cart_item_id) : null,
-                item_subtotal: Math.round(priceAfterWholesale * quantity * 100) / 100, // total after sale + wholesale
-                sale_discount_percent: saleDiscount,
-                wholesale_discount_percent: wholesaleDiscount,
-                sale_discount_amount: Math.round(saleAmount * 100) / 100,
-                wholesale_discount_amount: Math.round(bulkAmount * 100) / 100
+            couponDiscount = Math.min(couponDiscount, discountBase);
+            couponDiscount = Math.round(couponDiscount * 100) / 100;
+
+            appliedCoupon = {
+                coupon_id: parseInt(selectedOption.value),
+                coupon_name: name,
+                discount_value: value,
+                discount_unit: unit,
+                discount_amount: couponDiscount,
+                type: "item_discount"
             };
-        });
+        } else if (type === "pay_later") {
+            // Pay Later coupon: not applied to total, just record
+            appliedCoupon = {
+                coupon_id: parseInt(selectedOption.value),
+                coupon_name: name,
+                discount_value: value,
+                discount_unit: unit,
+                discount_amount: 0, // does not reduce total
+                type: "pay_later"
+            };
 
-        subtotal = Math.round(subtotal * 100) / 100;
-        saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
-        bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
-
-        // -------------------------
-        // 3. APPLY ORDER-WIDE COUPON AFTER SALE + WHOLESALE
-        // -------------------------
-        const couponSelect = document.getElementById('Coupon');
-        const selectedOption = couponSelect?.selectedOptions[0];
-
-        let couponDiscount = 0, appliedCoupon = null;
-        let discountBase = orderItems.reduce((sum, item) => sum + item.item_subtotal, 0);
-
-        if (selectedOption && selectedOption.value) {
-            const name = selectedOption.dataset.name;
-            const value = parseFloat(selectedOption.dataset.value);
-            const unit = selectedOption.dataset.unit;
-            const type = selectedOption.dataset.type;
-
-            if (type === "item_discount") {
-                if (unit === "%") couponDiscount = discountBase * (value / 100);
-                else couponDiscount = value;
-
-                if (couponDiscount > discountBase) couponDiscount = discountBase;
-                couponDiscount = Math.round(couponDiscount * 100) / 100;
-
-                appliedCoupon = {
-                    coupon_id: parseInt(selectedOption.value),
-                    coupon_name: name,
-                    discount_value: value,
-                    discount_unit: unit,
-                    discount_amount: couponDiscount
-                };
-            }
-        }
-
-        const finalTotal = Math.round((discountBase - couponDiscount) * 100) / 100;
-
-        // -------------------------
-        // 4. SAVE DELIVERY ADDRESS IF NEEDED
-        // -------------------------
-        if (isDelivery) saveAddress();
-
-        // -------------------------
-        // 5. SEND ORDER TO BACKEND
-        // -------------------------
-        const placeOrderBtn = document.getElementById('btnPlaceOrder');
-        const originalText = placeOrderBtn?.textContent || '';
-        if (placeOrderBtn) {
-            placeOrderBtn.disabled = true;
-            placeOrderBtn.textContent = 'Placing Order...';
-        }
-
-        try {
-            const res = await fetch('./Backend/checkout-process.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'place_order',
-                    buyer_id: buyerId,
-                    full_name: isDelivery ? fullName : '',
-                    phone_number: isDelivery ? phoneNumber : '',
-                    region: isDelivery ? region : '',
-                    province: isDelivery ? province : '',
-                    city: isDelivery ? city : '',
-                    barangay: isDelivery ? barangay : '',
-                    street_address: isDelivery ? streetAddress : '',
-                    payment_method: finalPaymentMethod,
-                    subtotal,
-                    sale_discount: saleDiscountTotal,
-                    bulk_discount: bulkDiscountTotal,
-                    coupon_discount: couponDiscount,
-                    total: finalTotal,
-                    applied_coupon: appliedCoupon,
-                    order_items: orderItems
-                })
-            });
-
-            const data = await res.json();
-            if (!data.success) throw new Error(data.message || 'Failed to place order');
-
-            const orderId = data.checkout_id;
-            showToast('Order placed successfully!', 'success');
-
-            if (appliedCoupon && appliedCoupon.coupon_id) {
-                await fetch('./Backend/buyer-coupons-apply.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        coupon_id: appliedCoupon.coupon_id,
-                        order_id: orderId,
-                        discount_amount: appliedCoupon.discount_amount
-                    })
-                });
-            }
-
-            if (window.cartData?.selectedItems) window.cartData.selectedItems.clear();
-            closeCheckoutModal(true);
-            window.checkoutItems = [];
-            checkoutItems = [];
-
-            setTimeout(() => window.location.reload(), 1000);
-
-        } catch (error) {
-            console.error('Order error:', error);
-            showToast('Error: ' + error.message, 'error');
-        } finally {
-            if (placeOrderBtn) {
-                placeOrderBtn.disabled = false;
-                placeOrderBtn.textContent = originalText;
+            // Optional: validate subtotal <= pay later value before sending
+            if (discountBase > value) {
+                showToast(`Pay Later coupon can only be used for orders <= ₱${value.toLocaleString()}`, 'error');
+                return;
             }
         }
     }
+
+    const finalTotal = Math.round((discountBase - couponDiscount) * 100) / 100;
+
+    // -------------------------
+    // 4. SAVE DELIVERY ADDRESS IF NEEDED
+    // -------------------------
+    if (isDelivery) saveAddress();
+
+    // -------------------------
+    // 5. SEND ORDER TO BACKEND
+    // -------------------------
+    const placeOrderBtn = document.getElementById('btnPlaceOrder');
+    const originalText = placeOrderBtn?.textContent || '';
+    if (placeOrderBtn) {
+        placeOrderBtn.disabled = true;
+        placeOrderBtn.textContent = 'Placing Order...';
+    }
+
+    try {
+        const res = await fetch('./Backend/checkout-process.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'place_order',
+                buyer_id: buyerId,
+                full_name: isDelivery ? fullName : '',
+                phone_number: isDelivery ? phoneNumber : '',
+                region: isDelivery ? region : '',
+                province: isDelivery ? province : '',
+                city: isDelivery ? city : '',
+                barangay: isDelivery ? barangay : '',
+                street_address: isDelivery ? streetAddress : '',
+                payment_method: finalPaymentMethod,
+                subtotal,
+                sale_discount: saleDiscountTotal,
+                bulk_discount: bulkDiscountTotal,
+                coupon_discount: couponDiscount,
+                total: finalTotal,
+                applied_coupon: appliedCoupon,
+                order_items: orderItems
+            })
+        });
+
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Failed to place order');
+
+        const orderId = data.checkout_id;
+        showToast('Order placed successfully!', 'success');
+
+        // Send coupon usage (both item_discount and pay_later)
+        if (appliedCoupon && appliedCoupon.coupon_id) {
+            await fetch('./Backend/buyer-coupons-apply.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    coupon_id: appliedCoupon.coupon_id,
+                    order_id: orderId,
+                    discount_amount: appliedCoupon.discount_amount
+                })
+            });
+        }
+
+        if (window.cartData?.selectedItems) window.cartData.selectedItems.clear();
+        closeCheckoutModal(true);
+        window.checkoutItems = [];
+        checkoutItems = [];
+
+        setTimeout(() => window.location.reload(), 1000);
+
+    } catch (error) {
+        console.error('Order error:', error);
+        showToast('Error: ' + error.message, 'error');
+    } finally {
+        if (placeOrderBtn) {
+            placeOrderBtn.disabled = false;
+            placeOrderBtn.textContent = originalText;
+        }
+    }
+}
 
 
 // =====================================================

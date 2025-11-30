@@ -665,7 +665,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 c.coupon_type,
                 c.discount_value,
                 c.discount_unit,
-                cu.discount_amount
+                cu.discount_amount,
+                cu.due_date,
+                CASE WHEN c.coupon_type = 'pay_later' THEN 1 ELSE 0 END AS is_pay_later
             FROM coupon_usage cu
             JOIN coupons c ON cu.coupon_id = c.coupon_id
             WHERE cu.order_id = ? 
@@ -680,6 +682,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             foreach ($appliedCoupons as $coupon) {
                 $coupon_total += floatval($coupon['discount_amount'] ?? 0);
             }
+
+            $payLaterDate = null;
+            foreach ($appliedCoupons as $coupon) {
+                if ($coupon['is_pay_later']) {
+                    // Use saved due_date if exists, otherwise default
+                    if (!empty($coupon['due_date'])) {
+                        $payLaterDate = $coupon['due_date'];
+                    } else {
+                        $order_date = new DateTime($checkout['created_at']);
+                        $order_date->add(new DateInterval('P15D')); // default 15 days
+                        $payLaterDate = $order_date->format('Y-m-d');
+                    }
+                    break; // stop after first Pay Later coupon
+                }
+            }
+            $checkout['pay_later_date'] = $payLaterDate;
 
 
             /* ---------------------------------------------------------

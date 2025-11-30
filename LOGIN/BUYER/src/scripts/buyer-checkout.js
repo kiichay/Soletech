@@ -2930,18 +2930,42 @@ function renderReorderOrderedItems() {
 
     container.innerHTML = html;
 
-    // Round all totals to 2 decimal places
-    // grandSubtotal = Math.round(grandSubtotal * 100) / 100;
-    // totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount * 100) / 100;
-    // totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount * 100) / 100;
-    // grandTotal = Math.round(grandTotal * 100) / 100;
+     // -------------------------------
+    // Apply coupons
+    // -------------------------------
+    let couponDiscounts = [];
+    let totalCouponAmount = 0;
 
-    grandSubtotal = Math.round(grandSubtotal);
-    totalSaleDiscountAmount = Math.round(totalSaleDiscountAmount);
-    totalBulkDiscountAmount = Math.round(totalBulkDiscountAmount);
-    grandTotal = Math.round(grandTotal);
+    if (window.appliedCoupons?.length) {
+        window.appliedCoupons.forEach(coupon => {
+            let amount = 0;
+            if (coupon.type === 'percent') amount = grandTotal * (coupon.value / 100);
+            else amount = coupon.value;
 
-    updateReorderCheckoutTotals(grandSubtotal, totalSaleDiscountAmount, totalBulkDiscountAmount, grandTotal, discountDetails);
+            amount = Math.min(amount, grandTotal);
+            totalCouponAmount += amount;
+
+            couponDiscounts.push({
+                name: coupon.code,
+                unit: coupon.type === 'percent' ? `${coupon.value}%` : `₱${coupon.value}`,
+                amount: round2(amount),
+                isPayLater: coupon.isPayLater
+            });
+        });
+        grandTotal -= totalCouponAmount;
+    }
+
+    // Validate Pay Later eligibility dynamically
+    validatePayLaterEligibility(grandSubtotal);
+
+    // Round totals
+    grandSubtotal = round2(grandSubtotal);
+    totalSaleDiscount = round2(totalSaleDiscount);
+    totalBulkDiscount = round2(totalBulkDiscount);
+    grandTotal = round2(grandTotal);
+
+    // Update totals UI
+    updateCheckoutTotals(grandSubtotal, totalSaleDiscount, totalBulkDiscount, grandTotal, discountDetails, couponDiscounts);
 }
 
 // Update checkout totals
