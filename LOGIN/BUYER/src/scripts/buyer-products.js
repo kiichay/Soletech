@@ -3232,10 +3232,15 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
     const discountContainer = document.getElementById('discountBreakdown');
 
     // Round numbers
-    subtotal = Math.round(subtotal * 100) / 100;
-    saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
-    bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
-    finalTotal = Math.round(finalTotal * 100) / 100;
+    // subtotal = Math.round(subtotal * 100) / 100;
+    // saleDiscountTotal = Math.round(saleDiscountTotal * 100) / 100;
+    // bulkDiscountTotal = Math.round(bulkDiscountTotal * 100) / 100;
+    // finalTotal = Math.round(finalTotal * 100) / 100;
+
+    subtotal = Math.round(subtotal);
+    saleDiscountTotal = Math.round(saleDiscountTotal);
+    bulkDiscountTotal = Math.round(bulkDiscountTotal);
+    finalTotal = Math.round(finalTotal);
 
     // Display subtotal
     if (subtotalEl) {
@@ -3246,20 +3251,23 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
     }
 
     // Calculate total discounts including coupons (with rounding)
-    const couponTotal = Math.round(couponDiscounts.reduce((acc, c) => acc + c.amount, 0) * 100) / 100;
+    //const couponTotal = Math.round(couponDiscounts.reduce((acc, c) => acc + c.amount, 0) * 100) / 100;
+    const couponTotal = Math.round(couponDiscounts.reduce((acc, c) => acc + c.amount, 0));
     
     // Round individual bulk discounts and recalculate total
     let roundedBulkTotal = 0;
     discountDetails.forEach(d => {
         if (d.bulkAmount > 0) {
-            d.bulkAmount = Math.round(d.bulkAmount * 100) / 100;
+            // d.bulkAmount = Math.round(d.bulkAmount * 100) / 100;
+            d.bulkAmount = Math.round(d.bulkAmount);
             roundedBulkTotal += d.bulkAmount;
         }
     });
     roundedBulkTotal = Math.round(roundedBulkTotal * 100) / 100;
     
     // Calculate total savings with rounded values
-    const totalSavings = Math.round((saleDiscountTotal + roundedBulkTotal + couponTotal) * 100) / 100;
+    // const totalSavings = Math.round((saleDiscountTotal + roundedBulkTotal + couponTotal) * 100) / 100;
+    const totalSavings = Math.round(saleDiscountTotal + roundedBulkTotal + couponTotal);
 
     // Build discount HTML
     let discountHTML = '';
@@ -3269,7 +3277,7 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
         const salePercent = discountDetails.find(d => d.saleDiscount > 0)?.saleDiscount || 0;
         discountHTML += `
         <div style="display:flex;justify-content:space-between; padding:8px 0;">
-            <span style="color:#6B4423;">Sale Discount (${salePercent}%):</span>
+            <span style="color:#6B4423;">Sale Discount (${Math.round(salePercent)}%):</span>
             <span style="color:#A0522D;">- ₱${saleDiscountTotal.toLocaleString()}</span>
         </div>`;
     }
@@ -3280,7 +3288,7 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
             if (d.bulkAmount > 0) {
                 discountHTML += `
             <div style="display:flex;justify-content:space-between; padding:8px 0;">
-                <span style="color:#6B4423;">Bulk Discount (${d.wholesaleDiscount}% - ${d.productName}):</span>
+                <span style="color:#6B4423;">Bulk Discount (${Math.round(d. wholesaleDiscount)}% - ${d.productName}):</span>
                 <span style="color:#A0522D;">- ₱${d.bulkAmount.toLocaleString()}</span>
             </div>`;
             }
@@ -3290,7 +3298,8 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
     // Coupon discounts - with rounding
     if (couponDiscounts.length > 0) {
         couponDiscounts.forEach(c => {
-            const roundedCouponAmount = Math.round(c.amount * 100) / 100;
+            // const roundedCouponAmount = Math.round(c.amount * 100) / 100;
+            const roundedCouponAmount = Math.round(c.amount);
             discountHTML += `
         <div style="display:flex;justify-content:space-between; padding:8px 0;">
             <span style="color:#6B4423;">${c.name} (${c.unit}):</span>
@@ -3761,6 +3770,47 @@ async function placeOrder() {
             });
         }
 
+         // ✅ NEW: Mark ordered items as 'Ordered' in database
+if (checkoutSource === 'cart') {
+    const cartItemIds = orderItems
+        .map(item => item.cart_item_id)
+        . filter(id => id !== null && id !== undefined && ! id.toString().startsWith('buynow_'));
+    
+    console.log('🔍 DEBUG: Order items:', orderItems);
+    console.log('🔍 DEBUG: Extracted cart item IDs:', cartItemIds);
+    console.log('🔍 DEBUG: Checkout source:', checkoutSource);
+    
+    if (cartItemIds.length > 0) {
+        try {
+            const requestBody = new URLSearchParams({
+                action: 'mark_as_ordered',
+                cart_item_ids: cartItemIds.join(',')
+            });
+            
+            console.log('🔍 DEBUG: Sending request:', requestBody. toString());
+            
+            const response = await fetch('./Backend/cart_handler.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: requestBody
+            });
+            
+            const result = await response.json();
+            console.log('🔍 DEBUG: Backend response:', result);
+            
+            if (result.success) {
+                console.log('✅ Cart items marked as ordered:', result.message);
+                console.log('📊 New cart count:', result.cart_count);
+            } else {
+                console.warn('⚠️ Failed to mark items as ordered:', result. message);
+            }
+        } catch (error) {
+            console.error('❌ Error marking items as ordered:', error);
+        }
+    } else {
+        console.warn('⚠️ No valid cart item IDs to mark as ordered');
+    }
+}
         if (window.cartData?.selectedItems) window.cartData.selectedItems.clear();
         closeCheckoutModal(true);
         window.checkoutItems = [];

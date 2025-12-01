@@ -72,6 +72,11 @@ try {
         case 'get_cart_count':
             getCartItemCount($conn, $buyer_id);
             break;
+        
+        // ✅ NEW: Mark items as ordered after checkout
+        case 'mark_as_ordered':
+            markItemsAsOrdered($conn, $buyer_id);
+            break;
             
         default:
             throw new Exception('Invalid action');
@@ -491,4 +496,73 @@ function countCartItems($conn, $cart_id) {
     
     return intval($result['count'] ?? 0);
 }
+// ===================================
+// FUNCTION: MARK ITEMS AS ORDERED
+// ===================================
+function markItemsAsOrdered($conn, $buyer_id) {
+    $cart_item_ids = $_POST['cart_item_ids'] ?? '';
+    
+    if (empty($cart_item_ids)) {
+        throw new Exception('No items provided');
+    }
+    
+    // Parse comma-separated IDs
+    $ids_array = array_map('intval', explode(',', $cart_item_ids));
+    $ids_array = array_filter($ids_array, function($id) { return $id > 0; });
+    
+    if (empty($ids_array)) {
+        throw new Exception('Invalid item IDs');
+    }
+    
+    // Get cart ID
+    $cart_id = getOrCreateBuyerCart($conn, $buyer_id);
+    
+    $affected = 0;
+    
+    // Simple loop - process each item
+    foreach ($ids_array as $cart_item_id) {
+        // Verify item belongs to buyer
+        $verify_query = "SELECT ci.cart_item_id 
+                        FROM cart_items ci 
+                        JOIN cart c ON ci.cart_id = c. cart_id 
+                        WHERE ci.cart_item_id = ?  
+                        AND c.buyer_id = ?";
+        
+        $stmt = $conn->prepare($verify_query);
+        $stmt->bind_param('ii', $cart_item_id, $buyer_id);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        if ($result->num_rows === 0) {
+            $stmt->close();
+            continue; // Skip invalid items
+        }
+        $stmt->close();
+        
+        // Mark as ordered
+        $update_query = "UPDATE cart_items 
+                        SET item_status = 'Ordered', 
+                            updated_at = CURRENT_TIMESTAMP 
+                        WHERE cart_item_id = ?";
+        
+        $stmt = $conn->prepare($update_query);
+        $stmt->bind_param('i', $cart_item_id);
+        $stmt->execute();
+        $affected += $stmt->affected_rows;
+        $stmt->close();
+    }
+    
+    // Update cart totals
+    updateCartTotals($conn, $cart_id);
+    
+    // Get new count
+    $cart_count = countCartItems($conn, $cart_id);
+    
+    echo json_encode([
+        'success' => true,
+        'message' => "$affected items marked as ordered",
+        'cart_count' => $cart_count
+    ]);
+}
+
 ?>
