@@ -49,9 +49,9 @@ if ($nextBilling) {
 function getPlanName($planId)
 {
     $plans = [
-        1 => 'Free',
-        2 => 'Premium',
-        3 => 'Enterprise'
+        4 => 'Free',
+        5 => 'Premium',
+        6 => 'Enterprise'
     ];
     return $plans[$planId] ?? 'Free';
 }

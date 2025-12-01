@@ -26,7 +26,6 @@
     let isCustomColor = false;
     let itemToRemove = null;
     let reviewCarouselInterval = null;
-
 // =====================================================
 // COLOR MAPPING FUNCTION - new
 // =====================================================
@@ -82,6 +81,7 @@ function getColorNameFromHex(hexValue) {
     return hexMap[hexValue] || hexValue;
 }
 
+
     // Cart system
     window.cartData = window.cartData || {
         items: [],
@@ -118,7 +118,7 @@ function getColorNameFromHex(hexValue) {
     // =====================================================
     // PRODUCT MODAL - OPEN & CLOSE
     // =====================================================
-    
+    window.openProductModal = openProductModal;
     function openProductModal(element) {
         console.log('Opening product modal');
         
