@@ -152,6 +152,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                             data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
                             data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
                             data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
+                            data-seller-status="<?= htmlspecialchars($productData['seller_status']) ?>"
                             onclick="openProductModal(this)">
 
                             <!-- MOST RATED BADGE  -->
@@ -253,6 +254,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                             data-seller-image="<?= htmlspecialchars($productData['seller_profileimage']) ?>"
                             data-seller-contact="<?= htmlspecialchars($productData['seller_contactnumber']) ?>"
                             data-seller-address="<?= htmlspecialchars($productData['seller_address']) ?>"
+                            data-seller-status="<?= htmlspecialchars($productData['seller_status']) ?>"
                             onclick="openProductModal(this)">
 
                             <!-- FIRE BADGE HERE -->

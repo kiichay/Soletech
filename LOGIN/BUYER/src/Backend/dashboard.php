@@ -102,6 +102,7 @@ function buildProductQuery($type, $searchTerm = '') {
             seller.seller_profileimage,
             seller.seller_contactnumber,
             seller.seller_address,
+            seller.account_status as seller_status,
             
             -- Wholesale tier information (bulk discounts)
             (SELECT GROUP_CONCAT(
@@ -265,7 +266,8 @@ function prepareProductData($row) {
         'seller_lastname' => $row['seller_lastname'] ?? '',
         'seller_profileimage' => $row['seller_profileimage'] ?? '',
         'seller_contactnumber' => $row['seller_contactnumber'] ?? '',
-        'seller_address' => $row['seller_address'] ?? ''
+        'seller_address' => $row['seller_address'] ?? '',
+        'seller_status' => $row['seller_status'] ?? 'Active'
     ];
 }
 
