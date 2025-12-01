@@ -55,6 +55,7 @@ $sql = "
         s.seller_profileimage,
         s.seller_contactnumber,
         s.seller_address,
+        s.account_status as seller_status,
         -- Count both Delivered AND Completed as sold
         COALESCE(SUM(
             CASE 
@@ -193,6 +194,7 @@ function prepareProductData($row) {
         'seller_profileimage' => $row['seller_profileimage'] ?? '',
         'seller_contactnumber' => $row['seller_contactnumber'] ?? '',
         'seller_address' => $row['seller_address'] ?? '',
+        'seller_status' => $row['seller_status'] ?? 'Active',
         
         'average_rating' => floatval($row['average_rating'] ?? 0),
         'total_sales_quantity' => intval($row['total_sales_quantity'] ??  0),

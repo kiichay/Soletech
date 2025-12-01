@@ -327,7 +327,7 @@ if ($format === 'csv') {
 
     // ===== TOTALS ROW =====
     fputcsv($out, [], ',', '"', ''); // blank line
-    fputcsv($out, ['TOTALS'], ',', '"', '');
+    fputcsv($out, ['GRAND TOTAL'], ',', '"', '');
 
     fputcsv($out, [
         '',                                   // Order ID
@@ -361,22 +361,175 @@ if ($format === 'pdf') {
 
     require_once $fpdf_path;
 
-    // Auto Page Break
-    class PDF_Auto extends FPDF
-    {
-        function Header()
-        {
-            // Leave blank so nothing repeats per page
-        }
+class PDF_Auto extends FPDF
+{
+    // Draw filled circle (using Bezier curves)
+function DrawCircle($x, $y, $r, $style='F')
+{
+    $k = $this->k;
+    $hp = $this->h;
+
+    $MyArc = 4/3 * (sqrt(2) - 1);
+
+    if ($style == 'F') {
+        $op = 'f';
+    } elseif ($style == 'FD' || $style == 'DF') {
+        $op = 'B';
+    } else {
+        $op = 'S';
     }
 
-    $pdf = new PDF_Auto();
-    $pdf->AddPage();
+    $xc = $x;
+    $yc = $y;
+    $r = $r;
 
-    // Fonts
+    $this->_out(sprintf('%.2F %.2F m', ($xc+$r)*$k, ($hp-$yc)*$k));
+
+    $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c',
+        ($xc+$r)*$k, ($hp-($yc-$r*$MyArc))*$k,
+        ($xc+$r*$MyArc)*$k, ($hp-($yc-$r))*$k,
+        $xc*$k, ($hp-($yc-$r))*$k ));
+
+    $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c',
+        ($xc-$r*$MyArc)*$k, ($hp-($yc-$r))*$k,
+        ($xc-$r)*$k, ($hp-($yc-$r*$MyArc))*$k,
+        ($xc-$r)*$k, ($hp-$yc)*$k ));
+
+    $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c',
+        ($xc-$r)*$k, ($hp-($yc+$r*$MyArc))*$k,
+        ($xc-$r*$MyArc)*$k, ($hp-($yc+$r))*$k,
+        $xc*$k, ($hp-($yc+$r))*$k ));
+
+    $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c %s',
+        ($xc+$r*$MyArc)*$k, ($hp-($yc+$r))*$k,
+        ($xc+$r)*$k, ($hp-($yc+$r*$MyArc))*$k,
+        ($xc+$r)*$k, ($hp-$yc)*$k,
+        $op));
+}
+
+
+function Header()
+{
+    $logo = __DIR__ . '/images/logo.png';
+
+    // === CIRCLE BACKGROUND SETTINGS ===
+    $circleX = 25;        
+    $circleY = 20;        
+    $radius  = 13;        
+
+    // #5A3D2B → RGB(90, 61, 43)
+    $this->SetFillColor(90, 61, 43);
+    $this->DrawCircle($circleX, $circleY, $radius, 'F');
+
+    // === LOGO SIZE ===
+    $logoWidth  = 20;
+    $logoHeight = 20;
+
+    if (file_exists($logo)) {
+        $this->Image(
+            $logo,
+            $circleX - ($logoWidth / 2),
+            $circleY - ($logoHeight / 2),
+            $logoWidth,
+            $logoHeight
+        );
+    }
+
+    // MAIN TITLE
+    $this->SetFont('DejaVuSans', 'B', 15);
+    $this->Cell(0, 5, "SoleTech Carcar", 0, 1, 'C');
+
+    // SMALL TEXT LIKE <span>
+    $this->SetFont('DejaVuSans', '', 12); // smaller
+    $this->Cell(0, 10, "carcar ato kini", 0, 1, 'C');
+
+    $this->SetFont('DejaVuSans', '', 7);
+    $this->Cell(0, 5, "Website: https://www.soletechcarcar.com", 0, 1, 'C');
+
+    $this->Ln(7);
+
+    // Divider line
+    $this->Line(10, 37, 200, 37);
+    $this->Ln(6);
+}
+
+    function Footer()
+    {
+        global $seller_name;
+
+        // Position 15mm from bottom
+        $this->SetY(-15);
+
+        // Divider line
+        $this->SetLineWidth(0.2);
+        $this->Line(10, $this->GetY(), 200, $this->GetY());
+
+        // FOOTER TEXT
+        $this->SetFont('DejaVuSans', '', 9);
+        // LEFT SIDE (Prepared by + Date)
+        $this->Cell(100, 6, "Prepared by: " . $seller_name, 0, 0, 'L');
+        // RIGHT SIDE (Page number)
+        $this->Cell(0, 6, "Page " . $this->PageNo() . " of {nb}", 0, 1, 'R');
+
+        // SECOND ROW
+        $this->Cell(100, 6, "Date Generated: " . date("M j, Y"), 0, 0, 'L');
+    }
+
+           function TableHeader_Items()
+        {
+            $this->SetFont('DejaVuSans', 'B', 10);
+            $this->SetFillColor(230, 230, 230);
+            $this->Cell(60, 8, "Product Name", 1, 0, 'C', true);
+            $this->Cell(27, 8, "Orders", 1, 0, 'C', true);
+            $this->Cell(27, 8, "Quantity", 1, 0, 'C', true);
+            $this->Cell(45, 8, "No. of Customization", 1, 0, 'C', true);
+            $this->Cell(0, 8, "Revenue", 1, 1, 'C', true);
+        }
+
+        function TableHeader_Daily()
+        {
+            $this->SetFont('DejaVuSans', 'B', 10);
+            $this->SetFillColor(230, 230, 230);
+            $this->Cell(40, 8, "Date", 1, 0, 'C', true);
+            $this->Cell(40, 8, "Quantity Sold", 1, 0, 'C', true);
+            $this->Cell(0, 8, "Total Sales", 1, 1, 'C', true);
+        }
+
+        function TableHeader_Categories()
+        {
+            $this->SetFont('DejaVuSans', 'B', 10);
+            $this->SetFillColor(230, 230, 230);
+            $this->Cell(60, 8, "Category", 1, 0, 'C', true);
+            $this->Cell(40, 8, "Qty Sold", 1, 0, 'C', true);
+            $this->Cell(0, 8, "Revenue", 1, 1, 'C', true);
+        }
+
+        function TableHeader_Recent()
+        {
+            $this->SetFont('DejaVuSans', 'B', 10);
+            $this->SetFillColor(230, 230, 230);
+
+            $w_id = 18; $w_name = 50; $w_qty = 12;
+            $w_price = 30; $w_fee = 20; $w_sub = 30; $w_date = 30;
+
+            $this->Cell($w_id, 8, "Order ID", 1, 0, 'C', true);
+            $this->Cell($w_name, 8, "Product Name", 1, 0, 'C', true);
+            $this->Cell($w_qty, 8, "Qty", 1, 0, 'C', true);
+            $this->Cell($w_price, 8, "Price", 1, 0, 'C', true);
+            $this->Cell($w_fee, 8, "Cust. Fee", 1, 0, 'C', true);
+            $this->Cell($w_sub, 8, "Subtotal", 1, 0, 'C', true);
+            $this->Cell($w_date, 8, "Order Date", 1, 1, 'C', true);
+        }
+}
+
+    $pdf = new PDF_Auto();
+    $pdf->AliasNbPages();
+        // Fonts
     $pdf->AddFont('DejaVuSans', '', 'DejaVuSans.php');
     $pdf->AddFont('DejaVuSans', 'B', 'DejaVuSans-Bold.php');
     $pdf->SetFont('DejaVuSans', '', 14);
+
+    $pdf->AddPage();
 
     // TITLE
     $pdf->Cell(0, 10, "Sales Report", 0, 1, 'C');
@@ -440,8 +593,10 @@ if ($format === 'pdf') {
 
         foreach ($items as $it) {
 
-            if ($pdf->GetY() > 260) $pdf->AddPage();
-
+            if ($pdf->GetY() > 260) {
+                $pdf->AddPage();
+                $pdf->TableHeader_Items();
+            }
             $pdf->Cell(60, 8, $it['product_name'], 1);
             $pdf->Cell(27, 8, $it['orders_count'], 1, 0, 'C');
             $pdf->Cell(27, 8, $it['total_quantity_sold'], 1, 0, 'C');
@@ -468,8 +623,10 @@ if ($format === 'pdf') {
 
         foreach ($daily as $d) {
 
-            if ($pdf->GetY() > 260) $pdf->AddPage();
-
+            if ($pdf->GetY() > 260) {
+                $pdf->AddPage();
+                $pdf->TableHeader_Daily();
+            }
             $pdf->Cell(40, 8, formatShortDate($d['sale_date']), 1);
             $pdf->Cell(40, 8, $d['total_qty'], 1, 0, 'C');
             $pdf->Cell(0, 8, "Php " . number_format($d['total_sales'], 2), 1, 1, 'R');
@@ -493,7 +650,10 @@ if ($format === 'pdf') {
         $pdf->SetFont('DejaVuSans', '', 10);
         foreach ($categories as $c) {
 
-            if ($pdf->GetY() > 260) $pdf->AddPage();
+            if ($pdf->GetY() > 260) {
+                $pdf->AddPage();
+                $pdf->TableHeader_Categories();
+            }
 
             $pdf->Cell(60, 8, $c['shoe_category'], 1);
             $pdf->Cell(40, 8, $c['qty_sold'], 1, 0, 'C');
@@ -530,12 +690,13 @@ if ($format === 'pdf') {
         $pdf->Cell($w_sub, 8, "Subtotal", 1, 0, 'C', true);
         $pdf->Cell($w_date, 8, "Order Date", 1, 1, 'C', true);
 
-        // Rows
-        $pdf->SetFont('DejaVuSans', '', 9);
-
         foreach ($recent as $r) {
 
-            if ($pdf->GetY() > 260) $pdf->AddPage();
+            if ($pdf->GetY() > 260) {
+                $pdf->AddPage();
+                $pdf->TableHeader_Recent();
+                $pdf->SetFont('DejaVuSans', '', 9); // ← FIX RIGHT HERE
+            }
 
             $pdf->Cell($w_id, 8, $r['checkout_id'], 1, 0, 'C');
             $pdf->Cell($w_name, 8, $r['product_name'], 1);
@@ -545,12 +706,13 @@ if ($format === 'pdf') {
             $pdf->Cell($w_sub, 8, "Php " . number_format($r['item_subtotal'], 2), 1, 0, 'R');
             $pdf->Cell($w_date, 8, formatShortDate($r['order_date']), 1, 1, 'C');
         }
+
     }
 
     // TOTALS FOOTER
     $pdf->Ln(4);
     $pdf->SetFont('DejaVuSans', 'B', 10);
-    $pdf->Cell(0, 8, "TOTALS", 0, 1);
+    $pdf->Cell(0, 8, "GRAND TOTAL", 0, 1);
 
     $pdf->SetFont('DejaVuSans', 'B', 10);
     $pdf->SetFillColor(230, 230, 230);
