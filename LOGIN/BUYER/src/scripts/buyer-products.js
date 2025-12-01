@@ -797,7 +797,7 @@ function loadColorSpecificImages(shoeId, colorHex) {
     // =====================================================
     // ADD TO CART (NO TOAST MESSAGES)
     // =====================================================
-    
+    window.addToCart = addToCart;
     function addToCart() {
         console.log('Adding to cart...');
         
@@ -875,7 +875,7 @@ function loadColorSpecificImages(shoeId, colorHex) {
     // =====================================================
     // BUY NOW
     // =====================================================
-    
+    window.buyNow = buyNow;
 function buyNow() {
     console.log('Buy Now clicked');
     
@@ -2932,7 +2932,7 @@ function getSelectedCartItems() {
                item.quantity && item.item_subtotal;
     });
 }
-
+window.loadCoupons = loadCoupons;
 async function loadCoupons() {
         try {
             const res = await fetch('./Backend/buyer-coupons.php');
@@ -3100,6 +3100,7 @@ document.getElementById('Coupon').addEventListener('change', (e) => {
 // -------------------------------
 // Render items + totals
 // -------------------------------
+window.renderOrdersItems = renderOrderedItems;
 function renderOrderedItems() {
     const container = document.getElementById('orderedItems');
     if (!container) return;
@@ -3224,7 +3225,7 @@ function renderOrderedItems() {
     updateCheckoutTotals(grandSubtotal, totalSaleDiscount, totalBulkDiscount, grandTotal, discountDetails, couponDiscounts);
 }
 
-
+window.updateCheckoutTotals = updateCheckoutTotals;
 function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails = [], couponDiscounts = []) {
     const subtotalEl = document.getElementById('checkoutSubtotal');
     const totalEl = document.getElementById('checkoutTotal');
@@ -3320,7 +3321,7 @@ function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, fi
     }
 }
 
-
+window.toggleAddressSection = toggleAddressSection;
 function toggleAddressSection() {
     const paymentSelect = document.getElementById('paymentMethod');
     const addressSection = document.getElementById('addressForm');
@@ -3549,7 +3550,7 @@ function hidePickupAddress() {
         // -------------------------
         updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails, couponDiscounts);
     }
-
+window.placeOrder = placeOrder;
 async function placeOrder() {
     const itemsToOrder = window.checkoutItems || checkoutItems || [];
 
