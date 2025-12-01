@@ -46,7 +46,8 @@ try {
                SELLER_FIRSTNAME,
                SELLER_LASTNAME,
                SELLER_CONTACTNUMBER,
-               SELLER_ADDRESS
+               SELLER_ADDRESS,
+               account_status
         FROM seller 
         WHERE SELLER_ID = ?
     ");

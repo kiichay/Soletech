@@ -150,7 +150,8 @@ function getColorNameFromHex(hexValue) {
                 sellerMiddleinitial: data.sellerMiddleinitial || '',
                 sellerImage: data.sellerImage || '',
                 sellerContact: data.sellerContact || '',
-                sellerAddress: data.sellerAddress || ''
+                sellerAddress: data.sellerAddress || '',
+                sellerStatus: data.sellerStatus || 'Active'
             };
             
             window.currentProduct = productData;
@@ -302,6 +303,14 @@ function getColorNameFromHex(hexValue) {
             setupCustomizationBox();
             setupQuantityInput();
             updateSellerInfoInModal();
+
+            // ADDED NEW SECTION - Check seller status
+            const isSellerInactive = currentProduct.sellerStatus === 'Inactive';
+            if (isSellerInactive) {
+                handleInactiveSeller();
+            } else {
+                handleActiveSeller();
+            }
             
             // Load reviews
             if (currentProduct.id) {
@@ -312,6 +321,141 @@ function getColorNameFromHex(hexValue) {
             console.error('Fill modal error:', error);
         }
     }
+
+    //ADDED NEW FUNCTION - Handle inactive seller - disable purchase actions
+    function handleInactiveSeller() {
+        // Hide action buttons
+        const actionButtons = document.getElementById('actionButtons');
+        if (actionButtons) {
+            actionButtons.style.display = 'none';
+        }
+        
+        // Show warning message
+        showInactiveSellerWarning();
+        
+        // Update seller info display
+        markSellerAsInactive();
+    }
+
+    //Handle active seller - show normal interface
+    function handleActiveSeller() {
+        // Show action buttons
+        const actionButtons = document.getElementById('actionButtons');
+        if (actionButtons) {
+            actionButtons.style.display = 'flex';
+        }
+        
+        // Remove any inactive warnings
+        removeInactiveSellerWarning();
+        
+        // Ensure seller info is normal
+        restoreSellerDisplay();
+    }
+
+    //Display warning banner for inactive seller
+    function showInactiveSellerWarning() {
+        const descriptionSection = document.querySelector('.product-description');
+        if (!descriptionSection) return;
+        
+        // Remove existing message if any
+        removeInactiveSellerWarning();
+        
+        // Create warning message
+        const warningDiv = document.createElement('div');
+        warningDiv.id = 'inactiveSellerMessage';
+        warningDiv.style.cssText = `
+            background: linear-gradient(135deg, #fff3cd 0%, #ffe69c 100%);
+            border: 2px solid #ffc107;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+            text-align: center;
+        `;
+        warningDiv.innerHTML = `
+            <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px;">
+                <i class="fas fa-exclamation-triangle" style="font-size: 28px; color: #856404;"></i>
+                <h3 style="margin: 0; font-size: 20px; font-weight: 700; color: #856404;">Seller Unavailable</h3>
+            </div>
+            <p style="margin: 0; font-size: 15px; color: #856404; line-height: 1.6;">
+                This seller is currently inactive. You can add this product to your cart, 
+                but purchases are temporarily unavailable. The seller may become active again in the future.
+            </p>
+        `;
+        
+        descriptionSection.after(warningDiv);
+    }
+
+    // Remove inactive seller warning
+    function removeInactiveSellerWarning() {
+        const existingMessage = document.getElementById('inactiveSellerMessage');
+        if (existingMessage) {
+            existingMessage.remove();
+        }
+    }
+
+    //Mark seller as inactive in UI
+    function markSellerAsInactive() {
+        const sellerNameElement = document.getElementById('modalSellerName');
+        const sellerImage = document.getElementById('modalSellerImage');
+        const sellerInitials = document.getElementById('modalSellerInitials');
+        
+        if (sellerNameElement) {
+            const fullName = `${currentProduct.sellerFirstname} ${currentProduct.sellerLastname}`.trim() || currentProduct.sellerName;
+            
+            sellerNameElement.innerHTML = `
+                ${fullName} 
+                <span style="
+                    display: inline-block;
+                    background: #dc3545;
+                    color: white;
+                    font-size: 10px;
+                    padding: 2px 8px;
+                    border-radius: 12px;
+                    margin-left: 8px;
+                    font-weight: 600;
+                    vertical-align: middle;
+                ">INACTIVE</span>
+            `;
+            
+            sellerNameElement.style.color = '#6c757d';
+            sellerNameElement.style.cursor = 'not-allowed';
+            sellerNameElement.style.textDecoration = 'none';
+        }
+        
+        // Grayscale seller image
+        if (sellerImage && sellerImage.style.display !== 'none') {
+            sellerImage.style.filter = 'grayscale(100%) opacity(0.6)';
+        }
+        
+        // Dim initials
+        if (sellerInitials && sellerInitials.style.display !== 'none') {
+            sellerInitials.style.opacity = '0.6';
+            sellerInitials.style.background = '#6c757d';
+        }
+    }
+
+    //Restore normal seller display
+    function restoreSellerDisplay() {
+        const sellerNameElement = document.getElementById('modalSellerName');
+        const sellerImage = document.getElementById('modalSellerImage');
+        const sellerInitials = document.getElementById('modalSellerInitials');
+        
+        if (sellerNameElement) {
+            sellerNameElement.style.color = '#8B4513';
+            sellerNameElement.style.cursor = 'pointer';
+            sellerNameElement.style.textDecoration = 'underline';
+        }
+        
+        if (sellerImage) {
+            sellerImage.style.filter = 'none';
+        }
+        
+        if (sellerInitials) {
+            sellerInitials.style.opacity = '1';
+            sellerInitials.style.background = '#8B4513';
+        }
+    }
+    //end of Handle inactive seller functions
 
     function updatePricing() {
         if (!currentProduct) return;
@@ -881,6 +1025,12 @@ function buyNow() {
     
     if (!currentProduct) {
         showModalToast('Product data not available', 'error');
+        return;
+    }
+
+    // CHECK SELLER STATUS - ADD THIS
+    if (currentProduct.sellerStatus === 'Inactive') {
+        showModalToast('Cannot purchase from inactive seller', 'error');
         return;
     }
     
@@ -4343,39 +4493,44 @@ function setDefaultSellerInfo() {
     disableSellerActionButtons();
 }
 
-function openSellerShop(sellerId, sellerName = null) {
+function openSellerShop(sellerId, sellerName) {
+    if (!currentProduct) {
+        console.error('No current product data');
+        return;
+    }
+    
+    // Check if seller is inactive
+    const isInactive = currentProduct.sellerStatus === 'Inactive';
+    
+    if (isInactive) {
+        showToast('This seller is currently unavailable', 'warning');
+        return;
+    }
+    
+    // Navigate to seller shop for active sellers
     if (!sellerId) {
         showToast('Unable to open seller shop', 'error');
         return;
     }
     
-    const validSellerId = parseInt(sellerId);
-    if (isNaN(validSellerId) || validSellerId <= 0) {
-        showToast('Invalid seller ID', 'error');
-        return;
-    }
-    
-    if (typeof closeProductModal === 'function') {
-        closeProductModal();
-    }
-    
-   // showToast('Opening seller shop...', 'info');
-    
-    const shopUrl = `./seller-shop.php?seller_id=${validSellerId}`;
-    setTimeout(() => {
-        window.location.href = shopUrl;
-    }, 300);
+    window.location.href = `/LOGIN/BUYER/shop.php?seller_id=${sellerId}`;
 }
 
 function messageSeller(sellerId) {
-    console.log('Message seller clicked for seller ID:', sellerId);
-
-    if (!sellerId) {
-        showToast('Unable to message seller - missing seller ID', 'error');
+    if (!currentProduct) {
+        console.error('No current product data');
         return;
     }
-
-    // Redirect the buyer to the chat page with the seller ID
+    
+    // Check if seller is inactive
+    const isInactive = currentProduct.sellerStatus === 'Inactive';
+    
+    if (isInactive) {
+        showToast('Cannot message inactive seller', 'warning');
+        return;
+    }
+    
+    // Proceed with messaging for active sellers
     window.location.href = `/LOGIN/BUYER/src/buyer_start_chat.php?seller_id=${sellerId}`;
 }
 
