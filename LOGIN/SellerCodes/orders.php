@@ -73,58 +73,58 @@ if ($sellerProfile && !empty($sellerProfile['seller_profileImage'])) {
 }
 
 // AUTO-CHECK FOR NEW PENDING ORDERS AND CREATE NOTIFICATIONS
-try {
-    // Get all pending orders for this seller
-    $checkOrdersStmt = $conn->prepare("
-        SELECT DISTINCT c.checkout_id, c.created_at, c.buyer_id,
-               COUNT(ci.checkout_id) as item_count,
-               GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') as product_names
-        FROM checkout c
-        LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
-        LEFT JOIN items i ON ci.product_id = i.shoe_id
-        WHERE c.status = 'Pending' AND i.seller_id = ?
-        GROUP BY c.checkout_id
-        ORDER BY c.created_at DESC
-    ");
-    $checkOrdersStmt->execute([$seller_Id]);
-    $pendingOrdersCheck = $checkOrdersStmt->fetchAll(PDO::FETCH_ASSOC);
+// try {
+//     // Get all pending orders for this seller
+//     $checkOrdersStmt = $conn->prepare("
+//         SELECT DISTINCT c.checkout_id, c.created_at, c.buyer_id,
+//                COUNT(ci.checkout_id) as item_count,
+//                GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') as product_names
+//         FROM checkout c
+//         LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
+//         LEFT JOIN items i ON ci.product_id = i.shoe_id
+//         WHERE c.status = 'Pending' AND i.seller_id = ?
+//         GROUP BY c.checkout_id
+//         ORDER BY c.created_at DESC
+//     ");
+//     $checkOrdersStmt->execute([$seller_Id]);
+//     $pendingOrdersCheck = $checkOrdersStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    foreach ($pendingOrdersCheck as $order) {
-        $notif_type = 'new_order';
-        $item_text = $order['item_count'] > 1
-            ? "{$order['item_count']} items"
-            : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
+//     foreach ($pendingOrdersCheck as $order) {
+//         $notif_type = 'new_order';
+//         $item_text = $order['item_count'] > 1
+//             ? "{$order['item_count']} items"
+//             : substr($order['product_names'], 0, 30) . (strlen($order['product_names']) > 30 ? '...' : '');
 
-        $notif_message = "NEW ORDER: {$item_text} is waiting for your review. Please accept or decline.";
+//         $notif_message = "NEW ORDER: {$item_text} is waiting for your review. Please accept or decline.";
 
-        // Check checkout_id to avoid duplicates
-        $checkNotifStmt = $conn->prepare("
-            SELECT notif_id 
-            FROM notifications 
-            WHERE seller_id = ? 
-            AND checkout_id = ?
-            AND notif_type = ?
-        ");
-        $checkNotifStmt->execute([$seller_Id, $order['checkout_id'], $notif_type]);
+//         // Check checkout_id to avoid duplicates
+//         $checkNotifStmt = $conn->prepare("
+//             SELECT notif_id 
+//             FROM notifications 
+//             WHERE seller_id = ? 
+//             AND checkout_id = ?
+//             AND notif_type = ?
+//         ");
+//         $checkNotifStmt->execute([$seller_Id, $order['checkout_id'], $notif_type]);
 
-        // Only create notification if none exists for this order
-        if ($checkNotifStmt->rowCount() == 0) {
-            $insertNotifStmt = $conn->prepare("
-                INSERT INTO notifications 
-                (seller_id, shoe_id, notif_message, notif_type, notif_status, created_at) 
-                VALUES (?, NULL, ?, ?, 'unread', NOW())
-            ");
-            $insertNotifStmt->execute([
-                $seller_Id,
-                $notif_message,
-                $notif_type
-            ]);
-        }
-    }
-} catch (Exception $e) {
-    // Silent fail - don't interrupt page load
-    error_log("Order notification check error: " . $e->getMessage());
-}
+//         // Only create notification if none exists for this order
+//         if ($checkNotifStmt->rowCount() == 0) {
+//             $insertNotifStmt = $conn->prepare("
+//                 INSERT INTO notifications 
+//                 (seller_id, shoe_id, notif_message, notif_type, notif_status, created_at) 
+//                 VALUES (?, NULL, ?, ?, 'unread', NOW())
+//             ");
+//             $insertNotifStmt->execute([
+//                 $seller_Id,
+//                 $notif_message,
+//                 $notif_type
+//             ]);
+//         }
+//     }
+// } catch (Exception $e) {
+//     // Silent fail - don't interrupt page load
+//     error_log("Order notification check error: " . $e->getMessage());
+// }
 
 // Handle AJAX requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {

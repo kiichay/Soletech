@@ -143,7 +143,7 @@ if ($reportType === 'inventory') {
 
     // ITEMS DETAILS
     writeCsv($output, ['ITEMS DETAILS']);
-    writeCsv($output, ['Item ID', 'Item Name', 'Category', 'Unit Price', 'Stock Release', 'Total Value', 'Current Stock', 'Units Sold', 'Sale%', 'CustomFee', 'Total Sales', 'Status', 'Created Date']);
+    writeCsv($output, ['Item ID', 'Item Name', 'Category', 'Unit Price', 'Stock Release', 'Total Value', 'Units Sold', 'Current Stock', 'Sale%', 'Wholesale%', 'CustomFee', 'Total Sales', 'Status', 'Created Date']);
 
     $totalCustomFee = 0;
     $totalValue = 0;
@@ -160,14 +160,39 @@ if ($reportType === 'inventory') {
         ");
         $customFeeStmt->execute([$item['shoe_id']]);
         $customFeeResult = $customFeeStmt->fetch(PDO::FETCH_ASSOC);
+
+        // Get wholesale tiers
+        $wholesaleStmt = $pdo->prepare("
+            SELECT min_quantity, max_quantity, wholesale_discount
+            FROM wholesale_tiers
+            WHERE shoe_id = ?
+            ORDER BY min_quantity ASC
+        ");
+        $wholesaleStmt->execute([$item['shoe_id']]);
+        $wholesaleTiers = $wholesaleStmt->fetchAll(PDO::FETCH_ASSOC);
         
         $salePercentage = '';
+        $wholesaleInfo = '';
         $customFee = ''; $customFeeAmount = 0;
         
         // Sale percentage
         if ($item['shoe_sale'] > 0) {
             $salePercentage = round($item['shoe_sale']) . '%';
         }
+
+        // Wholesale tiers - percent only
+        if (!empty($wholesaleTiers)) {
+            $wholesaleInfo = round($wholesaleTiers[0]['wholesale_discount']) . '%';
+        }
+        // with tiers ex: 2-5 1%
+        // if (!empty($wholesaleTiers)) {
+        //     $tierStrings = [];
+        //     foreach ($wholesaleTiers as $tier) {
+        //         $tierStrings[] = $tier['min_quantity'] . '-' . $tier['max_quantity'] . ': ' . round($tier['wholesale_discount']) . '%';
+        //     }
+        //     $wholesaleInfo = implode('; ', $tierStrings);
+        // }
+
         // Custom fee from customization_fee
         if ($customFeeResult && $customFeeResult['total_custom_fee'] > 0) {
             $customFeeAmount = $customFeeResult['total_custom_fee'];
@@ -193,9 +218,10 @@ if ($reportType === 'inventory') {
             '₱' . number_format($item['shoe_price'], 2),
             $overallStock,
             '₱' . number_format($itemTotalValue, 2),
-            $item['shoe_stock'],
             $item['shoe_sold'],
+            $item['shoe_stock'],
             $salePercentage,
+            $wholesaleInfo,
             $customFee,
             '₱' . number_format($itemTotalSale, 2),
             ucfirst($item['shoe_status']),
@@ -205,7 +231,7 @@ if ($reportType === 'inventory') {
     
     // Add totals row
     writeCsv($output, []);
-    writeCsv($output, ['TOTALS:','', '', '', '', '₱' . number_format($totalValue, 2), '', '', '', '₱' . number_format($totalCustomFee, 2), '₱' . number_format($totalSale, 2), '', '']);
+    writeCsv($output, ['TOTALS:','', '', '', '', '₱' . number_format($totalValue, 2), '', '', '','', '₱' . number_format($totalCustomFee, 2), '₱' . number_format($totalSale, 2), '', '']);
 
     // ADD STOCK MOVEMENT SECTION
     writeCsv($output, []);
