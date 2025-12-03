@@ -1331,6 +1331,7 @@ $is_free = ($plan === 'Free');
 
     <script src="js/profile.js"></script>
     <script src="js/myitems.js"></script>
+    <script src="js/global_seller_notif.js"></script>
 
     <script>
         // Ensure functions are available

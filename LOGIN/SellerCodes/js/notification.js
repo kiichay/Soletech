@@ -1,4 +1,4 @@
-// notification.js - Enhanced Notification Management
+// notification.js
 
 document.addEventListener('DOMContentLoaded', function() {
     initializeNotifications();
@@ -96,13 +96,11 @@ function initializeNotifications() {
 
 // Check for new notifications periodically
 function checkForNewNotifications() {
-
-    checkNotifications();
-    
-    // Check every 1 minutes
+    checkNotifications();  
+    // Check every 30 seconds
     setInterval(() => {
         checkNotifications();
-    }, 60000); // 1 minutes
+    }, 30000);
 }
 
 // Function to check both inventory and order notifications
@@ -133,8 +131,6 @@ function showNewNotificationAlert(count) {
     `;
     
     document.body.appendChild(alert);
-    
-    // Animate in
     setTimeout(() => {
         alert.classList.add('show');
     }, 100);

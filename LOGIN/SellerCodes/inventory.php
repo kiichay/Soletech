@@ -785,5 +785,6 @@ $is_free = ($plan === 'Free');
 
     <script src="js/profile.js"></script>
     <script src="js/inventory.js"></script>
+    <script src="js/global_seller_notif.js"></script>
 </body>
 </html>

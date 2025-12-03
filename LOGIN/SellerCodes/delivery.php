@@ -617,7 +617,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     }
                 }
 
-
                 // ✅ Commit all successful queries
                 $conn->commit();
             } catch (Exception $e) {
@@ -907,6 +906,7 @@ $msgStmt->close();
     <?php include 'profile_modal.php'; ?>
 
     <script src="js/profile.js"></script>
+    <script src="js/global_seller_notif.js"></script>
     <script>
         let currentDelivery = null;
         const currentStatus = "<?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>";

@@ -181,6 +181,7 @@ $msgStmt->close();
 <?php include 'profile_modal.php'; ?>
 
 <script src="js/profile.js"></script>
+<script src="js/global_seller_notif.js"></script>
 <script>
     // Modal functions
     function openModal(modalId) {
