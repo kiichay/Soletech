@@ -49,9 +49,8 @@ if ($nextBilling) {
 function getPlanName($planId)
 {
     $plans = [
-        4 => 'Free',
-        5 => 'Premium',
-        6 => 'Enterprise'
+        1 => 'Free',
+        2 => 'Premium'
     ];
     return $plans[$planId] ?? 'Free';
 }
@@ -68,7 +67,6 @@ function canAccess($feature)
 
     $features = [
         'Premium' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs'],
-        'Enterprise' => ['inventory', 'orders', 'message', 'create_item', 'statistics', 'designs', 'unlimited_items']
     ];
 
     return isset($features[$plan]) && in_array($feature, $features[$plan]);
