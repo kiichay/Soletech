@@ -15,7 +15,78 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeInventoryPagination();
     initializeStockInPagination();
     initializeStockOutPagination();
+    initializeStockTableFilters();
 });
+
+function initializeStockTableFilters() {
+    // Stock In Month Filter
+    const monthPicker = document.getElementById('monthPicker');
+    if (monthPicker) {
+        monthPicker.addEventListener('change', function(e) {
+            e.preventDefault();
+            const selectedMonth = this.value;
+            
+            // Update URL without reload
+            const url = new URL(window.location);
+            url.searchParams.set('month', selectedMonth);
+            window.history.pushState({}, '', url);
+            
+            // Scroll to stock in section smoothly
+            const stockInSection = document.querySelector('.stock-in');
+            if (stockInSection) {
+                stockInSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            setTimeout(() => {
+                window.location.href = url.toString();
+            }, 300);
+        });
+    }
+
+    // Stock Out Date Filter
+    const datePicker = document.getElementById('datePicker');
+    if (datePicker) {
+        datePicker.addEventListener('change', function(e) {
+            e.preventDefault();
+            const selectedDate = this.value;
+            
+            // Update URL without full page scroll
+            const url = new URL(window.location);
+            url.searchParams.set('date', selectedDate);
+            window.history.pushState({}, '', url);
+            
+            // Scroll to stock out section smoothly
+            const stockOutSection = document.querySelector('.stock-out');
+            if (stockOutSection) {
+                stockOutSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            setTimeout(() => {
+                window.location.href = url.toString();
+            }, 300);
+        });
+    }
+    
+    // After page loads, scroll to the appropriate section if filter was changed
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasMonthParam = urlParams.has('month');
+    const hasDateParam = urlParams.has('date');
+    
+    if (hasMonthParam || hasDateParam) {
+        setTimeout(() => {
+            if (hasMonthParam) {
+                const stockInSection = document.querySelector('.stock-in');
+                if (stockInSection) {
+                    stockInSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+            if (hasDateParam) {
+                const stockOutSection = document.querySelector('.stock-out');
+                if (stockOutSection) {
+                    stockOutSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+        }, 100);
+    }
+}
 
 function initializeInventory() {
     const searchInput = document.getElementById('searchInventory');

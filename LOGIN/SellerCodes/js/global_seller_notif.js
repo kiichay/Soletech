@@ -1,4 +1,4 @@
-// global_notifications.js
+// connected sa notifications.php
 
 (function() {
     'use strict';

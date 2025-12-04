@@ -4564,7 +4564,7 @@ function openSellerShop(sellerId, sellerName) {
         return;
     }
     
-    window.location.href = `/LOGIN/BUYER/shop.php?seller_id=${sellerId}`;
+    window.location.href = `/LOGIN/BUYER/src/seller-shop.php?seller_id=${sellerId}`;
 }
 
 function messageSeller(sellerId) {
