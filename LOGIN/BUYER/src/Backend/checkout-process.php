@@ -50,8 +50,8 @@ function processColor($color, $isCustomColor)
 // Sanitize inputs
 $buyer_id = intval($data['buyer_id'] ?? 0);
 $payment_method = trim($data['payment_method'] ?? '');
-$subtotal = (float)($data['subtotal'] ?? 0);
-$total = (float)($data['total'] ?? 0);
+$subtotal = round((float)($data['subtotal'] ?? 0));
+$total = round((float)($data['total'] ?? 0));
 $order_items = $data['order_items'] ?? [];
 $applied_coupon = $data['applied_coupon'] ?? null;
 
@@ -160,13 +160,13 @@ try {
         $product_id = isset($item['shoe_id']) ? (int)$item['shoe_id'] : (int)($item['product_id'] ?? 0);
         $product_name = trim($item['product_name'] ?? '');
         $quantity = intval($item['quantity'] ?? 1);
-        $product_price = floatval($item['product_price'] ?? 0);
+        $product_price = round(floatval($item['product_price'] ?? 0));
         $selected_size = trim($item['selected_size'] ?? '');
         $selected_color = processColor(trim($item['selected_color'] ?? ''), intval($item['is_custom_color'] ?? 0));
         $is_custom_color = intval($item['is_custom_color'] ?? 0);
         $custom_color_details = trim($item['custom_color_details'] ?? '');
         $general_customization = trim($item['general_customization'] ?? '');
-        $item_subtotal = floatval($item['item_subtotal'] ?? 0);
+        $item_subtotal = round(floatval($item['item_subtotal'] ?? 0));
 
         // Apply coupon proportionally
         if ($coupon_amount > 0 && $total_items_price > 0) {
