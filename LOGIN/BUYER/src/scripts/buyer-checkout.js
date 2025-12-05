@@ -534,7 +534,7 @@ function openCheckoutModal(orderId) {
             ` : ''}
             ${orderData.receipt_image ? `
                 <div class="product-detail-item">
-                   <button class="detail-label" style="background: #635942ff; padding: 30px; color: #f1edecff; width: 120px; border-radius: 5px;" onclick="payReceipt()">Show Receipt</button>
+                   <button class="detail-label" style="background: #635942ff; padding: 5px; color: #f1edecff; width: 120px; border-radius: 5px;" onclick="payReceipt()">Show Receipt</button>
                 </div>
             ` : ''}
             ${orderData.customization_fee && parseFloat(orderData.customization_fee) > 0 ? `
@@ -560,7 +560,7 @@ function openCheckoutModal(orderId) {
                 `}
                 <div class="product-detail-item">
                     <span class="detail-label">Total Payment:</span>
-                    <span class="detail-value">₱${(
+                    <span class="detail-value">₱${Math.round(
                             parseFloat(orderData.total) +
                             (parseFloat(orderData.shipping_fee) || 0)
                         ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
@@ -624,7 +624,7 @@ function openCheckoutModal(orderId) {
                 <button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>
             `;
         }
-    } else if (status === 'cancelled') {
+    } else if (status === 'cancelled' || status === 'cancelled-order') {
         modalActions. innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
     } else {
         modalActions.innerHTML = '';

@@ -649,13 +649,13 @@ background-color: #9b724c;
     .btn-reorder {
       background: #bb8829;
       color: white;
-      box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+      box-shadow: 0 4px 15px rgba(92, 77, 13, 0.582);
     }
 
     .btn-reorder:hover {
-      background: #a8922d;
+      background: #8d651a;
       transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+      box-shadow: 0 6px 20px rgba(92, 78, 13, 0.952);
     }
 
     .btn-received {
