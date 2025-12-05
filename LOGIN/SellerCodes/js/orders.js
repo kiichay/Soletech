@@ -352,7 +352,7 @@ function getFirstProductImage(imagePath) {
     return './images/placeholder.jpg';
 }
 
-// Render order details in modal
+// Render order details in modal with payment status
 function renderOrderModal(order) {
     const modalTitle = document.getElementById('modal-order-title');
     const modalBody = document.getElementById('modal-order-body');
@@ -360,131 +360,209 @@ function renderOrderModal(order) {
 
     modalTitle.textContent = `Order #${order.checkout_id}`;
 
-// Check if buyer used a Pay Later coupon
-const hasPayLater = order.applied_coupons?.some(c => c.is_pay_later);
+    const status = (order.status || '').toLowerCase();
+    const isCancelled = status === 'cancelled';
 
-let modalContent = `
-<div class="order-info-section">
-    <div class="buyer-info">
-        <h4>Buyer Information</h4>
-        <div class="info-grid">
-            <div class="info-item">
-                <span class="info-label">Name:</span>
-                <span class="info-value">${order.full_name || ''}</span>
+    // Check if buyer used a Pay Later coupon
+    const hasPayLater = order.applied_coupons?.some(c => c.is_pay_later);
+
+    // ✅ Determine payment status for ALL non-cancelled orders
+    const paymentMethod = (order.payment_method || '').toLowerCase();
+    const requiresPayment = !['cash-pickup', 'cod', 'cash-delivery'].includes(paymentMethod);
+
+    let paymentStatus = 'N/A';
+    let paymentStatusClass = 'status-unknown';
+    let paymentBadgeIcon = '';
+    let isPaid = false;
+
+    if (!isCancelled) {
+        if (requiresPayment) {
+            // Check GCash or Xendit payment status
+            if (paymentMethod.includes('gcash')) {
+                paymentStatus = (order.gcash_status || 'PENDING').toString().toUpperCase();
+            } else if (['online-payment', 'ewallet', 'bank-transfer'].includes(paymentMethod)) {
+                paymentStatus = (order.xendit_status || 'PENDING').toString().toUpperCase();
+            }
+
+            console.log('Payment Status:', paymentStatus);
+
+            // Set status class and icon
+            if (paymentStatus === 'PAID') {
+                paymentStatusClass = 'status-paid';
+                paymentBadgeIcon = '✓';
+                isPaid = true;
+            } else if (paymentStatus === 'PENDING') {
+                paymentStatusClass = 'status-pending';
+                paymentBadgeIcon = '⏳';
+            } else if (paymentStatus === 'FAILED') {
+                paymentStatusClass = 'status-failed';
+                paymentBadgeIcon = '✗';
+            } else if (paymentStatus === 'EXPIRED') {
+                paymentStatusClass = 'status-expired';
+                paymentBadgeIcon = '⚠';
+            }
+        } else {
+            // COD/Cash orders
+            paymentStatus = 'Cash on Delivery';
+            paymentStatusClass = 'status-cod';
+            paymentBadgeIcon = '💵';
+            isPaid = false;
+        }
+    }
+
+    // ✅ Calculate totals
+    const subtotal = parseFloat(order.subtotal || 0);
+    const customizationFee = parseFloat(order.customization_fee || 0);
+    const shippingFee = parseFloat(order.shipping_fee || 0);
+    const couponDiscount = parseFloat(order.coupon_discount || 0);
+
+    const totalBeforePayment = subtotal + customizationFee + shippingFee - couponDiscount;
+
+    // ✅ Amount paid comes from pt.amount or order.amount
+    const amountPaid = isPaid ? Math.round(parseFloat(order.amount || 0)) : 0;
+    const remainingBalance = totalBeforePayment - amountPaid;
+
+    let modalContent = `<div class="order-info-section">`;
+
+    // ✅ Show payment status banner for ALL non-cancelled orders
+    if (!isCancelled && requiresPayment) {
+        const isPending = status === 'pending';
+
+        modalContent += `
+        <div class="payment-status-banner ${paymentStatusClass}">
+            <div class="payment-status-content">
+                <span class="payment-icon">${paymentBadgeIcon}</span>
+                <div class="payment-details">
+                    <strong>Payment Status:</strong> 
+                    <span class="payment-status-text">${paymentStatus}</span>
+                    ${order.paid_at ? `<span class="payment-date">Paid: ${new Date(order.paid_at).toLocaleString()}</span>` : ''}
+                </div>
             </div>
-            <div class="info-item">
-                <span class="info-label">Email:</span>
-                <span class="info-value">${order.email || 'N/A'}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Contact:</span>
-                <span class="info-value">${order.phone_number || order.buyer_contact || 'N/A'}</span>
-            </div>
-            <div class="info-item">
-                <a href="/LOGIN/SellerCodes/start_chat.php?buyer_id=${order.buyer_id}" class="chat-link">
-                    💬 Message Buyer
-                </a>
+            ${!isPaid && isPending ? `
+                <div class="payment-warning">
+                    <i class="fas fa-info-circle"></i> 
+                    Order can only be accepted after payment is confirmed
+                </div>
+            ` : isPaid ? `
+                <div class="payment-success" style="background: #d4edda; color: #155724; padding: 10px; margin-top: 10px; border-radius: 5px;">
+                    <i class="fas fa-check-circle"></i> 
+                    Payment confirmed!${isPending ? ' Order is ready to be accepted.' : ''}
+                </div>
+            ` : ''}
+        </div>
+        `;
+    }
+
+    modalContent += `
+        <div class="buyer-info">
+            <h4>Buyer Information</h4>
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="info-label">Name:</span>
+                    <span class="info-value">${order.full_name || ''}</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Email:</span>
+                    <span class="info-value">${order.email || 'N/A'}</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Contact:</span>
+                    <span class="info-value">${order.phone_number || order.buyer_contact || 'N/A'}</span>
+                </div>
+                <div class="info-item">
+                    <a href="/LOGIN/SellerCodes/start_chat.php?buyer_id=${order.buyer_id}" class="chat-link">
+                        💬 Message Buyer
+                    </a>
+                </div>
             </div>
         </div>
-    </div>
 
-    <div class="delivery-info">
-        <h4>Order Information</h4>
-        <div class="info-grid" style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between;">
-            
-            <!-- Left Column -->
-            <div style="flex: 1; min-width: 250px;">
-                <div class="info-item">
-                    <span class="info-label">Pay Method:</span>
-                    <span class="info-value">${(order.payment_method || '').toUpperCase()}</span>
-                </div>
-
-                <!-- To Get By -->
-                <div class="info-item payMethod-date-section">
-                    <span class="info-label">To get by:</span>
-                    <span class="info-value payMethod-date-display">
-                        ${order.payMethod_date ? formatPayMethodDate(order.payMethod_date) : 'Not set'}
-                        ${order.status.toLowerCase() === 'pending' ? `
-                            <button class="edit-date-btn" onclick="openDatePicker('${order.checkout_id}', '${order.payMethod_date || ''}')">
-                                <i class="fas fa-calendar"></i>
-                            </button>
-                        ` : ''}
-                    </span>
-                </div>
-
-                <div class="info-item">
-                    <span class="info-label">Order Date:</span>
-                    <span class="info-value">${new Date(order.created_at).toLocaleString()}</span>
-                </div>
-
-                <div class="info-item">
-                    <span class="info-label">Address:</span>
-                    <span class="info-value">
-                        ${order.street_address || ''}, ${order.barangay || ''}, 
-                        ${order.city || ''}, ${order.province || ''}, 
-                        ${order.region || ''} ${order.postal_code || ''}
-                    </span>
-                </div>
-
-                <!-- Shipping Fee -->
-                <div class="info-item">
-                    <span class="info-label">Shipping Fee:</span>
-                    ${
-                        order.status.toLowerCase() === 'pending' &&
-                        (order.payment_method.toLowerCase() !== 'gcash-pickup' &&
-                        order.payment_method.toLowerCase() !== 'cash-pickup')
-                        ? `<input type="number" id="shippingFeeInput"
-                                  value="${order.shipping_fee || 0}"
-                                  min="0"
-                                  step="0.01"
-                                  onchange="updateShippingFee('${order.checkout_id}', this.value)"
-                                  style="width:100px; padding:3px; border:1px solid #ccc; border-radius:5px;">`
-                        : `<span class="info-value">
-                               ₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                           </span>`
-                    }
-                </div>
-            </div>
-
-            <!-- Right Column: To Pay By (Pay Later) -->
-            ${
-                hasPayLater ? `
+        <div class="delivery-info">
+            <h4>Order Information</h4>
+            <div class="info-grid" style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between;">
+                
+                <!-- Left Column -->
                 <div style="flex: 1; min-width: 250px;">
-                    <!-- Reminder: Buyer used Pay Later coupon -->
-                    <div style="margin-bottom:5px; font-size:12px; color:#c57c00; font-style:italic;">
-                        Note: Buyer used a Pay Later coupon
+                    <div class="info-item">
+                        <span class="info-label">Pay Method:</span>
+                        <span class="info-value">${paymentMethod.toUpperCase()}</span>
                     </div>
-                    <div class="info-item payLater-date-section">
-                        <span class="info-label">To Pay By:</span>
-                        <span class="info-value">
-                            ${
-                                order.status.toLowerCase() === 'pending'
-                                ? `<input type="date" id="payLaterDateInput"
-                                        value="${order.pay_later_date || ''}"
-                                        onchange="updatePayLaterDate('${order.checkout_id}', this.value)"
-                                        style="padding:3px; border:1px solid #ccc; border-radius:5px;">`
-                                : (order.pay_later_date ? formatPayMethodDate(order.pay_later_date) : 'Not set')
-                            }
+
+                    <!-- To Get By -->
+                    <div class="info-item payMethod-date-section">
+                        <span class="info-label">To get by:</span>
+                        <span class="info-value payMethod-date-display">
+                            ${order.payMethod_date ? formatPayMethodDate(order.payMethod_date) : 'Not set'}
+                            ${status === 'pending' ? `
+                                <button class="edit-date-btn" onclick="openDatePicker('${order.checkout_id}', '${order.payMethod_date || ''}')">
+                                    <i class="fas fa-calendar"></i>
+                                </button>
+                            ` : ''}
                         </span>
                     </div>
+
+                    <div class="info-item">
+                        <span class="info-label">Order Date:</span>
+                        <span class="info-value">${new Date(order.created_at).toLocaleString()}</span>
+                    </div>
+
+                    <div class="info-item">
+                        <span class="info-label">Address:</span>
+                        <span class="info-value">
+                            ${order.street_address || ''}, ${order.barangay || ''}, 
+                            ${order.city || ''}, ${order.province || ''}, 
+                            ${order.region || ''} ${order.postal_code || ''}
+                        </span>
+                    </div>
+
+                    <!-- Shipping Fee -->
+                    <div class="info-item">
+                        <span class="info-label">Shipping Fee:</span>
+                        ${status === 'pending' && !['gcash-pickup', 'cash-pickup'].includes(paymentMethod)
+            ? `<input type="number" id="shippingFeeInput"
+                                      value="${order.shipping_fee || 0}"
+                                      min="0"
+                                      step="0.01"
+                                      onchange="updateShippingFee('${order.checkout_id}', this.value)"
+                                      style="width:100px; padding:3px; border:1px solid #ccc; border-radius:5px;">`
+            : `<span class="info-value">₱${shippingFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>`
+        }
+                    </div>
                 </div>
-                ` : ''
+
+                <!-- Right Column: To Pay By (Pay Later) -->
+                ${hasPayLater ? `
+                    <div style="flex: 1; min-width: 250px;">
+                        <div style="margin-bottom:5px; font-size:12px; color:#c57c00; font-style:italic;">
+                            Note: Buyer used a Pay Later coupon
+                        </div>
+                        <div class="info-item payLater-date-section">
+                            <span class="info-label">To Pay By:</span>
+                            <span class="info-value">
+                                ${status === 'pending'
+                ? `<input type="date" id="payLaterDateInput"
+                                            value="${order.pay_later_date || ''}"
+                                            onchange="updatePayLaterDate('${order.checkout_id}', this.value)"
+                                            style="padding:3px; border:1px solid #ccc; border-radius:5px;">`
+                : (order.pay_later_date ? formatPayMethodDate(order.pay_later_date) : 'Not set')
             }
+                            </span>
+                        </div>
+                    </div>
+                ` : ''}
+            </div>
         </div>
     </div>
-</div>
-`;
-
+    `;
 
     // Add cancel/decline reason section for cancelled orders
-    if (order.status.toLowerCase() === 'cancelled') {
+    if (isCancelled) {
         modalContent += `
             <div class="cancellation-info">
                 <h4></h4>
                 <div class="info-grid">
         `;
 
-        // Show decline reason if present (when seller declined)
         if (order.decline_reason) {
             modalContent += `
                 <div class="info-item decline-reason">
@@ -494,7 +572,6 @@ let modalContent = `
             `;
         }
 
-        // Show cancel reason if present (when buyer cancelled)
         if (order.cancel_reason) {
             modalContent += `
                 <div class="info-item cancel-reason">
@@ -504,10 +581,7 @@ let modalContent = `
             `;
         }
 
-        modalContent += `
-                </div>
-            </div>
-        `;
+        modalContent += `</div></div>`;
     }
 
     modalContent += `
@@ -516,17 +590,16 @@ let modalContent = `
             <div class="items-list">
     `;
 
-    // FIXED: Add items with improved image handling
+    // Add items
     if (order.items && order.items.length > 0) {
         order.items.forEach(item => {
             let imagePath = item.image || './images/placeholder.jpg';
             if (!imagePath || imagePath === 'null' || imagePath === '') {
                 imagePath = './images/placeholder.jpg';
             }
-            // console.log('Item image path:', imagePath, 'for product:', item.product_name); // Debug log
 
-            // Check if item has customization
-            const hasCustomization = (item.custom_color_details && item.custom_color_details !== '') || (item.general_customization && item.general_customization !== '');
+            const hasCustomization = (item.custom_color_details && item.custom_color_details !== '') ||
+                (item.general_customization && item.general_customization !== '');
             const customizationFee = parseFloat(item.customization_fee || 0);
 
             modalContent += `
@@ -534,7 +607,7 @@ let modalContent = `
                     <div class="item-image">
                         <img src="${imagePath}" 
                              alt="${item.product_name || 'Product'}"
-                             onerror="this.onerror=null; this.src='./images/placeholder.jpg'; console.log('Image failed to load: ${imagePath}');">
+                             onerror="this.onerror=null; this.src='./images/placeholder.jpg';">
                     </div>
                     <div class="item-details">
                         <h5 class="item-name">${item.product_name || 'Unknown Product'}</h5>
@@ -543,7 +616,7 @@ let modalContent = `
                         ${item.custom_color_details ? `<p class="item-spec">Customization: ${item.custom_color_details}</p>` : ''}
                         ${item.general_customization ? `<p class="item-spec">Customization: ${item.general_customization}</p>` : ''}
                         <p class="item-quantity">Quantity: ${item.quantity || 1}</p>
-                        ${hasCustomization && order.status.toLowerCase() === 'pending' ? `
+                        ${hasCustomization && status === 'pending' ? `
                             <div class="customization-fee-section" style="background: #f1dda6ff; padding: 3px; border-radius: 6px;">
                                 <span class="info-label">Customization Fee:</span>
                                 <span class="customization-fee-display">
@@ -565,78 +638,105 @@ let modalContent = `
         modalContent += '<p class="no-items">No items found</p>';
     }
 
+    modalContent += `</div></div>`;
+
+    // ✅ Order Summary with Payment Deduction (for all non-cancelled orders)
     modalContent += `
         <div class="order-summary">
             <div class="summary-row">
                 <span class="summary-label">Subtotal:</span>
-                <span class="summary-value">₱${parseFloat(order.subtotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                <span class="summary-value">₱${subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
             </div>
     `;
 
-    if (order.customization_fee && order.customization_fee > 0) {
+    if (customizationFee > 0) {
         modalContent += `
             <div class="summary-row customization-fee-row">
                 <span class="summary-label">Customization Fee:</span>
-                <span class="summary-value">₱${parseFloat(order.customization_fee).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                <span class="summary-value">₱${customizationFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
             </div>
         `;
     }
 
-    // ✅ New shipping fee row
     modalContent += `
         <div class="summary-row">
             <span class="summary-label">Shipping Fee:</span>
-            <span class="summary-value">₱${parseFloat(order.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            <span class="summary-value">₱${shippingFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
         </div>
     `;
 
-    // ✅ Adjusted total (includes shipping & customization)
-    const total =
-        (parseFloat(order.subtotal || 0) || 0) +
-        (parseFloat(order.customization_fee || 0) || 0) +
-        (parseFloat(order.shipping_fee || 0) || 0);
+    if (couponDiscount > 0) {
+        modalContent += `
+            <div class="summary-row discount-row" style="color: #28a745;">
+                <span class="summary-label">Coupon Discount:</span>
+                <span class="summary-value">-₱${couponDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+        `;
+    }
 
-    modalContent += `
-        <div class="summary-row total-row">
-            <span class="summary-label">Total:</span>
-            <span class="summary-value">₱${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-        </div>
-    </div>
-    `;
+    // ✅ Show payment deduction based on pt.amount or order.amount
+    if (!isCancelled && isPaid && amountPaid > 0) {
+        modalContent += `
+            <div class="summary-row total-row">
+                <span class="summary-label">Total:</span>
+                <span class="summary-value">₱${totalBeforePayment.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div class="summary-row payment-row" style="color: #28a745; border-top: 1px dashed #ddd; padding-top: 10px; margin-top: 5px;">
+                <span class="summary-label">
+                    <i class="fas fa-check-circle"></i> Amount Paid:
+                </span>
+                <span class="summary-value">-₱${amountPaid.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div class="summary-row balance-row" style="background: #f8f9fa; padding: 10px; border-radius: 5px; font-weight: bold; font-size: 1.1em;">
+                <span class="summary-label">Remaining Balance:</span>
+                <span class="summary-value" style="color: ${remainingBalance === 0 ? '#28a745' : '#dc3545'};">
+                    ₱${remainingBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+            </div>
+        `;
+    } else {
+        modalContent += `
+            <div class="summary-row total-row">
+                <span class="summary-label">Total:</span>
+                <span class="summary-value">₱${totalBeforePayment.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+        `;
+    }
 
+    modalContent += `</div>`;
     modalBody.innerHTML = modalContent;
 
-    // ✅ You can keep your button logic as-is
+    // ✅ Button logic with payment validation
     let actionButtons = '';
-    const status = (order.status || '').toLowerCase();
-    // ...
-
-    // modalContent += `
-    //         </div>
-    //     </div>
-
-    //     <div class="order-summary">
-    //         <div class="summary-row total-row">
-    //             <span class="summary-label">Total:</span>
-    //             <span class="summary-value">₱${parseFloat(order.total || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-    //         </div>
-    //     </div>
-    // `;
 
     if (status === 'pending') {
-        actionButtons = `
-            <button class="btn btn-success" onclick="updateOrderStatus('${order.checkout_id}', 'accept')">
-                 Accept
-            </button>
-            <button class="btn btn-danger" onclick="showDeclineModal('${order.checkout_id}')">
-                 Decline
-            </button>
-        `;
+        const canAccept = isPaid || !requiresPayment;
+
+        if (canAccept) {
+            actionButtons = `
+                <button class="btn btn-success" onclick="updateOrderStatus('${order.checkout_id}', 'accept')">
+                    ✓ Accept Order
+                </button>
+                <button class="btn btn-danger" onclick="showDeclineModal('${order.checkout_id}')">
+                    ✗ Decline
+                </button>
+            `;
+        } else {
+            actionButtons = `
+                <button class="btn btn-success" disabled style="opacity: 0.5; cursor: not-allowed;" 
+                        title="Cannot accept until payment is confirmed">
+                    ⏳ Waiting for Payment
+                </button>
+                <button class="btn btn-danger" onclick="showDeclineModal('${order.checkout_id}')">
+                    ✗ Decline
+                </button>
+            `;
+        }
     } else if (status === 'completed-order') {
         if (order.receipt_image && order.receipt_image.trim() !== '') {
             actionButtons = `
                 <button class="btn btn-primary" onclick="viewReceipt('${order.checkout_id}')">
-                    <i class="fas fa-receipt"></i> Receipt
+                    <i class="fas fa-receipt"></i> View Receipt
                 </button>
             `;
         } else {
@@ -649,7 +749,7 @@ let modalContent = `
     } else if (status === 'to receive') {
         actionButtons = `
             <button class="btn btn-primary" onclick="updateOrderStatus('${order.checkout_id}', 'complete')">
-                <i class="fas fa-check-double"></i> Complete Process
+                <i class="fas fa-check-double"></i> Complete Order
             </button>
         `;
     }
@@ -657,7 +757,6 @@ let modalContent = `
     actionButtons += `<button class="btn btn-secondary" onclick="closeOrderModal()">Close</button>`;
     modalActions.innerHTML = actionButtons;
 }
-
 
 // Show decline reason modal
 function showDeclineModal(checkoutId) {

@@ -121,6 +121,342 @@
     }
 }
 
+/* Payment Status Banner Styles */
+.payment-status-banner {
+    padding: 15px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 2px solid;
+    animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.payment-status-content {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 10px;
+}
+
+.payment-icon {
+    font-size: 32px;
+    line-height: 1;
+}
+
+.payment-details {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.payment-details strong {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.payment-status-text {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.payment-date {
+    font-size: 12px;
+    opacity: 0.8;
+    font-style: italic;
+}
+
+.payment-warning {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.payment-warning i {
+    font-size: 16px;
+}
+
+/* Status Color Variants */
+.status-paid {
+    background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+    border-color: #28a745;
+    color: #155724;
+}
+
+.status-paid .payment-icon {
+    color: #28a745;
+}
+
+.status-pending {
+    background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+    border-color: #ffc107;
+    color: #856404;
+}
+
+.status-pending .payment-icon {
+    color: #ffc107;
+}
+
+.status-failed {
+    background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+    border-color: #dc3545;
+    color: #721c24;
+}
+
+.status-failed .payment-icon {
+    color: #dc3545;
+}
+
+.status-expired {
+    background: linear-gradient(135deg, #e2e3e5 0%, #d6d8db 100%);
+    border-color: #6c757d;
+    color: #383d41;
+}
+
+.status-expired .payment-icon {
+    color: #6c757d;
+}
+
+.status-cod {
+    background: linear-gradient(135deg, #d1ecf1 0%, #bee5eb 100%);
+    border-color: #17a2b8;
+    color: #0c5460;
+}
+
+.status-cod .payment-icon {
+    color: #17a2b8;
+}
+
+/* Button Disabled State Enhancement */
+.btn[disabled] {
+    cursor: not-allowed !important;
+    position: relative;
+}
+
+.btn[disabled]:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 5px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+    font-size: 12px;
+    margin-bottom: 5px;
+    z-index: 1000;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .payment-status-banner {
+        padding: 12px 15px;
+    }
+
+    .payment-status-content {
+        gap: 10px;
+    }
+
+    .payment-icon {
+        font-size: 24px;
+    }
+
+    .payment-status-text {
+        font-size: 16px;
+    }
+
+    .payment-warning {
+        font-size: 12px;
+    }
+}/* Payment Status Banner Styles */
+.payment-status-banner {
+    padding: 15px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 2px solid;
+    animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.payment-status-content {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 10px;
+}
+
+.payment-icon {
+    font-size: 32px;
+    line-height: 1;
+}
+
+.payment-details {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.payment-details strong {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.payment-status-text {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.payment-date {
+    font-size: 12px;
+    opacity: 0.8;
+    font-style: italic;
+}
+
+.payment-warning {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.payment-warning i {
+    font-size: 16px;
+}
+
+/* Status Color Variants */
+.status-paid {
+    background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+    border-color: #28a745;
+    color: #155724;
+}
+
+.status-paid .payment-icon {
+    color: #28a745;
+}
+
+.status-pending {
+    background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+    border-color: #ffc107;
+    color: #856404;
+}
+
+.status-pending .payment-icon {
+    color: #ffc107;
+}
+
+.status-failed {
+    background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+    border-color: #dc3545;
+    color: #721c24;
+}
+
+.status-failed .payment-icon {
+    color: #dc3545;
+}
+
+.status-expired {
+    background: linear-gradient(135deg, #e2e3e5 0%, #d6d8db 100%);
+    border-color: #6c757d;
+    color: #383d41;
+}
+
+.status-expired .payment-icon {
+    color: #6c757d;
+}
+
+.status-cod {
+    background: linear-gradient(135deg, #d1ecf1 0%, #bee5eb 100%);
+    border-color: #17a2b8;
+    color: #0c5460;
+}
+
+.status-cod .payment-icon {
+    color: #17a2b8;
+}
+
+/* Button Disabled State Enhancement */
+.btn[disabled] {
+    cursor: not-allowed !important;
+    position: relative;
+}
+
+.btn[disabled]:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 5px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+    font-size: 12px;
+    margin-bottom: 5px;
+    z-index: 1000;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .payment-status-banner {
+        padding: 12px 15px;
+    }
+
+    .payment-status-content {
+        gap: 10px;
+    }
+
+    .payment-icon {
+        font-size: 24px;
+    }
+
+    .payment-status-text {
+        font-size: 16px;
+    }
+
+    .payment-warning {
+        font-size: 12px;
+    }
+}
+
 /* Notification badge Sidebar */
 .notification-badge {
     display: inline-block;
