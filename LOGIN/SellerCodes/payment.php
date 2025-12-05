@@ -149,7 +149,7 @@ $features = $features_stmt->fetchAll(PDO::FETCH_COLUMN);
                                     <div class="radio-indicator w-5 h-5 border-2 border-gray-300 rounded-full"></div>
                                 </div>
                             </label>
-
+<!-- 
                             PayPal Option
                             <label class="relative flex items-center p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-primary transition-colors">
                                 <input type="radio" name="payment_method" value="paypal" class="sr-only">
@@ -182,7 +182,7 @@ $features = $features_stmt->fetchAll(PDO::FETCH_COLUMN);
                                     </div>
                                     <div class="radio-indicator w-5 h-5 border-2 border-gray-300 rounded-full"></div>
                                 </div>
-                            </label>
+                            </label> -->
                         </div>
                     </div>
 

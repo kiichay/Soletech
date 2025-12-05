@@ -1179,7 +1179,7 @@ function buyNow() {
             });
         }
     }
-
+    window.openCartModal = openCartModal;
     function openCartModal() {
     const modal = document.getElementById('cartViewModal');
     if (!modal) return;
@@ -3117,7 +3117,6 @@ async function loadCoupons() {
     }
 }
 
-
 async function openCheckoutModal() {
     const modal = document.getElementById('checkoutModal');
     
@@ -3246,7 +3245,6 @@ document.getElementById('Coupon').addEventListener('change', (e) => {
 
     renderOrderedItems(); // refresh totals and UI
 });
-
 // -------------------------------
 // Render items + totals
 // -------------------------------
@@ -3709,6 +3707,159 @@ function hidePickupAddress() {
         // -------------------------
         updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails, couponDiscounts);
     }
+
+
+
+// // Function to initialize variables
+// function initializeVariables() {
+//   checkoutItems = window.checkoutItems || []
+//   showToast =
+//     window.showToast ||
+//     ((message, type) => {
+//       console.log(`Toast: ${message} (${type})`)
+//     })
+//   openPaymentModal =
+//     window.openPaymentModal ||
+//     ((options) => {
+//       console.log("Opening payment modal with options:", options)
+//     })
+// }
+
+
+// // Add this to your existing JavaScript file
+
+// /**
+//  * Open Xendit payment modal
+//  */
+// async function openPaymentModal(orderData) {
+//     try {
+//         showToast('Preparing payment...', 'info');
+        
+//         // Create payment invoice via backend
+//         const response = await fetch('./Backend/xendit_payment.php', {
+//             method: 'POST',
+//             headers: { 'Content-Type': 'application/json' },
+//             body: JSON.stringify(orderData)
+//         });
+        
+//         const result = await response.json();
+        
+//         if (result.success && result.invoice_url) {
+//             // Close checkout modal
+//             closeCheckoutModal(true);
+            
+//             // Show success message
+//             showToast('Redirecting to payment...', 'success');
+            
+//             // Redirect to Xendit payment page
+//             setTimeout(() => {
+//                 window.location.href = result.invoice_url;
+//             }, 1000);
+//         } else {
+//             throw new Error(result.message || 'Failed to create payment invoice');
+//         }
+//     } catch (error) {
+//         console.error('Payment error:', error);
+//         showToast('Payment Error: ' + error.message, 'error');
+//     }
+// }
+
+// /**
+//  * Validate delivery info before payment
+//  */
+function validateDeliveryInfo() {
+    const fullName = document.getElementById('fullName')?.value?.trim();
+    const phoneNumber = document.getElementById('phoneNumber')?.value?.trim();
+    const region = document.getElementById('region')?.selectedOptions[0]?.text?.trim();
+    const province = document.getElementById('province')?.selectedOptions[0]?.text?.trim();
+    const city = document.getElementById('city')?.selectedOptions[0]?.text?.trim();
+    const barangay = document.getElementById('barangay')?.selectedOptions[0]?.text?.trim();
+    const streetAddress = document.querySelector('input[name="street_address"]')?.value?.trim();
+    
+    const missing = [];
+    
+    if (!fullName) missing.push('Full Name');
+    if (!phoneNumber) missing.push('Phone Number');
+    if (!region || region === 'Select Region') missing.push('Region');
+    if (!province || province === 'Select Province') missing.push('Province');
+    if (!city || city === 'Select City') missing.push('City');
+    if (!barangay || barangay === 'Select Barangay') missing.push('Barangay');
+    if (!streetAddress) missing.push('Street Address');
+    
+    // Validate phone number format
+    if (phoneNumber && (phoneNumber.length !== 11 || !isValidPhilippineNumber(phoneNumber))) {
+        missing.push('Valid Phone Number');
+    }
+    
+    return {
+        valid: missing.length === 0,
+        missing: missing
+    };
+}
+
+// /**
+//  * Calculate order total
+//  */
+function calculateOrderTotal() {
+    const itemsToOrder = window.checkoutItems || checkoutItems || [];
+    
+    let subtotal = 0;
+    
+    itemsToOrder.forEach(item => {
+        const originalPrice = parseFloat(item.original_price) || 0;
+        const saleDiscount = parseFloat(item.sale_discount) || 0;
+        const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;
+        const quantity = parseInt(item.quantity) || 1;
+        
+        // Calculate price after sale discount
+        const priceAfterSale = originalPrice * (1 - saleDiscount / 100);
+        
+        // Calculate price after wholesale discount
+        const priceAfterWholesale = priceAfterSale * (1 - wholesaleDiscount / 100);
+        
+        // Add to subtotal
+        subtotal += priceAfterWholesale * quantity;
+    });
+    
+    // Apply coupon discount if any
+    const couponSelect = document.getElementById('Coupon');
+    const selectedOption = couponSelect?.selectedOptions[0];
+    
+    if (selectedOption && selectedOption.value) {
+        const value = parseFloat(selectedOption.dataset.value);
+        const unit = selectedOption.dataset.unit;
+        const type = selectedOption.dataset.type;
+        
+        if (type === "item_discount") {
+            let couponDiscount = 0;
+            if (unit === "%") {
+                couponDiscount = subtotal * (value / 100);
+            } else {
+                couponDiscount = value;
+            }
+            
+            // Ensure discount doesn't exceed subtotal
+            couponDiscount = Math.min(couponDiscount, subtotal);
+            subtotal -= couponDiscount;
+        }
+    }
+    
+    return Math.round(subtotal * 100) / 100;
+}
+
+/**
+ * Validate Philippine phone number
+ */
+function isValidPhilippineNumber(phone) {
+    // Philippine mobile numbers start with 09 and have 11 digits
+    const pattern = /^09\d{9}$/;
+    return pattern.test(phone);
+}
+
+// Make function globally accessible
+window.openPaymentModal = openPaymentModal;
+window.validateDeliveryInfo = validateDeliveryInfo;
+window.calculateOrderTotal = calculateOrderTotal;
 window.placeOrder = placeOrder;
 async function placeOrder() {
     const itemsToOrder = window.checkoutItems || checkoutItems || [];
@@ -3728,7 +3879,7 @@ async function placeOrder() {
     }
 
     const buyerId = window.currentBuyerId || window.currentUserId || window.buyerId || 1;
-    const isDelivery = finalPaymentMethod.includes('delivery');
+    const isDelivery = finalPaymentMethod.includes("delivery");
 
     // -------------------------
     // 1. HANDLE DELIVERY INFO
@@ -3823,7 +3974,7 @@ async function placeOrder() {
         const name = selectedOption.dataset.name;
         const value = parseFloat(selectedOption.dataset.value);
         const unit = selectedOption.dataset.unit;
-        const type = selectedOption.dataset.type; // 'item_discount' or 'pay_later'
+        const type = selectedOption.dataset.type;
 
         if (type === "item_discount") {
             if (unit === "%") couponDiscount = discountBase * (value / 100);
@@ -3841,17 +3992,15 @@ async function placeOrder() {
                 type: "item_discount"
             };
         } else if (type === "pay_later") {
-            // Pay Later coupon: not applied to total, just record
             appliedCoupon = {
                 coupon_id: parseInt(selectedOption.value),
                 coupon_name: name,
                 discount_value: value,
                 discount_unit: unit,
-                discount_amount: 0, // does not reduce total
+                discount_amount: 0,
                 type: "pay_later"
             };
 
-            // Optional: validate subtotal <= pay later value before sending
             if (discountBase > value) {
                 showToast(`Pay Later coupon can only be used for orders <= ₱${value.toLocaleString()}`, 'error');
                 return;
@@ -3905,9 +4054,45 @@ async function placeOrder() {
         if (!data.success) throw new Error(data.message || 'Failed to place order');
 
         const orderId = data.checkout_id;
+        
+        // ✅ GCASH PAYMENT: Open Xendit modal instead of completing order
+        if (finalPaymentMethod.includes("gcash")) {
+            console.log('🔄 Opening Xendit payment for checkout_id:', orderId);
+            
+            // Format phone number for Xendit (must start with +63)
+            let formattedPhone = phoneNumber;
+            if (phoneNumber && phoneNumber.startsWith('09')) {
+                formattedPhone = '+63' + phoneNumber.substring(1);
+            } else if (phoneNumber && !phoneNumber.startsWith('+')) {
+                formattedPhone = '+63' + phoneNumber;
+            }
+            
+            openPaymentModal({
+                order_id: orderId, // Real checkout_id from database
+                amount: finalTotal, // Changed from 'total' to 'amount'
+                buyer_name: fullName || "Guest",
+                buyer_email: document.getElementById("buyerEmail")?.value || "buyer@example.com",
+                phone_number: formattedPhone || "+639000000000",
+                items: orderItems.map(item => ({
+                    product_id: item.product_id,
+                    product_name: item.product_name,
+                    quantity: item.quantity,
+                    product_price: item.product_price
+                }))
+            });
+            
+            // Don't proceed with normal order completion
+            if (placeOrderBtn) {
+                placeOrderBtn.disabled = false;
+                placeOrderBtn.textContent = originalText;
+            }
+            return;
+        }
+
+        // ✅ NON-GCASH PAYMENT: Continue normal order flow
         showToast('Order placed successfully!', 'success');
 
-        // Send coupon usage (both item_discount and pay_later)
+        // Send coupon usage
         if (appliedCoupon && appliedCoupon.coupon_id) {
             await fetch('./Backend/buyer-coupons-apply.php', {
                 method: 'POST',
@@ -3920,47 +4105,35 @@ async function placeOrder() {
             });
         }
 
-         // ✅ NEW: Mark ordered items as 'Ordered' in database
-if (checkoutSource === 'cart') {
-    const cartItemIds = orderItems
-        .map(item => item.cart_item_id)
-        . filter(id => id !== null && id !== undefined && ! id.toString().startsWith('buynow_'));
-    
-    console.log('🔍 DEBUG: Order items:', orderItems);
-    console.log('🔍 DEBUG: Extracted cart item IDs:', cartItemIds);
-    console.log('🔍 DEBUG: Checkout source:', checkoutSource);
-    
-    if (cartItemIds.length > 0) {
-        try {
-            const requestBody = new URLSearchParams({
-                action: 'mark_as_ordered',
-                cart_item_ids: cartItemIds.join(',')
-            });
+        // Mark cart items as ordered
+        if (checkoutSource === 'cart') {
+            const cartItemIds = orderItems
+                .map(item => item.cart_item_id)
+                .filter(id => id !== null && id !== undefined && !id.toString().startsWith('buynow_'));
             
-            console.log('🔍 DEBUG: Sending request:', requestBody. toString());
-            
-            const response = await fetch('./Backend/cart_handler.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: requestBody
-            });
-            
-            const result = await response.json();
-            console.log('🔍 DEBUG: Backend response:', result);
-            
-            if (result.success) {
-                console.log('✅ Cart items marked as ordered:', result.message);
-                console.log('📊 New cart count:', result.cart_count);
-            } else {
-                console.warn('⚠️ Failed to mark items as ordered:', result. message);
+            if (cartItemIds.length > 0) {
+                try {
+                    const requestBody = new URLSearchParams({
+                        action: 'mark_as_ordered',
+                        cart_item_ids: cartItemIds.join(',')
+                    });
+                    
+                    const response = await fetch('./Backend/cart_handler.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: requestBody
+                    });
+                    
+                    const result = await response.json();
+                    if (result.success) {
+                        console.log('✅ Cart items marked as ordered');
+                    }
+                } catch (error) {
+                    console.error('❌ Error marking items as ordered:', error);
+                }
             }
-        } catch (error) {
-            console.error('❌ Error marking items as ordered:', error);
         }
-    } else {
-        console.warn('⚠️ No valid cart item IDs to mark as ordered');
-    }
-}
+
         if (window.cartData?.selectedItems) window.cartData.selectedItems.clear();
         closeCheckoutModal(true);
         window.checkoutItems = [];
@@ -3972,13 +4145,12 @@ if (checkoutSource === 'cart') {
         console.error('Order error:', error);
         showToast('Error: ' + error.message, 'error');
     } finally {
-        if (placeOrderBtn) {
+        if (placeOrderBtn && !finalPaymentMethod.includes("gcash")) {
             placeOrderBtn.disabled = false;
             placeOrderBtn.textContent = originalText;
         }
     }
 }
-
 
 // =====================================================
 // ADDRESS MANAGEMENT SYSTEM

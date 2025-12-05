@@ -502,6 +502,8 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
             </div>
         </div>
 
+        <?php include 'payment_modal.php'; ?>
+
         <!-- CHECKOUT MODAL -->
         <div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
             <div class="checkout-modal-container">
@@ -602,9 +604,6 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
 
 
         <script src="./scripts/buyer-products.js"></script>
-
-
-
         <!-- <script src="./scripts/buyer-dashboard.js"></script> -->
 </body>
 

@@ -9,8 +9,12 @@ $plan_id = $_GET['plan_id'] ?? null;
 if (!$plan_id) die("Invalid plan.");
 
 // Connect DB
-$pdo = new PDO("mysql:host=localhost;dbname=capstone", "root", "1234");
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+try {
+    $pdo = new PDO("mysql:host=localhost;dbname=capstone", "root", "1234");
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+} catch (PDOException $e) {
+    die("Database error: " . $e->getMessage());
+}
 
 // Get plan details
 $stmt = $pdo->prepare("SELECT * FROM subscription_plans WHERE id = ?");
@@ -19,23 +23,28 @@ $plan = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$plan) die("Plan not found.");
 
+// Validate amount
+if ($plan['price'] < 100) {
+    die("Error: Minimum amount is PHP 100.00. Current plan price: PHP " . $plan['price']);
+}
+
 // PayMongo API
-$secretKey = "sk_test_5wD35dK3tKZtaLLVN5vd4pzK"; // replace with live when ready
+$secretKey = trim("sk_test_5wD35dK3tKZtaLLVN5vd4pzK");
+$baseUrl = "http://localhost:3000/LOGIN/SellerCodes";
 
 $payload = [
     "data" => [
         "attributes" => [
             "line_items" => [[
                 "currency" => "PHP",
-                "amount" => $plan['price'] * 100, // PayMongo expects centavos
+                "amount" => intval($plan['price'] * 100), // Ensure integer
                 "description" => "Subscription to " . $plan['name'],
                 "name" => $plan['name'],
                 "quantity" => 1
             ]],
             "payment_method_types" => ["gcash"],
-            // ✅ just pass plan_id, session id will be looked up from DB
-            "success_url" => "http://localhost:3000/LOGIN/SellerCodes/gcash_success.php?plan_id=$plan_id",
-            "cancel_url" => "http://localhost:3000/LOGIN/SellerCodes/gcash_cancel.php"
+            "success_url" => "$baseUrl/gcash_success.php?plan_id=$plan_id",
+            "cancel_url" => "$baseUrl/gcash_cancel.php"
         ]
     ]
 ];
@@ -51,14 +60,33 @@ curl_setopt($ch, CURLOPT_HTTPHEADER, [
 ]);
 
 $response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+$curlError = curl_error($ch);
 curl_close($ch);
+
+// Check for cURL errors
+if ($curlError) {
+    die("cURL Error: " . $curlError);
+}
 
 $data = json_decode($response, true);
 
+// Detailed error display
+if ($httpCode !== 200 && $httpCode !== 201) {
+    echo "<h3>PayMongo API Error</h3>";
+    echo "<p><strong>HTTP Code:</strong> $httpCode</p>";
+    echo "<p><strong>Response:</strong></p>";
+    echo "<pre>" . print_r($data, true) . "</pre>";
+    echo "<p><strong>Payload Sent:</strong></p>";
+    echo "<pre>" . print_r($payload, true) . "</pre>";
+    die();
+}
+
+// Success - proceed with checkout
 if (isset($data['data']['attributes']['checkout_url'])) {
     $checkout_url = $data['data']['attributes']['checkout_url'];
-    $session_id   = $data['data']['id']; // ✅ save this
-
+    $session_id   = $data['data']['id'];
+    
     // Save pending payment
     $stmt = $pdo->prepare("
         INSERT INTO payments (user_id, plan_id, amount, payment_method, payment_status, transaction_id, checkout_url) 
@@ -70,13 +98,16 @@ if (isset($data['data']['attributes']['checkout_url'])) {
         $plan['price'],
         'gcash',
         'pending',
-        $session_id,  // ✅ saved
+        $session_id,
         $checkout_url
     ]);
-
+    
     // Redirect to PayMongo checkout page
     header("Location: $checkout_url");
     exit;
 } else {
-    die("Error creating GCash checkout: " . $response);
+    echo "<h3>Unexpected Response Structure</h3>";
+    echo "<pre>" . print_r($data, true) . "</pre>";
+    die();
 }
+?>
