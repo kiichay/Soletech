@@ -49,6 +49,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initializePagination();
     initializeCustomColors();
     enhanceEditFunction();
+    initializeSizeSystems();
 });
 
 let customColors = [];
@@ -312,6 +313,65 @@ function generateHexFromName(name) {
         color += ('00' + value.toString(16)).substr(-2);
     }
     return color;
+}
+
+// Size data (EU,US,UK,JP)
+const sizeSystems = {
+    EU: Array.from({length: 35}, (_, i) => i + 16), // 16-50
+    US: [
+        '1', '1.5', '2', '2.5', '3', '3.5', '4', '4.5', '5', '5.5', '6', '6.5', '7', '7.5', 
+        '8', '8.5', '9', '9.5', '10', '10.5', '11', '11.5', '12', '12.5', '13', '13.5', '14', 
+        '14.5', '15', '15.5', '16', '16.5', '17', '17.5', '18'
+    ],
+    UK: [
+        '0.5', '1', '1.5', '2', '2.5', '3', '3.5', '4', '4.5', '5', '5.5', '6', '6.5', '7', 
+        '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11', '11.5', '12', '12.5', '13', '13.5', 
+        '14', '14.5', '15', '15.5', '16', '16.5', '17'
+    ],
+    JP: [
+        '14', '14.5', '15', '15.5', '16', '16.5', '17', '17.5', '18', '18.5', '19', '19.5', '20', 
+        '20.5', '21', '21.5', '22', '22.5', '23', '23.5', '24', '24.5', '25', '25.5', '26', '26.5', 
+        '27', '27.5', '28', '28.5', '29', '29.5', '30', '30.5', '31', '31.5', '32'
+    ]
+};
+let currentSizeSystem = 'EU';
+
+function initializeSizeSystems() {
+    const sizeTabs = document.querySelectorAll('.size-tab');   
+    sizeTabs.forEach(tab => {
+        tab.addEventListener('click', function() {
+            const system = this.dataset.system;
+            switchSizeSystem(system, this.closest('.form-group'));
+        });
+    });
+}
+
+function switchSizeSystem(system, formGroup) {
+    currentSizeSystem = system;
+    
+    const tabs = formGroup.querySelectorAll('.size-tab');
+    tabs.forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.system === system);
+    });   
+    const sizeGrid = formGroup.querySelector('.size-grid');
+    if (!sizeGrid) return;    
+    const selectedSizes = Array.from(sizeGrid.querySelectorAll('.size-option.selected'))
+        .map(el => el.dataset.size);
+    
+    sizeGrid.innerHTML = '';
+    
+    sizeSystems[system].forEach(size => {
+        const div = document.createElement('div');
+        div.className = 'size-option';
+        div.dataset.size = size;
+        div.textContent = size;
+        
+        if (selectedSizes.includes(String(size))) {
+            div.classList.add('selected');
+        }      
+        sizeGrid.appendChild(div);
+    });    
+    initializeSizeSelection();
 }
 
 /**
