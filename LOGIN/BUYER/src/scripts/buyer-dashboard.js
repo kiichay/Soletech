@@ -1543,19 +1543,25 @@ function displayCartItems(items) {
     const container = document.getElementById('cartItems');
     if (!container) return;
 
+    //ADD: COUNT ONLY AVAILABLE ITEMS
+    const availableItemsCount = items.filter(item => item.is_seller_inactive !== true).length;
+
     let html = `
-        <div class="select-all-section" style="padding: 12px; border-bottom: 1px solid #eee; background: #f8f9fa;">
-            <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; color: #333; cursor: pointer;">
-                <input type="checkbox" id="selectAllCart" class="select-all-checkbox" onchange="toggleSelectAll()" 
-                    style="width: 16px; height: 16px;">
-                <span>Select All (${items.length} items)</span>
+        <div class="select-all-section" style="...">
+            <label style="...">
+                <input type="checkbox" id="selectAllCart" class="select-all-checkbox" 
+                    onchange="window.toggleSelectAll()" style="width: 16px; height: 16px;">
+                <span>Select All (${availableItemsCount} items)</span>
             </label>
+            ...
         </div>
     `;
 
     items.forEach(item => {
         const isSelected = window.cartData?.selectedItems?.has(item.cart_item_id) || false;
         let colorText = item.is_custom_color ? 'Custom Color' : item.selected_color;
+        //ADD: Check if seller is inactive
+        const isInactive = item.is_seller_inactive === true;
         
         let specialRequest = '';
         if (item.is_custom_color && item.custom_color_details) {
@@ -1962,9 +1968,17 @@ function toggleSelectAll() {
     if (selectAllCheckbox && selectAllCheckbox.checked) {
         window.cartData.selectedItems.clear();
         itemCheckboxes.forEach(checkbox => {
-            checkbox.checked = true;
+            //ADD: SKIP UNAVAILABLE ITEMS
+            if (checkbox.disabled) return;
+            
             const itemId = parseInt(checkbox.closest('.cart-item').dataset.itemId);
-            window.cartData.selectedItems.add(itemId);
+            const item = window.cartData.items?.find(i => i.cart_item_id === itemId);
+            
+            //ADD: ONLY SELECT AVAILABLE ITEMS
+            if (item && item.is_seller_inactive !== true) {
+                checkbox.checked = true;
+                window.cartData.selectedItems.add(itemId);
+            }
         });
     } else {
         window.cartData.selectedItems.clear();
@@ -1974,6 +1988,7 @@ function toggleSelectAll() {
     }
     
     renderCartSummary(window.cartData.totals);
+    updateRemoveSelectedButton(); //ADD
 }
 
 function toggleItemSelection(itemId) {
@@ -1984,6 +1999,13 @@ function toggleItemSelection(itemId) {
     if (!window.cartData.selectedItems) {
         window.cartData.selectedItems = new Set();
     }
+
+    //ADD: Check if item is from inactive seller
+    const item = window.cartData.items?.find(i => i.cart_item_id === itemId);
+    if (item && item.is_seller_inactive === true) {
+        showToast('Cannot select unavailable items', 'warning');
+        return; // Prevent selection
+    }
     
     if (window.cartData.selectedItems.has(itemId)) {
         window.cartData.selectedItems.delete(itemId);
@@ -1992,7 +2014,9 @@ function toggleItemSelection(itemId) {
     }
     
     const selectAllCheckbox = document.getElementById('selectAllCart');
-    const totalItems = window.cartData.items ? window.cartData.items.length : 0;
+    //const totalItems = window.cartData.items ? window.cartData.items.length : 0;
+    //UPDATE
+    const totalItems = window.cartData.items.length;
     const selectedCount = window.cartData.selectedItems.size;
     
     if (selectAllCheckbox) {
@@ -2001,6 +2025,7 @@ function toggleItemSelection(itemId) {
     }
     
     renderCartSummary(window.cartData.totals);
+    updateRemoveSelectedButton(); //ADD
 }
 
 // function renderCartSummary(totals) {
@@ -2083,10 +2108,31 @@ function renderCartSummary(totals) {
     
     if (footer) footer.style.display = 'block';
     if (checkoutBtn) {
-        checkoutBtn.disabled = itemsCount === 0;
-        checkoutBtn.innerHTML = itemsCount > 0 ?
-            `Checkout (${itemsCount})` :
-            'Select items to checkout';
+        //ADD: MODIFIED TO Check if any SELECTED items are from inactive sellers
+        const selectedIds = window.cartData?.selectedItems ? 
+            Array.from(window.cartData.selectedItems) : [];
+        
+        const hasSelectedInactiveItems = selectedIds.some(id => {
+            const item = window.cartData.items.find(i => i.cart_item_id === id);
+            return item && item.is_seller_inactive === true;
+        });
+        
+        const isDisabled = itemsCount === 0 || hasSelectedInactiveItems;
+        checkoutBtn.disabled = isDisabled;
+        
+        if (hasSelectedInactiveItems) {
+            checkoutBtn.innerHTML = '<i class="fas fa-ban"></i> Cannot checkout (Unavailable items)';
+            checkoutBtn.style.background = '#dc3545';
+            checkoutBtn.style.cursor = 'not-allowed';
+        } else if (itemsCount > 0) {
+            checkoutBtn.innerHTML = `<i class="fas fa-credit-card"></i> Checkout (${itemsCount})`;
+            checkoutBtn.style.background = '';
+            checkoutBtn.style.cursor = 'pointer';
+        } else {
+            checkoutBtn.innerHTML = 'Select items to checkout';
+            checkoutBtn.style.background = '';
+            checkoutBtn.style.cursor = 'not-allowed';
+        }
     }
 }
 
