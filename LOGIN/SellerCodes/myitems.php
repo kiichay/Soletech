@@ -606,7 +606,7 @@ $is_free = ($plan === 'Free');
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
                     <?php else: ?>
-                        <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                        <li class="disabled-feature"><a href="#" onclick="showNotification('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
                     <?php endif; ?>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
@@ -1343,7 +1343,7 @@ $is_free = ($plan === 'Free');
                 const modal = document.getElementById('profileModal');
                 if (!modal) {
                     console.error('Profile modal not found!');
-                    alert('Profile modal element not found.');
+                    showNotification('Profile modal element not found.');
                     return;
                 }
                 modal.classList.remove('hidden');

@@ -96,10 +96,8 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
     <?php include './sidebar.php'; ?>
     <?php include './welcome_back_notification.php'; ?>
 
-
     <div class="flex-1 flex flex-col ml-1/5">
         <?php include './navbar.php'; ?>
-
         <main class="main-content flex-grow p-8">
             <!-- Single product grid for BOTH sections -->
             <div class="product-list grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
@@ -121,13 +119,13 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                         $allImages = getAllImages($productData['shoe_image']);
                         $firstImage = getFirstImage($productData['shoe_image']);
                         $sellerDisplayName = getSellerDisplayName($productData);
-                        
+
                         $averageRating = (float)($productData['average_rating'] ??  0);
                         $totalReviews = (int)($productData['total_reviews'] ?? 0);
                         $isNew = (strtotime($productData['created_at']) > strtotime('-7 days'));
                         $showMostRated = ($averageRating >= 4.5 && $totalReviews >= 5);
                         ?>
-                        
+
 
                         <!-- Product Card -->
                         <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative"
@@ -138,7 +136,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                             data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
                             data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
                             data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
-                             data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
+                            data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
                             data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
                             data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
                             data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
@@ -174,7 +172,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
 
                             <?php if ($isOnSale): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                                <?= number_format($discountPercentage, 0) ?>% OFF
+                                    <?= number_format($discountPercentage, 0) ?>% OFF
                                 </div>
                             <?php endif; ?>
 
@@ -240,7 +238,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                             data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
                             data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
                             data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
-                              data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
+                            data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
                             data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
                             data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
                             data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
@@ -281,7 +279,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
 
                             <?php if ($isOnSale): ?>
                                 <div class="sale-banner absolute top-0 left-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
-                            <?= number_format($discountPercentage, 0) ?>% OFF
+                                    <?= number_format($discountPercentage, 0) ?>% OFF
                                 </div>
                             <?php endif; ?>
 
@@ -574,7 +572,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                     <h3>Coupon Discount</h3>
                     <div class="coupon-row" style="grid-template-columns: 1fr;">
                         <div class="coupon-field">
-                        <label for="Coupon">Select Coupon Discount</label>
+                            <label for="Coupon">Select Coupon Discount</label>
                             <select id="Coupon" name="coupons">
                                 <option value="">Select a coupon...</option>
                             </select>

@@ -360,7 +360,7 @@ $is_free = ($plan === 'Free');
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
                     <?php else: ?>
-                        <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                        <li class="disabled-feature"><a href="#" onclick="showNotification('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
                     <?php endif; ?>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
@@ -422,12 +422,12 @@ $is_free = ($plan === 'Free');
                             </div>
                         </div>
                         <?php
-                            // Calculate total sales + customization fees
-                            $totalSales = 0;
-                            foreach ($items as $item) {
-                                $totalSales += floatval($item['actual_total_sales']);
-                            }
-                            $customFeesStmt = $pdo->prepare("
+                        // Calculate total sales + customization fees
+                        $totalSales = 0;
+                        foreach ($items as $item) {
+                            $totalSales += floatval($item['actual_total_sales']);
+                        }
+                        $customFeesStmt = $pdo->prepare("
                                 SELECT SUM(ci.customization_fee) as total_custom_fees
                                 FROM checkout_items ci
                                 INNER JOIN checkout c ON ci.checkout_id = c.checkout_id
@@ -436,11 +436,11 @@ $is_free = ($plan === 'Free');
                                 AND c.status IN ('Completed-order')
                                 AND LOWER(i.shoe_status) = 'active'
                             ");
-                            $customFeesStmt->execute([$seller_Id]);
-                            $customFeesResult = $customFeesStmt->fetch(PDO::FETCH_ASSOC);
-                            if ($customFeesResult && $customFeesResult['total_custom_fees'] > 0) {
-                                $totalSales += floatval($customFeesResult['total_custom_fees']);
-                            }
+                        $customFeesStmt->execute([$seller_Id]);
+                        $customFeesResult = $customFeesStmt->fetch(PDO::FETCH_ASSOC);
+                        if ($customFeesResult && $customFeesResult['total_custom_fees'] > 0) {
+                            $totalSales += floatval($customFeesResult['total_custom_fees']);
+                        }
                         ?>
                         <div class="overview-card total-value">
                             <i class="fas fa-peso-sign"></i>
@@ -540,7 +540,7 @@ $is_free = ($plan === 'Free');
                                                 </td>
                                                 <td>
                                                     <span class="total-sales">
-                                                        ₱<?php echo number_format(floatval($item['actual_total_sales'])+ floatval($item['total_custom_fee']), 2); ?>
+                                                        ₱<?php echo number_format(floatval($item['actual_total_sales']) + floatval($item['total_custom_fee']), 2); ?>
                                                     </span>
                                                 </td>
                                                 <!-- <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td> -->
@@ -598,7 +598,7 @@ $is_free = ($plan === 'Free');
                                             </td>
                                             <td>
                                                 <span class="total-sales">
-                                                    ₱<?php echo number_format(floatval($item['actual_total_sales'])+ floatval($item['total_custom_fee']), 2); ?>
+                                                    ₱<?php echo number_format(floatval($item['actual_total_sales']) + floatval($item['total_custom_fee']), 2); ?>
                                                 </span>
                                             </td>
                                             <!-- <td><?php echo date('M j, Y', strtotime($item['created_at'])); ?></td> -->
@@ -787,4 +787,5 @@ $is_free = ($plan === 'Free');
     <script src="js/inventory.js"></script>
     <script src="js/global_seller_notif.js"></script>
 </body>
+
 </html>

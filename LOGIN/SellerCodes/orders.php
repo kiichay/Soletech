@@ -756,7 +756,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
            6. FINAL TOTALS
         --------------------------------------------------------- */
             $shipping_fee = floatval($checkout['shipping_fee'] ?? 0);
-
+            
             $checkout['items'] = $items;
             $checkout['applied_coupons'] = $appliedCoupons;
             $checkout['subtotal'] = $subtotal;
@@ -776,61 +776,83 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         exit;
     }
 
-    // Fetch orders by status
+    // Fetch orders by status with proper calculation
     function getOrdersByStatus($conn, $status, $seller_id)
-{
-    try {
-        $stmt = $conn->prepare("
-        SELECT DISTINCT c.*, 
-               b.BUYER_FIRSTNAME AS fname, 
-               b.BUYER_LASTNAME AS lname, 
-               b.BUYER_EMAIL AS email, 
-               b.BUYER_CONTACTNUMBER AS buyer_contact,
-               MAX(d.shipping_fee) AS shipping_fee,
-               COUNT(ci.checkout_id) AS item_count,
-               GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') AS product_names,
-               SUM(ci.item_subtotal) AS calculated_subtotal,
-               SUM(COALESCE(ci.customization_fee, 0)) AS total_customization_fee
-        FROM checkout c
-        LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
-        LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
-        LEFT JOIN items i ON ci.product_id = i.shoe_id
-        LEFT JOIN deliveries d ON c.checkout_id = d.checkout_id
-        WHERE c.status = ? AND i.seller_id = ?
-        GROUP BY c.checkout_id
-        ORDER BY c.created_at DESC
-    ");
-        $stmt->execute([$status, $seller_id]);
-        $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    {
+        try {
+            $stmt = $conn->prepare("
+            SELECT DISTINCT 
+                c.*, 
+                b.BUYER_FIRSTNAME AS fname, 
+                b.BUYER_LASTNAME AS lname, 
+                b.BUYER_EMAIL AS email, 
+                b.BUYER_CONTACTNUMBER AS buyer_contact,
+                CONCAT(b.BUYER_FIRSTNAME, ' ', b.BUYER_LASTNAME) AS full_name,
+                MAX(d.shipping_fee) AS shipping_fee,
+                COUNT(ci.checkout_id) AS item_count,
+                GROUP_CONCAT(DISTINCT COALESCE(i.shoe_name, ci.product_name) SEPARATOR ', ') AS product_names,
+                SUM(ci.item_subtotal) AS calculated_subtotal,
+                SUM(COALESCE(ci.customization_fee, 0)) AS total_customization_fee,
+                COALESCE(MAX(pt.amount), 0) AS payment_amount,
+                UPPER(COALESCE(MAX(pt.status), 'PENDING')) AS payment_status
+            FROM checkout c
+            LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
+            LEFT JOIN checkout_items ci ON c.checkout_id = ci.checkout_id
+            LEFT JOIN items i ON ci.product_id = i.shoe_id
+            LEFT JOIN deliveries d ON c.checkout_id = d.checkout_id
+            LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            WHERE c.status = ? AND i.seller_id = ?
+            GROUP BY c.checkout_id
+            ORDER BY c.created_at DESC
+        ");
+            $stmt->execute([$status, $seller_id]);
+            $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // Calculate total with customization fee + shipping fee
-        foreach ($orders as &$order) {
-            $subtotal = floatval($order['calculated_subtotal'] ?? 0);
-            $customization_fee = floatval($order['total_customization_fee'] ?? 0);
-            $shipping_fee = floatval($order['shipping_fee'] ?? 0);
+            // Calculate totals with proper deductions
+            foreach ($orders as &$order) {
+                $subtotal = floatval($order['calculated_subtotal'] ?? 0);
+                $customization_fee = floatval($order['total_customization_fee'] ?? 0);
+                $shipping_fee = floatval($order['shipping_fee'] ?? 0);
+                $payment_status = strtoupper($order['payment_status'] ?? 'PENDING');
 
-            // Base subtotal + customization
-            $order['subtotal'] = $subtotal;
-            $order['customization_fee'] = $customization_fee;
-            $order['shipping_fee'] = $shipping_fee;
+                // ✅ If payment is PENDING, set payment_amount to 0
+                // Only deduct payment if status is PAID
+                $payment_amount = 0;
+                if ($payment_status === 'PAID') {
+                    $payment_amount = floatval($order['payment_amount'] ?? 0);
+                }
 
-            // Final total (subtotal + customization + shipping)
-            $order['total'] = $subtotal + $customization_fee + $shipping_fee;
+                // Store individual components
+                $order['subtotal'] = $subtotal;
+                $order['customization_fee'] = $customization_fee;
+                $order['shipping_fee'] = $shipping_fee;
+                $order['payment_amount'] = $payment_amount;
 
-            // If you need to keep a separate field
-            $order['total_with_customization'] = $subtotal + $customization_fee + $shipping_fee;
+                // Calculate total: (subtotal + customization + shipping) - payment_amount
+                $order['total'] = round(($subtotal + $customization_fee + $shipping_fee) - $payment_amount);
+
+                // Ensure total doesn't go negative
+                if ($order['total'] < 0) {
+                    $order['total'] = 0;
+                }
+
+                // Store breakdown for display
+                $order['total_breakdown'] = [
+                    'subtotal' => $subtotal,
+                    'customization_fee' => $customization_fee,
+                    'shipping_fee' => $shipping_fee,
+                    'payment_deduction' => $payment_amount,
+                    'payment_status' => $payment_status,
+                    'final_total' => $order['total']
+                ];
+            }
+
+            return $orders;
+        } catch (Exception $e) {
+            error_log("Error in getOrdersByStatus: " . $e->getMessage());
+            return [];
         }
-
-        return $orders;
-        header('Content-Type: application/json');
-        echo json_encode($orders, JSON_PRETTY_PRINT);
-        exit;
-    } catch (Exception $e) {
-        error_log("Error in getOrdersByStatus: " . $e->getMessage());
-        return [];
     }
-}
-
 //         $stmt->execute([$status, $seller_id]);
 //         return $stmt->fetchAll(PDO::FETCH_ASSOC);
 //     } catch (Exception $e) {

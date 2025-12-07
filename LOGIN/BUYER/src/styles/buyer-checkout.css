@@ -1782,7 +1782,7 @@ background-color: #9b724c;
     bottom: 0;
     background: rgba(101, 67, 33, 0.85);
     backdrop-filter: blur(3px);
-    z-index: 99998;
+    z-index: 9990;
     display: none;
     align-items: center;
     justify-content: center;

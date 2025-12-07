@@ -40,7 +40,10 @@ if ($nextBilling) {
     $diff = (int)$today->diff($nextBilling)->format('%r%a'); // negative if past
     if ($diff > 0 && $diff <= 3) {
         $_SESSION['subscription_warning'] = "Your plan will expire on " . $nextBilling->format('Y-m-d');
-    } else {
+    } else if ($diff < 0){
+        $_SESSION['subscription_warning'] = "Your plan has expired. Please resubscribe your plan.";
+    }
+    else {
         unset($_SESSION['subscription_warning']);
     }
 }
@@ -402,6 +405,7 @@ $unreadStmt->close();
 
     <!-- Bootstrap (optional) -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/sidebar.css">
     <link rel="stylesheet" href="css/home.css">
     <link href='https://fonts.googleapis.com/css?family=Poppins' rel='stylesheet'>
@@ -414,6 +418,7 @@ $unreadStmt->close();
     <?php include 'welcome_back_notification.php'; ?>
 
     <div class="app-container">
+        <div class="notification-container" id="notificationContainer"></div>
         <?php include 'loyalty_customer.php'; ?>
         <?php include 'coupon-modal.php'; ?>
         <!-- Top header (hamburger should be inside or next to this) -->
@@ -446,7 +451,7 @@ $unreadStmt->close();
                         <li><a href="designs.php">Designs</a></li>
                     <?php else: ?>
                         <li class="disabled-feature">
-                            <a href="#" onclick="alert('Upgrade to access Designs'); return false;">
+                            <a href="#" onclick="showNotification('Upgrade to access Designs'); return false;">
                                 Designs 🔒
                             </a>
                         </li>
@@ -856,15 +861,15 @@ $unreadStmt->close();
                         const result = await response.json();
 
                         if (result.success) {
-                            alert('Free plan activated successfully!');
+                            showNotification('Free plan activated successfully!');
                             window.location.reload();
                         } else {
-                            alert('Error updating subscription: ' + result.error);
+                            showNotification('Error updating subscription: ' + result.error);
                         }
 
                     } catch (error) {
                         console.error('Error:', error);
-                        alert('Error updating subscription');
+                        showNotification('Error updating subscription');
                     }
                 }
 
@@ -894,15 +899,15 @@ $unreadStmt->close();
                     const result = await response.json();
 
                     if (result.success) {
-                        alert('Subscription cancelled successfully!');
+                        showNotification('Subscription cancelled successfully!');
                         window.location.reload();
                     } else {
-                        alert('Error cancelling subscription: ' + result.error);
+                        showNotification('Error cancelling subscription: ' + result.error);
                     }
 
                 } catch (error) {
                     console.error('Error:', error);
-                    alert('Error cancelling subscription');
+                    showNotification('Error cancelling subscription');
                 }
             }
         }
@@ -924,17 +929,96 @@ $unreadStmt->close();
                     const result = await response.json();
 
                     if (result.success) {
-                        alert('Subscription reactivated successfully!');
+                        showNotification('Subscription reactivated successfully!');
                         window.location.reload();
                     } else {
-                        alert('Error reactivating subscription: ' + result.error);
+                        showNotification('Error reactivating subscription: ' + result.error);
                     }
 
                 } catch (error) {
                     console.error('Error:', error);
-                    alert('Error reactivating subscription');
+                    showNotification('Error reactivating subscription');
                 }
             }
+        }
+
+        function getNotificationIcon(type) {
+            const icons = {
+                success: 'check-circle',
+                error: 'times-circle',
+                warning: 'exclamation-triangle',
+                info: 'info-circle'
+            };
+            return icons[type] || 'bell';
+        }
+
+        function getNotificationTitle(type) {
+            const titles = {
+                success: 'Success',
+                error: 'Error',
+                warning: 'Warning',
+                info: 'Information'
+            };
+            return titles[type] || 'Notification';
+        }
+
+        function showNotification(message, type = 'info', duration = 5000) {
+            const container = document.getElementById('notificationContainer');
+
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.innerHTML = `
+                <div class="notification-icon">
+                    <i class="fas fa-${getNotificationIcon(type)}"></i>
+                </div>
+                <div class="notification-body">
+                    <div class="notification-title">${getNotificationTitle(type)}</div>
+                    <div class="notification-message">${message}</div>
+                </div>
+                <button class="notification-close" onclick="closeNotification(this.parentElement)">
+                    <i class="fas fa-times"></i>
+                </button>
+                <div class="notification-progress" style="animation-duration: ${duration}ms;"></div>
+            `;
+
+            // Add to container
+            container.appendChild(notification);
+
+            // Trigger show animation
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 10);
+
+            // Auto remove
+            const timeout = setTimeout(() => {
+                closeNotification(notification);
+            }, duration);
+
+            // Store timeout for manual close
+            notification.dataset.timeout = timeout;
+
+            return notification;
+        }
+
+        function closeNotification(notification) {
+            if (!notification) return;
+
+            // Clear timeout if exists
+            if (notification.dataset.timeout) {
+                clearTimeout(parseInt(notification.dataset.timeout));
+            }
+
+            // Add hide animation
+            notification.classList.add('hide');
+            notification.classList.remove('show');
+
+            // Remove from DOM after animation
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 400);
         }
     </script>
     <script src="js/seller-dashboard.js"></script>

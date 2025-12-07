@@ -80,6 +80,7 @@ $is_free = ($plan === 'Free');
 </head>
 
 <body>
+  <div class="notification-container" id="notificationContainer"></div>
   <div class="bar-home">
     <h1>Messages</h1>
     <div class="header-actions">
@@ -113,7 +114,7 @@ $is_free = ($plan === 'Free');
         <?php if (canAccess('designs')): ?>
           <li><a href="designs.php">Designs</a></li>
         <?php else: ?>
-          <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+          <li class="disabled-feature"><a href="#" onclick="showNotification('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
         <?php endif; ?>
         <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
       </ul>
@@ -439,4 +440,84 @@ $is_free = ($plan === 'Free');
       }
     });
   });
+
+
+  function getNotificationIcon(type) {
+    const icons = {
+      success: 'check-circle',
+      error: 'times-circle',
+      warning: 'exclamation-triangle',
+      info: 'info-circle'
+    };
+    return icons[type] || 'bell';
+  }
+
+  function getNotificationTitle(type) {
+    const titles = {
+      success: 'Success',
+      error: 'Error',
+      warning: 'Warning',
+      info: 'Information'
+    };
+    return titles[type] || 'Notification';
+  }
+
+  function showNotification(message, type = 'info', duration = 5000) {
+    const container = document.getElementById('notificationContainer');
+
+    // Create notification element
+    const notification = document.createElement('div');
+    notification.className = `notification notification-${type}`;
+    notification.innerHTML = `
+                <div class="notification-icon">
+                    <i class="fas fa-${getNotificationIcon(type)}"></i>
+                </div>
+                <div class="notification-body">
+                    <div class="notification-title">${getNotificationTitle(type)}</div>
+                    <div class="notification-message">${message}</div>
+                </div>
+                <button class="notification-close" onclick="closeNotification(this.parentElement)">
+                    <i class="fas fa-times"></i>
+                </button>
+                <div class="notification-progress" style="animation-duration: ${duration}ms;"></div>
+            `;
+
+    // Add to container
+    container.appendChild(notification);
+
+    // Trigger show animation
+    setTimeout(() => {
+      notification.classList.add('show');
+    }, 10);
+
+    // Auto remove
+    const timeout = setTimeout(() => {
+      closeNotification(notification);
+    }, duration);
+
+    // Store timeout for manual close
+    notification.dataset.timeout = timeout;
+
+    return notification;
+  }
+
+  function closeNotification(notification) {
+    if (!notification) return;
+
+    // Clear timeout if exists
+    if (notification.dataset.timeout) {
+      clearTimeout(parseInt(notification.dataset.timeout));
+    }
+
+    // Add hide animation
+    notification.classList.add('hide');
+    notification.classList.remove('show');
+
+    // Remove from DOM after animation
+    setTimeout(() => {
+      if (notification.parentElement) {
+        notification.remove();
+      }
+    }, 400);
+  }
 </script>

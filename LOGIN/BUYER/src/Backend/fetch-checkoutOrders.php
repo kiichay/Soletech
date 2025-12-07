@@ -57,28 +57,33 @@ try {
     if ($status === 'toreceive') {
         // Get both "Completed" and "To Receive" status
         $stmt = $conn->prepare("
-            SELECT c.*, d.shipping_fee 
+            SELECT c.*, d.shipping_fee, pt.amount
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
-            WHERE buyer_id = ? AND (status = 'Completed' OR status = 'To Receive')
+            LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            WHERE buyer_id = ? AND (c.status = 'Completed' OR c.status = 'To Receive')
             ORDER BY created_at DESC
         ");
         $stmt->bind_param("s", $buyer_id);
     } else if ($status === 'completed') {
         // Get only "Completed-order" status
         $stmt = $conn->prepare("
-            SELECT c. *, d.shipping_fee 
+            SELECT c. *, d.shipping_fee, pt.amount
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
-            WHERE buyer_id = ?  AND status = 'Completed-order'
+            LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            WHERE buyer_id = ?  AND c.status = 'Completed-order'
             ORDER BY created_at DESC
         ");
         $stmt->bind_param("s", $buyer_id);
     } else if ($status === 'cancelled') {
         // Get "Cancelled" and "Cancelled-Order" status
         $stmt = $conn->prepare("
-            SELECT c.*, d.shipping_fee FROM checkout c LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
-            WHERE buyer_id = ? AND (status = 'Cancelled' OR status = 'Cancelled-Order')
+            SELECT c.*, d.shipping_fee, pt.amount 
+            FROM checkout c 
+            LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
+            LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            WHERE buyer_id = ? AND (c.status = 'Cancelled' OR c.status = 'Cancelled-Order')
             ORDER BY created_at DESC
         ");
         $stmt->bind_param("s", $buyer_id);
@@ -91,10 +96,11 @@ try {
         $db_status = $db_status_map[$status];
 
         $stmt = $conn->prepare("
-            SELECT c.*, d.shipping_fee 
+            SELECT c.*, d.shipping_fee, pt.amount 
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
-            WHERE buyer_id = ? AND status = ?
+            LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            WHERE buyer_id = ? AND c.status = ?
             ORDER BY created_at DESC
         ");
         $stmt->bind_param("ss", $buyer_id, $db_status);
@@ -108,6 +114,7 @@ try {
     while ($checkout = $result->fetch_assoc()) {
         $checkout_id = $checkout['checkout_id'];
         $shipping_fee = $checkout['shipping_fee'];
+        $amount_paid = $checkout['amount'];
 
         $items_stmt = $conn->prepare("
             SELECT ci.*, p.shoe_image, p.shoe_name
@@ -193,6 +200,7 @@ try {
             'total' => $checkout['total'],
             'customization_fee' => $total_customization_fee,
             'shipping_fee' => $shipping_fee,
+            'amount_paid' => $amount_paid,
             'status' => $checkout['status'],
             'has_feedback' => isset($checkout['has_feedback']) ? (int)$checkout['has_feedback'] : 0,  //  Added has_feedback field 
             'created_at' => $checkout['created_at'],

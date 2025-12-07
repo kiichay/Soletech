@@ -72,7 +72,7 @@ $cancelledResults = null;
 // --- DELIVERY-LIKE TAB LOGIC (Pending, In Transit, Delivered) ---
 if (in_array($status, ['Pending', 'In Transit', 'Delivered'])) {
     $placeholders = implode(',', array_fill(0, count($validTransactions), '?'));
-    
+
     // Total records for pagination
     $count_sql = "SELECT COUNT(DISTINCT d.delivery_id) as total
                   FROM deliveries d
@@ -95,7 +95,7 @@ if (in_array($status, ['Pending', 'In Transit', 'Delivered'])) {
     $total_records = $count_stmt->get_result()->fetch_assoc()['total'];
     $total_pages = ceil($total_records / $records_per_page);
     $count_stmt->close();
-    
+
     $sql = "SELECT 
                 d.delivery_id,
                 GROUP_CONCAT(CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity) SEPARATOR ', ') AS items_summary,
@@ -104,14 +104,16 @@ if (in_array($status, ['Pending', 'In Transit', 'Delivered'])) {
                 MAX(c.paymethod_date) AS delivery_date,
                 MAX(c.payment_method) AS payment,
                 MAX(c.full_name) AS buyer,
-                MAX(c.total) AS total_price,
-                MAX(CONCAT(c.street_address,', ',c.barangay,', ',c.city,', ',c.province,', ',c.region)) AS address,
+                MAX(c.total) AS original_total,
                 MAX(d.delivery_status) AS delivery_status,
                 MAX(d.shipping_fee) AS shipping_fee,
-                MAX(d.driver_name) AS driver_name
+                MAX(d.driver_name) AS driver_name,
+                COALESCE(MAX(pt.amount), 0) AS payment_amount,
+                ROUND(MAX(c.total) + shipping_fee - COALESCE(MAX(pt.amount), 0), 2) AS total_price
             FROM deliveries d
             JOIN checkout c ON c.checkout_id = d.checkout_id
             JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
+            LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
             WHERE d.delivery_status = ?
               AND d.seller_id = ?
               AND c.payment_method IN ($placeholders)
@@ -171,13 +173,16 @@ if ($status === 'Pickup Pending' || $status === 'Picked Up') {
                 MAX(c.paymethod_date) AS delivery_date,
                 MAX(c.payment_method) AS payment,
                 MAX(c.full_name) AS buyer,
-                MAX(c.total) AS total_price,
+                MAX(c.total) AS original_total,
                 MAX(d.delivery_status) AS delivery_status,
                 MAX(d.shipping_fee) AS shipping_fee,
-                MAX(d.driver_name) AS driver_name
+                MAX(d.driver_name) AS driver_name,
+                COALESCE(MAX(pt.amount), 0) AS payment_amount,
+                ROUND(MAX(c.total) - COALESCE(MAX(pt.amount), 0), 2) AS total_price
             FROM deliveries d
             JOIN checkout c ON c.checkout_id = d.checkout_id
             JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
+            LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
             WHERE d.delivery_status = ?
               AND d.seller_id = ?
               AND c.payment_method IN ($placeholders)
@@ -204,7 +209,7 @@ if ($status === 'Pickup Pending' || $status === 'Picked Up') {
 if ($status === 'Cancelled') {
     $allPayments = array_merge($validTransactions, $validPickup);
     $placeholders = implode(',', array_fill(0, count($allPayments), '?'));
-    
+
     // Count total records
     $count_sql = "SELECT COUNT(DISTINCT d.delivery_id) as total
                   FROM deliveries d
@@ -227,7 +232,7 @@ if ($status === 'Cancelled') {
     $total_records = $count_stmt->get_result()->fetch_assoc()['total'];
     $total_pages = ceil($total_records / $records_per_page);
     $count_stmt->close();
-    
+
     $sql = "SELECT 
                 d.delivery_id,
                 GROUP_CONCAT(CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity) SEPARATOR ', ') AS items_summary,
@@ -236,12 +241,16 @@ if ($status === 'Cancelled') {
                 MAX(c.paymethod_date) AS delivery_date,
                 MAX(c.payment_method) AS payment,
                 MAX(c.full_name) AS buyer,
-                MAX(c.total) AS total_price,
+                MAX(c.total) AS original_total,
                 MAX(d.delivery_status) AS delivery_status,
-                MAX(d.retrieved) AS retrieved
+                MAX(d.shipping_fee) AS shipping_fee,
+                MAX(d.driver_name) AS driver_name,
+                COALESCE(MAX(pt.amount), 0) AS payment_amount,
+                ROUND(MAX(c.total) + shipping_fee - COALESCE(MAX(pt.amount), 0), 2) AS total_price
             FROM deliveries d
             JOIN checkout c ON c.checkout_id = d.checkout_id
             JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
+            LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
             WHERE d.delivery_status = 'Cancelled'
               AND d.seller_id = ?
               AND c.payment_method IN ($placeholders)
@@ -705,6 +714,7 @@ $msgStmt->close();
 </head>
 
 <body>
+    <div class="notification-container" id="notificationContainer"></div>
     <div class="app-container">
         <aside class="sidebar">
             <div class="logo">
@@ -730,7 +740,7 @@ $msgStmt->close();
                     <?php if (canAccess('designs')): ?>
                         <li><a href="designs.php">Designs</a></li>
                     <?php else: ?>
-                        <li class="disabled-feature"><a href="#" onclick="alert('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
+                        <li class="disabled-feature"><a href="#" onclick="showNotification('Upgrade to access Designs'); return false;">Designs 🔒</a></li>
                     <?php endif; ?>
                     <li class="logout-item"><a href="/LOGIN/logout.php">Logout</a></li>
                 </ul>
@@ -762,6 +772,7 @@ $msgStmt->close();
                         <thead>
                             <tr>
                                 <th>Delivery ID</th>
+                                <th>Order ID</th>
                                 <th>Items</th>
                                 <th>Quantity</th>
                                 <th>Delivery Date</th>
@@ -782,12 +793,13 @@ $msgStmt->close();
                                         $encoded = base64_encode(json_encode($row));
                                         echo '<tr data-delivery="' . $encoded . '" onclick="openDeliveryModal(this)">';
                                         echo '<td>#' . htmlspecialchars($row['delivery_id']) . '</td>';
+                                        echo '<td>#' . htmlspecialchars($row['checkout_id']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['items_summary']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['item_quantity']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['delivery_date']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['payment']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['buyer']) . '</td>';
-                                        echo '<td>₱' . number_format($row['total_price'], 2) . '</td>';
+                                        echo '<td>₱' . number_format(round($row['total_price']), 2) . '</td>';
                                         // echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
                                         echo '</tr>';
                                     }
@@ -800,6 +812,7 @@ $msgStmt->close();
                                         $encoded = base64_encode(json_encode($row));
                                         echo '<tr data-delivery="' . $encoded . '" onclick="openDeliveryModal(this)">';
                                         echo '<td>#' . htmlspecialchars($row['delivery_id']) . '</td>';
+                                        echo '<td>#' . htmlspecialchars($row['checkout_id']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['items_summary']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['item_quantity']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['delivery_date']) . '</td>';
@@ -807,7 +820,7 @@ $msgStmt->close();
                                         echo '<td>' . htmlspecialchars($row['buyer']) . '</td>';
                                         // Address intentionally omitted for pickup rows
                                         // echo '<td>—</td>';
-                                        echo '<td>₱' . number_format($row['total_price'], 2) . '</td>';
+                                        echo '<td>₱' . number_format(round($row['total_price']), 2) . '</td>';
                                         // echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
                                         echo '</tr>';
                                     }
@@ -820,13 +833,14 @@ $msgStmt->close();
                                         $encoded = base64_encode(json_encode($row));
                                         echo '<tr data-delivery="' . $encoded . '" onclick="openDeliveryModal(this)">';
                                         echo '<td>#' . htmlspecialchars($row['delivery_id']) . '</td>';
+                                        echo '<td>#' . htmlspecialchars($row['checkout_id']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['items_summary']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['item_quantity']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['delivery_date']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['payment']) . '</td>';
                                         echo '<td>' . htmlspecialchars($row['buyer']) . '</td>';
                                         // echo '<td>' . htmlspecialchars($row['address']) . '</td>';
-                                        echo '<td>₱' . number_format($row['total_price'], 2) . '</td>';
+                                        echo '<td>₱' . number_format(round($row['total_price']), 2) . '</td>';
                                         // echo '<td><button class="delivery-action-btn" onclick="event.stopPropagation()"><i class="fas fa-ellipsis-h"></i></button></td>';
                                         echo '</tr>';
                                     }
@@ -850,22 +864,22 @@ $msgStmt->close();
                                 <a href="<?= $prev_link ?>" class="pagination-btn">&laquo;</a>
                             <?php else: ?>
                                 <span class="pagination-btn disabled">&laquo;</span>
-                            <?php endif; ?>       
+                            <?php endif; ?>
                             <?php
                             // Calculate which pages to show (show 3 pages at a time)
                             $pages_to_show = 3;
                             $half_pages = floor($pages_to_show / 2);
                             $start_page = max(1, $current_page - $half_pages);
                             $end_page = min($total_pages, $start_page + $pages_to_show - 1);
-                            
+
                             if ($end_page - $start_page < $pages_to_show - 1) {
                                 $start_page = max(1, $end_page - $pages_to_show + 1);
                             }
-                            for ($i = $start_page; $i <= $end_page; $i++): 
+                            for ($i = $start_page; $i <= $end_page; $i++):
                                 $query_params['page'] = $i;
                             ?>
-                                <a href="delivery.php?<?= http_build_query($query_params) ?>" 
-                                   class="pagination-number <?= ($i == $current_page) ? 'active' : '' ?>">
+                                <a href="delivery.php?<?= http_build_query($query_params) ?>"
+                                    class="pagination-number <?= ($i == $current_page) ? 'active' : '' ?>">
                                     <?= $i ?>
                                 </a>
                             <?php endfor; ?>
@@ -947,10 +961,11 @@ $msgStmt->close();
 
             modalTitle.textContent = isPickup ? 'Pickup Details' : 'Delivery Details';
 
-            const itemPrice = parseFloat(delivery.total_price) || 0;
+            const amountPaid = Math.round(parseFloat(delivery.payment_amount)) || 0;
+            const itemPrice = parseFloat(delivery.original_total) || 0;
             const shipFee = parseFloat(delivery.shipping_fee) || 0;
             const retrieve = parseInt(delivery.retrieved);
-            let totalPrice = itemPrice + shipFee;
+            let totalPrice = Math.round(itemPrice + shipFee - amountPaid);
 
             if (retrieve === 1) {
                 yesRetrieved = "Yes";
@@ -960,6 +975,7 @@ $msgStmt->close();
 
             let detailsHTML = `
             <div class="detail-row"><span class="detail-label">Delivery ID:</span> <span>#${delivery.delivery_id}</span></div>
+            <div class="detail-row"><span class="detail-label">Order ID:</span> <span>#${delivery.checkout_id}</span></div>
             <div class="detail-row"><span class="detail-label">Items:</span> <span>${delivery.items_summary}</span></div>
             <div class="detail-row"><span class="detail-label">Quantity:</span> <span>${delivery.item_quantity}</span></div>
             <div class="detail-row"><span class="detail-label">Payment:</span> <span>${delivery.payment}</span></div>
@@ -971,6 +987,7 @@ $msgStmt->close();
             }
 
             detailsHTML += `<div class="detail-row"><span class="detail-label">Item Price:</span> <span>₱${itemPrice.toFixed(2)}</span></div>`;
+            detailsHTML += `<div class="detail-row"><span class="detail-label">Amount Paid:</span> <span>₱${amountPaid.toFixed(2)}</span></div>`;
 
             if (isPickup) {
                 detailsHTML += `
@@ -1056,13 +1073,45 @@ $msgStmt->close();
         }
 
         function updateDeliveryStatus(newStatus) {
-            if (!currentDelivery) return console.warn('No currentDelivery set');
+            if (!currentDelivery) {
+                console.warn('No currentDelivery set');
+                showNotification('Error: No delivery data found.');
+                return;
+            }
 
             const shippingFeeInput = document.getElementById('shippingFee');
             const driverNameInput = document.getElementById('driverName');
-            const shippingFee = shippingFeeInput ? shippingFeeInput.value : (currentDelivery.shipping_fee || 0);
-            const driverName = driverNameInput ? driverNameInput.value : (currentDelivery.driver_name || '');
-            const checkout_id = (typeof currentDelivery.checkout_id !== 'undefined' && currentDelivery.checkout_id !== null) ? currentDelivery.checkout_id : null;
+
+            // Get values safely
+            let shippingFee = shippingFeeInput?.value ?? currentDelivery.shipping_fee ?? '';
+            let driverName = driverNameInput?.value ?? currentDelivery.driver_name ?? '';
+            let checkout_id = currentDelivery.checkout_id ?? null;
+
+            // -------------------------
+            // VALIDATION
+            // -------------------------
+
+            // shipping fee must not be null, empty, or NaN
+            if (shippingFee === '' || isNaN(shippingFee)) {
+                showNotification('Please enter a valid shipping fee.');
+                return;
+            }
+
+            // driver name must not be empty
+            if (!driverName || driverName.trim() === '') {
+                showNotification('Please enter the driver name.');
+                return;
+            }
+
+            // Delivery ID must exist
+            if (!currentDelivery.delivery_id) {
+                showNotification('Error: Missing delivery ID.');
+                return;
+            }
+
+            // -------------------------
+            // SEND REQUEST
+            // -------------------------
 
             const formData = new FormData();
             formData.append('action', 'update_delivery');
@@ -1070,36 +1119,125 @@ $msgStmt->close();
             formData.append('new_status', newStatus);
             formData.append('shipping_fee', shippingFee);
             formData.append('driverName', driverName);
-            if (checkout_id) formData.append('checkout_id', checkout_id);
 
-            console.log('Sending update_delivery for', currentDelivery.delivery_id, 'newStatus=', newStatus);
+            if (checkout_id !== null) {
+                formData.append('checkout_id', checkout_id);
+            }
+
+            console.log('Sending update_delivery:', {
+                delivery_id: currentDelivery.delivery_id,
+                newStatus,
+                shippingFee,
+                driverName,
+                checkout_id
+            });
 
             fetch('delivery.php', {
                     method: 'POST',
                     body: formData,
-                    credentials: 'same-origin' // ensures cookies/session sent (important)
+                    credentials: 'same-origin'
                 })
                 .then(async res => {
-                    const text = await res.text();
+                    const raw = await res.text();
                     try {
-                        const data = JSON.parse(text);
-                        console.log('Server response', data);
+                        const data = JSON.parse(raw);
+
                         if (data.success) {
-                            alert(data.message);
+                            showNotification(data.message);
                             closeDeliveryModal();
                             location.reload();
                         } else {
-                            alert('Update failed: ' + data.message);
+                            showNotification('Update failed: ' + data.message);
                         }
                     } catch (err) {
-                        console.error('Invalid JSON from server:', text);
-                        alert('Server error: check console / network tab.');
+                        console.error('Invalid JSON:', raw);
+                        showNotification('Server error: response is invalid.');
                     }
                 })
                 .catch(err => {
-                    console.error('Fetch error', err);
-                    alert('Network error while updating delivery. See console.');
+                    console.error('Fetch error:', err);
+                    showNotification('Network error while updating delivery.');
                 });
+        }
+
+
+        function getNotificationIcon(type) {
+            const icons = {
+                success: 'check-circle',
+                error: 'times-circle',
+                warning: 'exclamation-triangle',
+                info: 'info-circle'
+            };
+            return icons[type] || 'bell';
+        }
+
+        function getNotificationTitle(type) {
+            const titles = {
+                success: 'Success',
+                error: 'Error',
+                warning: 'Warning',
+                info: 'Information'
+            };
+            return titles[type] || 'Notification';
+        }
+
+        function showNotification(message, type = 'info', duration = 5000) {
+            const container = document.getElementById('notificationContainer');
+
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.innerHTML = `
+                <div class="notification-icon">
+                    <i class="fas fa-${getNotificationIcon(type)}"></i>
+                </div>
+                <div class="notification-body">
+                    <div class="notification-title">${getNotificationTitle(type)}</div>
+                    <div class="notification-message">${message}</div>
+                </div>
+                <button class="notification-close" onclick="closeNotification(this.parentElement)">
+                    <i class="fas fa-times"></i>
+                </button>
+                <div class="notification-progress" style="animation-duration: ${duration}ms;"></div>
+            `;
+
+            // Add to container
+            container.appendChild(notification);
+
+            // Trigger show animation
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 10);
+
+            // Auto remove
+            const timeout = setTimeout(() => {
+                closeNotification(notification);
+            }, duration);
+
+            // Store timeout for manual close
+            notification.dataset.timeout = timeout;
+
+            return notification;
+        }
+
+        function closeNotification(notification) {
+            if (!notification) return;
+
+            // Clear timeout if exists
+            if (notification.dataset.timeout) {
+                clearTimeout(parseInt(notification.dataset.timeout));
+            }
+
+            // Add hide animation
+            notification.classList.add('hide');
+            notification.classList.remove('show');
+
+            // Remove from DOM after animation
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 400);
         }
     </script>
 

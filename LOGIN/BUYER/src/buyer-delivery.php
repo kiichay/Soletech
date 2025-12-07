@@ -37,9 +37,11 @@ $sql = "SELECT
             d.delivery_status,
             d.shipping_fee,
             d.driver_name,
+            pt.amount,
             c.created_at
         FROM deliveries d
         JOIN checkout c ON c.checkout_id = d.checkout_id
+        LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
         WHERE c.buyer_id = ?
         ORDER BY c.checkout_id DESC";
 
@@ -119,6 +121,7 @@ while ($row = $deliveries->fetch_assoc()) {
         'payment' => $row['payment'],
         'buyer' => $row['buyer'],
         'total_price' => $row['total_price'],
+        'amount' => $row['amount'],
         'address' => $row['address'],
         'delivery_status' => $delivery_status,
         'shipping_fee' => $row['shipping_fee'],
@@ -296,6 +299,7 @@ $stmt->close();
                 const displayStatus = prettyStatus(normStatus);
                 const payment = (delivery.payment || "").toLowerCase();
                 const isPickup = payment.includes("pickup");
+                const amount = (delivery.amount || 0);
 
                 // Card
                 const card = document.createElement('div');
@@ -394,9 +398,9 @@ $stmt->close();
                 const shippingFee = parseFloat(delivery.shipping_fee || 0);
 
                 // If pickup → no shipping fee
-                const finalTotal = isPickup ? subtotal : subtotal + shippingFee;
+                const finalTotal = isPickup ? subtotal : subtotal + shippingFee - amount;
 
-                valTotal.textContent = '₱' + finalTotal.toFixed(2);
+                valTotal.textContent = '₱' + Math.round(finalTotal).toFixed(2);
 
                 totalRow.appendChild(lblTotal);
                 totalRow.appendChild(valTotal);
@@ -588,8 +592,11 @@ $stmt->close();
             const shippingFeeVal = Number.parseFloat(delivery.shipping_fee || 0)
             paymentDetails.appendChild(makeDetail("Shipping Fee", shippingFeeVal > 0 ? "₱" + shippingFeeVal.toFixed(2) : "₱0.00"))
 
-            const grandTotal = Number.parseFloat(delivery.total_price || 0) + shippingFeeVal
-            paymentDetails.appendChild(makeDetail("Grand Total", "₱" + grandTotal.toFixed(2)))
+            const amountPaid = Number.parseFloat(delivery.amount || 0)
+            paymentDetails.appendChild(makeDetail("Amount Paid", amountPaid > 0 ? "₱" + Math.round(amountPaid).toFixed(2) : "₱0.00"))
+
+            const grandTotal = Number.parseFloat(delivery.total_price || 0) + shippingFeeVal - amountPaid
+            paymentDetails.appendChild(makeDetail("Grand Total", "₱" + Math.round(grandTotal).toFixed(2)))
 
             // TIMELINE
             timeline.innerHTML = ""

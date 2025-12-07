@@ -28,7 +28,7 @@ try {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
     // Check if buyer exists
-    $stmt = $pdo->prepare("SELECT buyer_id, buyer_username FROM buyer WHERE buyer_id = ?");
+    $stmt = $pdo->prepare("SELECT buyer_id, buyer_username, buyer_email FROM buyer WHERE buyer_id = ?");
     $stmt->execute([$current_buyer_id]);
     $buyer_info = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -41,6 +41,7 @@ try {
 
     // Store buyer info for use in the page
     $buyer_name = $buyer_info['buyer_username'];
+    $buyer_email = $buyer_info['buyer_email'];
 } catch (PDOException $e) {
     die("DB Connection failed: " . $e->getMessage());
 }
@@ -92,6 +93,7 @@ if ($result && $result->num_rows > 0) {
 </head>
 
 <body class="flex h-screen bg-[#dbc4a1]">
+    <?php include 'payment_modal.php'; ?>
     <?php include './sidebar.php'; ?>
     <div class="flex-1 flex flex-col ml-1/5">
         <?php include './navbar.php'; ?>
@@ -153,7 +155,7 @@ if ($result && $result->num_rows > 0) {
                         $totalReviews = (int)($productData['total_reviews'] ?? 0);
                         $isNew = (strtotime($productData['created_at']) > strtotime('-7 days'));
                         $showMostRated = ($averageRating >= 4.5 && $totalReviews >= 5);
-                        ?>
+                ?>
 
                         <!-- In the product card's data attributes section -->
                         <div class="product-item bg-white rounded-lg shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300 ease-in-out relative"
@@ -164,7 +166,7 @@ if ($result && $result->num_rows > 0) {
                             data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
                             data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
                             data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
-                             data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
+                            data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
                             data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
                             data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
                             data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
@@ -181,7 +183,7 @@ if ($result && $result->num_rows > 0) {
                             data-seller-status="<?= htmlspecialchars($productData['seller_status']) ?>"
                             onclick="openProductModal(this)">
 
-                             <!-- ⭐ MOST RATED BADGE (Top-Left) -->
+                            <!-- ⭐ MOST RATED BADGE (Top-Left) -->
                             <?php if ($showMostRated): ?>
                                 <div class="most-rated-badge">MOST RATED</div>
                             <?php endif; ?>
@@ -203,12 +205,12 @@ if ($result && $result->num_rows > 0) {
                             <?php endif; ?>
 
                             <!-- NEW BADGE -->
-                             <!-- <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
+                            <!-- <?php if (strtotime($productData['created_at']) > strtotime('-7 days')): ?>
                                 <div class="new-badge absolute top-0 right-0 bg-red-500 text-white px-2 py-1 text-xs font-bold uppercase">
                                     new
                                 </div>
                             <?php endif; ?> -->
-    
+
                             <img src="<?= htmlspecialchars($firstImage) ?>" alt="<?= htmlspecialchars($productData['shoe_name']) ?>" class="w-full h-48 object-cover" width="300" height="200" />
 
                             <div class="product-info p-4 text-center">
@@ -437,6 +439,7 @@ if ($result && $result->num_rows > 0) {
                 <div class="form-row">
                     <input type="text" id="fullName" placeholder="Full Name">
                     <input type="tel" id="phoneNumber" placeholder="Phone Number">
+                    <input type="hidden" id="email" value="<?php $buyer_email;?>">
                 </div>
                 <div class="form-row">
                     <select name="region" id="region" required>
@@ -486,19 +489,19 @@ if ($result && $result->num_rows > 0) {
             </div>
             <hr>
 
-                    <!-- Coupon Discount -->
-        <div class="checkout-section">
-          <h3>Coupons</h3>
-          <div class="coupon-row" style="grid-template-columns: 1fr;">
-              <div class="coupon-field">
-              <label for="Coupon">Select Coupon Discount</label>
-                <select id="Coupon" name="coupons">
-                    <option value="">Select a coupon...</option>
-                </select>
-              </div>
-          </div>
-        </div>
-        <hr>
+            <!-- Coupon Discount -->
+            <div class="checkout-section">
+                <h3>Coupons</h3>
+                <div class="coupon-row" style="grid-template-columns: 1fr;">
+                    <div class="coupon-field">
+                        <label for="Coupon">Select Coupon Discount</label>
+                        <select id="Coupon" name="coupons">
+                            <option value="">Select a coupon...</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <hr>
 
             <!-- Order Summary -->
             <div class="checkout-section">
@@ -547,7 +550,7 @@ if ($result && $result->num_rows > 0) {
         window.currentBuyerId = '<?= $current_buyer_id ?>';
         console.log('Current buyer ID set:', window.currentUserId);
     </script>
-    
+
 </body>
 
 </html>
