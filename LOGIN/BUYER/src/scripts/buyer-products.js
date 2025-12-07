@@ -4018,6 +4018,7 @@ window.placeOrder = placeOrder;
 
         let couponDiscount = 0, appliedCoupon = null;
         let discountBase = orderItems.reduce((sum, item) => sum + item.item_subtotal, 0);
+        let isPayLaterCoupon = false; // Track if Pay Later coupon is used
 
         if (selectedOption && selectedOption.value) {
             const name = selectedOption.dataset.name;
@@ -4041,6 +4042,8 @@ window.placeOrder = placeOrder;
                     type: "item_discount"
                 };
             } else if (type === "pay_later") {
+                isPayLaterCoupon = true; // Set flag for Pay Later
+
                 appliedCoupon = {
                     coupon_id: parseInt(selectedOption.value),
                     coupon_name: name,
@@ -4105,8 +4108,8 @@ window.placeOrder = placeOrder;
 
             const orderId = data.checkout_id;
 
-            // ✅ GCASH PAYMENT: Open Xendit modal instead of completing order
-            if (finalPaymentMethod.includes("gcash")) {
+            // ✅ GCASH PAYMENT: Open Xendit modal ONLY if NOT using Pay Later coupon
+            if (finalPaymentMethod.includes("gcash") && !isPayLaterCoupon) {
                 console.log('🔄 Opening Xendit payment for checkout_id:', orderId);
 
                 // Format phone number for Xendit (must start with +63)
@@ -4139,7 +4142,7 @@ window.placeOrder = placeOrder;
                 return;
             }
 
-            // ✅ NON-GCASH PAYMENT: Continue normal order flow
+            // ✅ NON-GCASH PAYMENT OR PAY LATER: Continue normal order flow
             showToast('Order placed successfully!', 'success');
 
             // Send coupon usage
@@ -4195,7 +4198,7 @@ window.placeOrder = placeOrder;
             console.error('Order error:', error);
             showToast('Error: ' + error.message, 'error');
         } finally {
-            if (placeOrderBtn && !finalPaymentMethod.includes("gcash")) {
+            if (placeOrderBtn && (!finalPaymentMethod.includes("gcash") || isPayLaterCoupon)) {
                 placeOrderBtn.disabled = false;
                 placeOrderBtn.textContent = originalText;
             }

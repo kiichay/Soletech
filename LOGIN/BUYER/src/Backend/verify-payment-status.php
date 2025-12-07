@@ -160,19 +160,6 @@ try {
         $insertGcashStmt->execute([$orderId, $gcashStatus]);
     }
 
-    // ================================================================
-    // 3. UPDATE checkout status if PAID
-    // ================================================================
-
-    if ($status === 'PAID') {
-        $updateCheckoutStmt = $pdo->prepare("
-            UPDATE checkout 
-            SET status = 'To Receive', updated_at = NOW()
-            WHERE checkout_id = ? AND status = 'Pending'
-        ");
-        $updateCheckoutStmt->execute([$orderId]);
-    }
-
     $pdo->commit();
 
     echo json_encode([

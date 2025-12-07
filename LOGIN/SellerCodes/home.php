@@ -40,10 +40,9 @@ if ($nextBilling) {
     $diff = (int)$today->diff($nextBilling)->format('%r%a'); // negative if past
     if ($diff > 0 && $diff <= 3) {
         $_SESSION['subscription_warning'] = "Your plan will expire on " . $nextBilling->format('Y-m-d');
-    } else if ($diff < 0){
+    } else if ($diff < 0) {
         $_SESSION['subscription_warning'] = "Your plan has expired. Please resubscribe your plan.";
-    }
-    else {
+    } else {
         unset($_SESSION['subscription_warning']);
     }
 }
@@ -129,16 +128,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action']) && $_P
         $planExpired = false;
     }
 
-    // Block access for Free/expired users
-    if ($_SESSION['plan'] === 'Free' || $_SESSION['status'] !== 'active') {
-        echo json_encode([
-            'status' => 'blocked',
-            'message' => $planExpired
-                ? 'Your plan has expired. Please upgrade to access premium features.'
-                : 'You need to upgrade your plan to access these features.'
-        ]);
-        exit;
-    }
+    // ✅ Allow Free users to VIEW stats, but not export
+    // Free users can still see their dashboard data
 
     // read dates
     $start_date = normalizeDate($_POST['start_date'] ?? '');
@@ -219,8 +210,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action']) && $_P
     while ($r = $recent_res->fetch_assoc()) $recent_sales[] = $r;
     $stmt->close();
 
-
-
     // 4) item summary
     $item_sum_sql = "
         SELECT ci.product_id, ci.product_name,
@@ -250,6 +239,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action']) && $_P
         'status' => 'ok',
         'start_date' => $start_date,
         'end_date' => $end_date,
+        'plan' => $_SESSION['plan'],
+        'user_status' => $_SESSION['status'],
+        'can_export' => ($_SESSION['plan'] !== 'Free' && $_SESSION['status'] === 'active'),
         'stats' => [
             'total_orders' => (int)$stats_res['total_orders'],
             'total_income' => (float)$stats_res['total_income'],
@@ -328,7 +320,6 @@ function fetch_initial($seller_id, $start_date, $end_date, $mysqli)
     while ($r = $recent_res->fetch_assoc()) $recent_sales[] = $r;
     $stmt->close();
 
-
     // items
     $item_sum_sql = "
         SELECT ci.product_id, ci.product_name,
@@ -369,6 +360,12 @@ $initial_json = json_encode([
     'recent' => $initial['recent'],
     'items' => $initial['items']
 ]);
+
+// ✅ Pass plan and status to JavaScript
+echo "<script>
+    window.userPlan = " . json_encode($_SESSION['plan'] ?? 'Free') . ";
+    window.userStatus = " . json_encode($_SESSION['status'] ?? 'inactive') . ";
+</script>";
 
 $unreadStmt = $mysqli->prepare("SELECT COUNT(*) AS unread_count FROM notifications WHERE seller_id = ? AND notif_status = 'unread'");
 $unreadStmt->bind_param('i', $seller_Id);
@@ -529,7 +526,7 @@ $unreadStmt->close();
                     </div>
                 </div>
 
-                <div id="subscription-modal" class="modal" style="display: none;">
+                <div id="subscription-modal" class="modal" style="display: none; z-index: 9999;">
                     <div class="modal-content">
                         <div class="modal-header">
                             <h2>Manage Subscription</h2>
@@ -781,6 +778,7 @@ $unreadStmt->close();
         function openSubscriptionModal() {
             document.getElementById('subscription-modal').style.display = 'flex';
             document.body.style.overflow = 'hidden';
+            document.getElementById('upgradeAlertOverlay').remove();
         }
 
         function closeSubscriptionModal() {
