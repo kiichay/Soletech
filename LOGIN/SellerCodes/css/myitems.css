@@ -1155,7 +1155,7 @@ textarea.form-input {
     text-shadow: 1px 1px 1px rgba(0,0,0,0.5);
 }
 
-/* Size Grid */
+/* Size Grid / Tabs */
 .size-grid {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
@@ -1164,7 +1164,7 @@ textarea.form-input {
 }
 
 .size-option {
-    padding: 12px 8px;
+    padding: 10px 8px;
     text-align: center;
     border: 2px solid #e0e0e0;
     border-radius: 8px;
@@ -1185,6 +1185,32 @@ textarea.form-input {
     color: white;
     border-color: #8B4513;
     transform: scale(1.05);
+}
+.size-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.size-tab {
+    padding: 6px 16px;
+    background: #f5f5f5;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: #2e2e2e;
+    transition: all 0.2s;
+}
+
+.size-tab:hover {
+    background: #e0e0e0;
+}
+
+.size-tab.active {
+    background: #c4b17e;
+    color: white;
 }
 
 /* Upload Area */

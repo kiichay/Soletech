@@ -1059,7 +1059,13 @@ $is_free = ($plan === 'Free');
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Sizes (EU)</label>
+                    <label class="form-label">Sizes</label>
+                    <div class="size-tabs">
+                        <button type="button" class="size-tab active" data-system="EU">EU</button>
+                        <button type="button" class="size-tab" data-system="US">US</button>
+                        <button type="button" class="size-tab" data-system="UK">UK</button>
+                        <button type="button" class="size-tab" data-system="JP">JP</button>
+                    </div>
                     <div class="size-grid" id="sizeOptions">
                         <?php for ($size = 16; $size <= 50; $size++): ?>
                             <div class="size-option" data-size="<?php echo $size; ?>"><?php echo $size; ?></div>
@@ -1266,7 +1272,13 @@ $is_free = ($plan === 'Free');
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Sizes (EU)</label>
+                    <label class="form-label">Sizes</label>
+                    <div class="size-tabs">
+                        <button type="button" class="size-tab active" data-system="EU">EU</button>
+                        <button type="button" class="size-tab" data-system="US">US</button>
+                        <button type="button" class="size-tab" data-system="UK">UK</button>
+                        <button type="button" class="size-tab" data-system="JP">JP</button>
+                    </div>
                     <div class="size-grid" id="sizeOptions">
                         <?php for ($size = 16; $size <= 50; $size++): ?>
                             <div class="size-option" data-size="<?php echo $size; ?>"><?php echo $size; ?></div>
