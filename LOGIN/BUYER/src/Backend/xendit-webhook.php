@@ -1,4 +1,4 @@
-<?php
+<!-- <php
 // xendit-webhook.php
 // Handles Xendit payment webhooks and updates both payment tables
 
@@ -268,4 +268,4 @@ try {
         'success' => false,
         'message' => 'Internal error'
     ]);
-}
+} -->

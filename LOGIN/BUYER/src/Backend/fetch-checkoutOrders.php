@@ -27,7 +27,12 @@ function getFirstProductImage($imageJson)
     return './images/placeholder.jpg';
 }
 
-$buyer_id = $_SESSION['user_id'];
+$buyer_id = $_SESSION['user_id'] ?? null;
+
+if (!$buyer_id) {
+    echo json_encode(['success' => false, 'message' => 'User not logged in']);
+    exit;
+}
 
 $servername = "localhost";
 $username = "root";
@@ -53,55 +58,63 @@ if (!in_array($status, $valid_statuses)) {
 }
 
 try {
-    // query based on status
+    // Query based on status
     if ($status === 'toreceive') {
         // Get both "Completed" and "To Receive" status
         $stmt = $conn->prepare("
-            SELECT c.*, d.shipping_fee, pt.amount
+            SELECT c.*, 
+                   d.shipping_fee, 
+                   pt.amount, 
+                   pt.status AS payment_status
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
-            WHERE buyer_id = ? AND (c.status = 'Completed' OR c.status = 'To Receive')
-            ORDER BY created_at DESC
+            WHERE c.buyer_id = ? AND (c.status = 'Completed' OR c.status = 'To Receive')
+            ORDER BY c.created_at DESC
         ");
         $stmt->bind_param("s", $buyer_id);
     } else if ($status === 'completed') {
         // Get only "Completed-order" status
         $stmt = $conn->prepare("
-            SELECT c. *, d.shipping_fee, pt.amount
+            SELECT c.*, 
+                   d.shipping_fee, 
+                   pt.amount, 
+                   pt.status AS payment_status
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
-            WHERE buyer_id = ?  AND c.status = 'Completed-order'
-            ORDER BY created_at DESC
+            WHERE c.buyer_id = ? AND c.status = 'Completed-order'
+            ORDER BY c.created_at DESC
         ");
         $stmt->bind_param("s", $buyer_id);
     } else if ($status === 'cancelled') {
         // Get "Cancelled" and "Cancelled-Order" status
         $stmt = $conn->prepare("
-            SELECT c.*, d.shipping_fee, pt.amount 
+            SELECT c.*, 
+                   d.shipping_fee, 
+                   pt.amount, 
+                   pt.status AS payment_status 
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
-            WHERE buyer_id = ? AND (c.status = 'Cancelled' OR c.status = 'Cancelled-Order')
-            ORDER BY created_at DESC
+            WHERE c.buyer_id = ? AND (c.status = 'Cancelled' OR c.status = 'Cancelled-Order')
+            ORDER BY c.created_at DESC
         ");
         $stmt->bind_param("s", $buyer_id);
     } else {
-        $db_status_map = [
-            'pending' => 'Pending',
-            // 'cancelled' => 'Cancelled'
-        ];
-
-        $db_status = $db_status_map[$status];
+        // Pending status
+        $db_status = 'Pending';
 
         $stmt = $conn->prepare("
-            SELECT c.*, d.shipping_fee, pt.amount 
+            SELECT c.*, 
+                   d.shipping_fee, 
+                   pt.amount, 
+                   pt.status AS payment_status
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
-            WHERE buyer_id = ? AND c.status = ?
-            ORDER BY created_at DESC
+            WHERE c.buyer_id = ? AND c.status = ?
+            ORDER BY c.created_at DESC
         ");
         $stmt->bind_param("ss", $buyer_id, $db_status);
     }
@@ -113,9 +126,15 @@ try {
 
     while ($checkout = $result->fetch_assoc()) {
         $checkout_id = $checkout['checkout_id'];
-        $shipping_fee = $checkout['shipping_fee'];
-        $amount_paid = $checkout['amount'];
+        $shipping_fee = floatval($checkout['shipping_fee'] ?? 0);
+        $amount_paid = 0;
 
+        // ✅ FIX: Only get amount if payment exists and is PAID
+        if (!empty($checkout['amount']) && $checkout['payment_status'] === 'PAID') {
+            $amount_paid = floatval($checkout['amount']);
+        }
+
+        // Get checkout items
         $items_stmt = $conn->prepare("
             SELECT ci.*, p.shoe_image, p.shoe_name
             FROM checkout_items ci
@@ -128,13 +147,14 @@ try {
 
         $items = [];
         $total_customization_fee = 0;
+
         while ($item = $items_result->fetch_assoc()) {
             $image = null;
             if (!empty($item['shoe_image'])) {
                 $image = getFirstProductImage($item['shoe_image']);
             }
 
-            $product_name = ! empty($item['product_name']) ? $item['product_name'] : $item['shoe_name'];
+            $product_name = !empty($item['product_name']) ? $item['product_name'] : $item['shoe_name'];
 
             $customization_fee = floatval($item['customization_fee'] ?? 0);
             $total_customization_fee += $customization_fee;
@@ -142,25 +162,26 @@ try {
             $items[] = [
                 'product_id' => $item['product_id'],
                 'product_name' => $product_name,
-                'product_price' => $item['product_price'],
-                'quantity' => $item['quantity'],
+                'product_price' => floatval($item['product_price']),
+                'quantity' => intval($item['quantity']),
                 'selected_size' => $item['selected_size'],
                 'selected_color' => $item['selected_color'],
                 'is_custom_color' => (bool)$item['is_custom_color'],
                 'custom_color_details' => $item['custom_color_details'],
                 'general_customization' => $item['general_customization'],
-                'customization_fee' => $item['customization_fee'],
-                'item_subtotal' => $item['item_subtotal'],
-                'image' => $image ??  'assets/images/placeholder-image.jpg'
+                'customization_fee' => $customization_fee,
+                'item_subtotal' => floatval($item['item_subtotal']),
+                'image' => $image ?? 'assets/images/placeholder-image.jpg'
             ];
         }
         $items_stmt->close();
 
+        // Handle payMethod_date
         $payMethod_date = $checkout['payMethod_date'];
 
         if (empty($payMethod_date) && in_array(strtolower($checkout['status']), ['pending', 'to receive', 'completed'])) {
             $allowedMethods = ['gcash-delivery', 'gcash-pickup', 'cash-delivery', 'cash-pickup'];
-            $paymentMethod = isset($checkout['payment_method']) ?  strtolower($checkout['payment_method']) : '';
+            $paymentMethod = isset($checkout['payment_method']) ? strtolower($checkout['payment_method']) : '';
 
             if (in_array($paymentMethod, $allowedMethods, true)) {
                 try {
@@ -168,7 +189,7 @@ try {
                     $orderDate->add(new DateInterval('P7D'));
                     $payMethod_date = $orderDate->format('Y-m-d');
 
-                    $update_stmt = $conn->prepare("UPDATE checkout SET payMethod_date = ? WHERE checkout_id = ? ");
+                    $update_stmt = $conn->prepare("UPDATE checkout SET payMethod_date = ? WHERE checkout_id = ?");
                     $update_stmt->bind_param("si", $payMethod_date, $checkout_id);
                     $update_stmt->execute();
                     $update_stmt->close();
@@ -178,6 +199,16 @@ try {
             }
         }
 
+        // ✅ FIX: Calculate remaining amount (total - amount_paid)
+        $checkout_total = floatval($checkout['total']);
+        $remaining_amount = $checkout_total - $amount_paid;
+
+        // Ensure remaining amount doesn't go negative
+        if ($remaining_amount < 0) {
+            $remaining_amount = 0;
+        }
+
+        // Frontend status mapping
         $frontend_status = $checkout['status'];
         if ($checkout['status'] === 'Completed-order') {
             $frontend_status = 'Completed';
@@ -196,17 +227,19 @@ try {
             'street_address' => $checkout['street_address'],
             'pickup_location' => $checkout['pickup_location'],
             'payment_method' => $checkout['payment_method'],
-            'subtotal' => $checkout['subtotal'],
-            'total' => $checkout['total'],
+            'payment_status' => $checkout['payment_status'] ?? 'PENDING',
+            'subtotal' => floatval($checkout['subtotal']),
+            'total' => $checkout_total,
             'customization_fee' => $total_customization_fee,
             'shipping_fee' => $shipping_fee,
             'amount_paid' => $amount_paid,
-            'status' => $checkout['status'],
-            'has_feedback' => isset($checkout['has_feedback']) ? (int)$checkout['has_feedback'] : 0,  //  Added has_feedback field 
+            'remaining_amount' => $remaining_amount, // ✅ NEW: Amount still owed
+            'status' => $frontend_status,
+            'has_feedback' => isset($checkout['has_feedback']) ? (int)$checkout['has_feedback'] : 0,
             'created_at' => $checkout['created_at'],
             'updated_at' => $checkout['updated_at'],
-            'payMethod_date' => $checkout['payMethod_date'],
-            'decline_reason' => $checkout['decline_reason'] ??  null,
+            'payMethod_date' => $payMethod_date,
+            'decline_reason' => $checkout['decline_reason'] ?? null,
             'cancel_reason' => $checkout['cancel_reason'] ?? null,
             'receipt_image' => $checkout['receipt_image'] ?? null,
             'items' => $items
@@ -230,5 +263,7 @@ try {
         'message' => 'Error fetching orders: ' . $e->getMessage()
     ]);
 } finally {
-    $conn->close();
+    if (isset($conn)) {
+        $conn->close();
+    }
 }

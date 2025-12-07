@@ -102,7 +102,7 @@ WHERE
     c.buyer_id = ? 
     AND c.payment_method LIKE '%gcash%'
     AND (pt.status = 'PENDING' OR pt.status IS NULL)
-    AND c.status != 'Cancelled'
+    AND c.status != 'Cancelled' 
 GROUP BY 
     c.checkout_id,
     pt.xendit_invoice_id,
@@ -174,8 +174,6 @@ $pendingPaymentsCount = count($pendingPayments);
     <img src="<?php echo $imgPath; ?>" alt="Profile" class="profile-icon" id="profileIcon">
   </div>
 </header>
-
-
 <div id="pendingPaymentsModal" class="modal" aria-hidden="true" inert>
   <div class="modal-content pending-payments-card">
     <button class="close" id="closePendingPaymentsModal" aria-label="Close">×</button>
@@ -237,16 +235,32 @@ $pendingPaymentsCount = count($pendingPayments);
 
               <div class="payment-card-actions">
                 <?php if ($paymentStatus): ?>
+                  <!-- NO INVOICE YET - Create New Invoice -->
                   <button class="btn-action btn-create-invoice" onclick="createNewInvoice(<?php echo $payment['checkout_id']; ?>)">
                     <i class="fas fa-file-invoice"></i>
-                    Create New Invoice
+                    Create Payment Link
+                  </button>
+                <?php elseif ($isExpired): ?>
+                  <!-- INVOICE EXPIRED - Create New Invoice -->
+                  <button class="btn-action btn-create-invoice" onclick="createNewInvoice(<?php echo $payment['checkout_id']; ?>)">
+                    <i class="fas fa-redo"></i>
+                    Renew Payment Link
                   </button>
                 <?php else: ?>
-                  <button class="btn-action btn-continue-payment" onclick="continuePayment('<?php echo htmlspecialchars($payment['invoice_url']); ?>')">
+                  <!-- INVOICE EXISTS AND NOT EXPIRED - Continue Payment -->
+                  <!-- ✅ FIX: Pass BOTH invoice_url AND checkout_id -->
+                  <button class="btn-action btn-continue-payment" onclick="continuePayment('<?php echo htmlspecialchars($payment['invoice_url']); ?>', <?php echo $payment['checkout_id']; ?>)">
                     <i class="fas fa-credit-card"></i>
-                    Continue Payment
+                    Pay Now
+                  </button>
+
+                  <!-- Add manual verify button -->
+                  <button class="btn-action btn-verify" onclick="verifyPaymentStatus(<?php echo $payment['checkout_id']; ?>)">
+                    <i class="fas fa-sync"></i>
+                    Refresh Status
                   </button>
                 <?php endif; ?>
+
                 <button class="btn-action btn-cancel" onclick="cancelPendingOrder(<?php echo $payment['checkout_id']; ?>)">
                   <i class="fas fa-times"></i>
                   Cancel Order
@@ -265,7 +279,6 @@ $pendingPaymentsCount = count($pendingPayments);
     </div>
   </div>
 </div>
-
 
 <!-- ============ Pay Later Modal ============ -->
 <div id="payLaterModal" class="modal" aria-hidden="true" inert>
@@ -1233,6 +1246,29 @@ $pendingPaymentsCount = count($pendingPayments);
   .no-pending-payments small {
     font-size: 14px;
     color: #6B5847;
+  }
+
+  /* Add style for verify button */
+  .btn-verify {
+    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    color: white;
+  }
+
+  .btn-verify:hover {
+    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+    transform: translateY(-2px);
+  }
+
+  .btn-create-invoice {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  }
+
+  .btn-continue-payment {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  }
+
+  .btn-cancel {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
   }
 
   /* =========================

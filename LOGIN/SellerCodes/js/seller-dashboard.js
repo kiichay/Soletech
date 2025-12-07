@@ -13,6 +13,10 @@
     const exportCsvBtn = $('#exportCsvBtn');
     const exportPdfBtn = $('#exportPdfBtn');
 
+    // Get user plan from window object (set by PHP)
+    const userPlan = window.userPlan || 'Free';
+    const userStatus = window.userStatus || 'inactive';
+
     // === Set date input defaults ===
     function setDefaultRange(startISO, endISO) {
         startDateInput.value = startISO;
@@ -37,6 +41,102 @@
         feedback.innerHTML = `<div class="alert alert-danger p-2">${msg}</div>`;
     }
 
+    function setWarning(msg) {
+        feedback.innerHTML = `<div class="alert alert-warning p-2">${msg}</div>`;
+    }
+
+    // === Check if user can export ===
+    function canExport() {
+        return userPlan !== 'Free' && userStatus === 'active';
+    }
+
+    // ✅ NEW: Show upgrade alert modal
+    function showUpgradeAlert() {
+        const alertHtml = `
+            <div class="upgrade-alert-overlay" id="upgradeAlertOverlay" style="
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.6);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 9999;
+            ">
+                <div class="upgrade-alert-modal" style="
+                    background: white;
+                    border-radius: 12px;
+                    padding: 30px;
+                    max-width: 500px;
+                    width: 90%;
+                    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+                    text-align: center;
+                ">
+                    <div style="font-size: 60px; margin-bottom: 15px;">🔒</div>
+                    <h2 style="color: #333; margin-bottom: 15px; font-size: 24px;">Premium Feature</h2>
+                    <p style="color: #666; margin-bottom: 25px; font-size: 16px; line-height: 1.6;">
+                        Export reports to CSV and PDF is only available for <strong>Premium users</strong>.<br>
+                        Upgrade your plan to unlock this feature and access advanced analytics!
+                    </p>
+                    <div style="display: flex; gap: 10px; justify-content: center; margin-top: 20px;">
+                        <button onclick="openSubscriptionModal()" style="
+                            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                            color: white;
+                            border: none;
+                            padding: 12px 30px;
+                            border-radius: 8px;
+                            font-size: 16px;
+                            font-weight: 600;
+                            cursor: pointer;
+                            transition: transform 0.2s;
+                        " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                            ⭐ Upgrade Now
+                        </button>
+                        <button onclick="document.getElementById('upgradeAlertOverlay').remove()" style="
+                            background: #f0f0f0;
+                            color: #333;
+                            border: none;
+                            padding: 12px 30px;
+                            border-radius: 8px;
+                            font-size: 16px;
+                            font-weight: 600;
+                            cursor: pointer;
+                            transition: background 0.2s;
+                        " onmouseover="this.style.background='#e0e0e0'" onmouseout="this.style.background='#f0f0f0'">
+                            Maybe Later
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // Remove existing alert if any
+        const existing = document.getElementById('upgradeAlertOverlay');
+        if (existing) existing.remove();
+
+        // Add new alert
+        document.body.insertAdjacentHTML('beforeend', alertHtml);
+
+        // Close on overlay click
+        document.getElementById('upgradeAlertOverlay').addEventListener('click', (e) => {
+            if (e.target.id === 'upgradeAlertOverlay') {
+                e.target.remove();
+            }
+        });
+
+        // Close on Escape key
+        const escHandler = (e) => {
+            if (e.key === 'Escape') {
+                const overlay = document.getElementById('upgradeAlertOverlay');
+                if (overlay) overlay.remove();
+                document.removeEventListener('keydown', escHandler);
+            }
+        };
+        document.addEventListener('keydown', escHandler);
+    }
+
     // === Fetch stats ===
     async function fetchStats(start, end) {
         setLoading(true);
@@ -51,6 +151,11 @@
 
             const json = await res.json();
             setLoading(false);
+
+            if (json.status === 'blocked') {
+                setWarning(json.message);
+                return null;
+            }
 
             if (json.status !== 'ok') throw new Error(json.message || "Server error");
 
@@ -169,8 +274,14 @@
         endDateInput.value = end.toISOString().slice(0, 10);
     }
 
-    // === Export CSV/PDF ===
+    // ✅ REFACTORED: Export with alert instead of disabled buttons
     function exportReport(format) {
+        // Check if user can export - show alert if not
+        if (!canExport()) {
+            showUpgradeAlert();
+            return;
+        }
+
         const { start, end } = getRange();
 
         const form = document.createElement('form');
@@ -195,6 +306,22 @@
         form.remove();
     }
 
+    // ✅ REFACTORED: Add visual indicator to export buttons for Free users
+    function updateExportButtons() {
+        if (!canExport()) {
+            // Add premium badge to buttons
+            exportCsvBtn.innerHTML = '📥 Export CSV <span style="background: #ffd700; color: #333; font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-left: 5px;">PRO</span>';
+            exportPdfBtn.innerHTML = '📄 Export PDF <span style="background: #ffd700; color: #333; font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-left: 5px;">PRO</span>';
+
+            exportCsvBtn.title = 'Upgrade to Premium to export reports';
+            exportPdfBtn.title = 'Upgrade to Premium to export reports';
+
+            // Optional: Add subtle styling to indicate premium feature
+            exportCsvBtn.style.position = 'relative';
+            exportPdfBtn.style.position = 'relative';
+        }
+    }
+
     // === INIT ===
     function init() {
         setDefaultRange(initialData.start, initialData.end);
@@ -204,9 +331,15 @@
         renderItemSummary(initialData.items);
         renderSalesChart(initialData.recent);
 
+        // Update export buttons based on plan
+        updateExportButtons();
+
         applyBtn.addEventListener('click', async () => {
             const { start, end } = getRange();
             const resp = await fetchStats(start, end);
+
+            if (!resp) return; // Blocked by plan restriction
+
             resp.stats.avg_order_value =
                 resp.stats.total_orders
                     ? resp.stats.total_income / resp.stats.total_orders
@@ -222,6 +355,7 @@
             btn.addEventListener('click', () => applyPreset(btn.dataset.preset))
         );
 
+        // ✅ Export buttons now show alert for Free users
         exportCsvBtn.addEventListener('click', () => exportReport('csv'));
         exportPdfBtn.addEventListener('click', () => exportReport('pdf'));
     }

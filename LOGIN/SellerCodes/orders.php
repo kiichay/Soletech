@@ -140,18 +140,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $conn->beginTransaction();
 
                 try {
-                    // ✅ CHECK PAYMENT STATUS FIRST
+                    // ✅ CHECK PAYMENT STATUS AND PAY LATER COUPON
                     $paymentCheckStmt = $conn->prepare("
-                        SELECT 
-                            c.payment_method,
-                            UPPER(COALESCE(gp.payment_status, 'Pending')) AS gcash_status,
-                            UPPER(COALESCE(pt.status, 'PENDING')) AS xendit_status,
-                            pt.paid_at,
-                            gp.updated_at AS gcash_updated_at
-                        FROM checkout c
-                        LEFT JOIN gcash_payment gp ON c.checkout_id = gp.checkout_id
-                        LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
-                        WHERE c.checkout_id = ?
+                    SELECT 
+                        c.checkout_id,
+                        c.payment_method,
+                        xi.status AS paylater_status,
+                        UPPER(COALESCE(gp.payment_status, 'Pending')) AS gcash_status,
+                        UPPER(COALESCE(pt.status, 'PENDING')) AS xendit_status,
+                        pt.paid_at,
+                        gp.updated_at AS gcash_updated_at,
+
+                        -- Check if any applied coupon is Pay Later
+                        (
+                            SELECT COUNT(*) 
+                            FROM coupon_usage cu
+                            INNER JOIN coupons co ON cu.coupon_id = co.coupon_id
+                            WHERE cu.order_id = c.checkout_id
+                            AND co.coupon_type = 'pay_later'
+                        ) AS has_pay_later
+
+                    FROM checkout c
+                    LEFT JOIN gcash_payment gp ON c.checkout_id = gp.checkout_id
+                    LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+                    LEFT JOIN xendit_invoices xi ON xi.checkout_id = c.checkout_id
+                    WHERE c.checkout_id = ?
                     ");
                     $paymentCheckStmt->execute([$checkout_id]);
                     $paymentInfo = $paymentCheckStmt->fetch(PDO::FETCH_ASSOC);
@@ -160,34 +173,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         throw new Exception("Order not found");
                     }
 
-                    // ✅ VALIDATE PAYMENT STATUS BASED ON PAYMENT METHOD
+                    // ✅ Extract payment information
                     $paymentMethod = strtolower($paymentInfo['payment_method']);
-                    $requiresPayment = !in_array($paymentMethod, ['cash-pickup', 'cash-delivery']);
+                    $hasPayLater = ($paymentInfo['has_pay_later'] > 0);
+                    $paylaterStatus = strtolower(trim($paymentInfo['paylater_status'] ?? ''));
+                    $isPayLaterPaid = in_array($paylaterStatus, ['paid', 'paylater-paid', 'settled', 'completed', 'success', 'yes', '1']);
+
+                    // Define payment methods that don't require online payment
+                    $requiresPayment = !in_array($paymentMethod, ['cash-pickup', 'cod', 'cash-delivery']);
+
+                    // ✅ VALIDATE PAYMENT STATUS
+                    $isPaid = false;
 
                     if ($requiresPayment) {
-                        $isPaid = false;
-
+                        // Check if Pay Later is paid
+                        if ($hasPayLater && $isPayLaterPaid) {
+                            $isPaid = true;
+                        }
                         // Check GCash payment status
-                        if (strpos($paymentMethod, 'gcash') !== false) {
+                        else if (strpos($paymentMethod, 'gcash') !== false) {
                             $isPaid = ($paymentInfo['gcash_status'] === 'PAID');
                         }
                         // Check Xendit payment status (for online payments)
                         else if (in_array($paymentMethod, ['online-payment', 'ewallet', 'bank-transfer'])) {
                             $isPaid = ($paymentInfo['xendit_status'] === 'PAID');
                         }
+                    } else {
+                        // COD/Cash orders don't need payment confirmation
+                        $isPaid = true;
+                    }
 
-                        if (!$isPaid) {
-                            throw new Exception("Cannot accept order: Payment has not been completed. Please wait for payment confirmation.");
-                        }
+                    // ✅ ALLOW ACCEPTANCE IF:
+                    // 1. Payment is confirmed (isPaid = true)
+                    // 2. It's a cash/COD order (requiresPayment = false)
+                    // 3. Buyer used Pay Later coupon (hasPayLater = true) - EVEN IF NOT YET PAID
+                    $canAccept = $isPaid || !$requiresPayment || $hasPayLater;
+
+                    if (!$canAccept) {
+                        throw new Exception("Cannot accept order: Payment has not been completed. Please wait for payment confirmation.");
                     }
 
                     // First, get all items in this order
                     $stmt = $conn->prepare("
-                        SELECT ci.product_id, ci.quantity, i.shoe_stock, i.shoe_name
-                        FROM checkout_items ci
-                        JOIN items i ON ci.product_id = i.shoe_id
-                        WHERE ci.checkout_id = ? AND i.seller_id = ?
-                    ");
+            SELECT ci.product_id, ci.quantity, i.shoe_stock, i.shoe_name
+            FROM checkout_items ci
+            JOIN items i ON ci.product_id = i.shoe_id
+            WHERE ci.checkout_id = ? AND i.seller_id = ?
+        ");
                     $stmt->execute([$checkout_id, $seller_Id]);
                     $orderItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -204,12 +236,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     // Recalculate totals using stored discounted values
                     $recalc_stmt = $conn->prepare("
-                        SELECT 
-                            SUM(ci.item_subtotal) AS items_total,
-                            SUM(ci.customization_fee) AS custom_total
-                        FROM checkout_items ci
-                        WHERE ci.checkout_id = ?
-                    ");
+            SELECT 
+                SUM(ci.item_subtotal) AS items_total,
+                SUM(ci.customization_fee) AS custom_total
+            FROM checkout_items ci
+            WHERE ci.checkout_id = ?
+        ");
                     $recalc_stmt->execute([$checkout_id]);
                     $totals = $recalc_stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -223,10 +255,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     // Update checkout with correct totals
                     $update_checkout = $conn->prepare("
-                        UPDATE checkout 
-                        SET subtotal = ?, total = ? 
-                        WHERE checkout_id = ?
-                    ");
+            UPDATE checkout 
+            SET subtotal = ?, total = ? 
+            WHERE checkout_id = ?
+        ");
                     $update_checkout->execute([$subtotal, $final_total, $checkout_id]);
 
                     // Update order status to accepted
@@ -239,13 +271,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     // MARK NOTIFICATION AS READ - seller notif
                     try {
                         $updateOrderNotifStmt = $conn->prepare("
-                        UPDATE notifications 
-                        SET notif_status = 'read' 
-                        WHERE seller_id = ? 
-                        AND checkout_id = ? 
-                        AND notif_type = 'new_order'
-                        AND notif_status = 'unread'
-                    ");
+            UPDATE notifications 
+            SET notif_status = 'read' 
+            WHERE seller_id = ? 
+            AND checkout_id = ? 
+            AND notif_type = 'new_order'
+            AND notif_status = 'unread'
+        ");
                         $updateOrderNotifStmt->execute([$seller_Id, $checkout_id]);
                     } catch (Exception $e) {
                         error_log("Order notification update error: " . $e->getMessage());
@@ -261,19 +293,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         if ($buyerData) {
                             // Check if notification already exists
                             $checkBuyerNotif = $conn->prepare("
-                                SELECT notif_id FROM buyer_notifications 
-                                WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_accepted'
-                            ");
+                    SELECT notif_id FROM buyer_notifications 
+                    WHERE buyer_id = ? AND checkout_id = ? AND notif_type = 'order_accepted'
+                ");
                             $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
 
                             if ($checkBuyerNotif->rowCount() == 0) {
                                 $buyerMessage = "Great news! Your order has been accepted by the seller and is now being processed. You'll receive updates as your order progresses.";
 
                                 $insertBuyerNotif = $conn->prepare("    
-                                    INSERT INTO buyer_notifications 
-                                    (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
-                                    VALUES (?, ?, ?, 'order_accepted', 'unread', NOW())
-                                ");
+                        INSERT INTO buyer_notifications 
+                        (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 
+                        VALUES (?, ?, ?, 'order_accepted', 'unread', NOW())
+                    ");
                                 $insertBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id, $buyerMessage]);
                             }
                         }
@@ -284,7 +316,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     echo json_encode([
                         'success' => true,
                         'message' => 'Order accepted successfully',
-                        'payment_confirmed' => $requiresPayment ? true : false
+                        'payment_confirmed' => $requiresPayment ? $isPaid : false,
+                        'has_pay_later' => $hasPayLater,
+                        'is_pay_later_paid' => $isPayLaterPaid
                     ]);
                 } catch (Exception $e) {
                     // Rollback transaction on error
@@ -629,6 +663,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 -- ✅ ADD PAYMENT STATUS FIELDS
                 UPPER(COALESCE(gp.payment_status, 'PENDING')) AS gcash_status,
                 UPPER(COALESCE(pt.status, 'PENDING')) AS xendit_status,
+                xi.amount AS paylater,
+                xi.updated_at AS paid_date,
+                UPPER(COALESCE(xi.status, NULL)) AS paylater_status,
                 pt.paid_at,
                 pt.amount,
                 gp.updated_at AS gcash_updated_at
@@ -640,6 +677,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             -- ✅ JOIN WITH PAYMENT TABLES
             LEFT JOIN gcash_payment gp ON c.checkout_id = gp.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            LEFT JOIN xendit_invoices xi ON xi.checkout_id = c.checkout_id
             
             WHERE c.checkout_id = ?
         ");
@@ -750,8 +788,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     break;
                 }
             }
-            $checkout['pay_later_date'] = $payLaterDate;
 
+            if ($checkout['paylater_status'] === 'PAID'){
+                $checkout['pay_later_date'] = $checkout['paid_date'];
+            }else{
+                $checkout['pay_later_date'] = $payLaterDate;
+            }
             /* ---------------------------------------------------------
            6. FINAL TOTALS
         --------------------------------------------------------- */
@@ -781,7 +823,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     {
         try {
             $stmt = $conn->prepare("
-            SELECT DISTINCT 
+    SELECT DISTINCT 
                 c.*, 
                 b.BUYER_FIRSTNAME AS fname, 
                 b.BUYER_LASTNAME AS lname, 
@@ -794,6 +836,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 SUM(ci.item_subtotal) AS calculated_subtotal,
                 SUM(COALESCE(ci.customization_fee, 0)) AS total_customization_fee,
                 COALESCE(MAX(pt.amount), 0) AS payment_amount,
+                COALESCE(MAX(xi.amount),0) AS paylater,
+                COALESCE(MAX(xi.updated_at)) AS paid_date,
+                UPPER(COALESCE(MAX(xi.status), 'PENDING')) AS paylater_status,
                 UPPER(COALESCE(MAX(pt.status), 'PENDING')) AS payment_status
             FROM checkout c
             LEFT JOIN buyer b ON c.buyer_id = b.BUYER_ID
@@ -801,6 +846,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             LEFT JOIN items i ON ci.product_id = i.shoe_id
             LEFT JOIN deliveries d ON c.checkout_id = d.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            LEFT JOIN xendit_invoices xi ON xi.checkout_id = c.checkout_id
             WHERE c.status = ? AND i.seller_id = ?
             GROUP BY c.checkout_id
             ORDER BY c.created_at DESC
@@ -814,6 +860,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $customization_fee = floatval($order['total_customization_fee'] ?? 0);
                 $shipping_fee = floatval($order['shipping_fee'] ?? 0);
                 $payment_status = strtoupper($order['payment_status'] ?? 'PENDING');
+                $paylaterStatus = strtoupper($order['paylater_status'] ?? NULL);
 
                 // ✅ If payment is PENDING, set payment_amount to 0
                 // Only deduct payment if status is PAID
@@ -827,9 +874,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $order['customization_fee'] = $customization_fee;
                 $order['shipping_fee'] = $shipping_fee;
                 $order['payment_amount'] = $payment_amount;
+                $order['paylater_status'] = $paylaterStatus;
 
                 // Calculate total: (subtotal + customization + shipping) - payment_amount
                 $order['total'] = round(($subtotal + $customization_fee + $shipping_fee) - $payment_amount);
+
+                if ($paylaterStatus === 'PAID'){
+                $order['total'] = round(($subtotal + $customization_fee + $shipping_fee) - $subtotal);
+                }
 
                 // Ensure total doesn't go negative
                 if ($order['total'] < 0) {
@@ -838,6 +890,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 // Store breakdown for display
                 $order['total_breakdown'] = [
+                    'paylater_status' => $paylaterStatus,
                     'subtotal' => $subtotal,
                     'customization_fee' => $customization_fee,
                     'shipping_fee' => $shipping_fee,

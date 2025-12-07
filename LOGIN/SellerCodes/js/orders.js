@@ -292,6 +292,30 @@ function formatPayMethodDate(dateString) {
     }
 }
 
+// Format date into: Month Day, Year — Hour:Minute AM/PM
+function formatPayLaterDates(dateString) {
+    if (!dateString) return '';
+
+    const date = new Date(dateString);
+
+    // Month Day, Year (alphabet month)
+    const formattedDate = date.toLocaleDateString('en-US', {
+        month: 'long',  // January, February, etc.
+        day: 'numeric',
+        year: 'numeric'
+    });
+
+    // 12-hour format time
+    const formattedTime = date.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+    });
+
+    return `${formattedDate} — ${formattedTime}`;
+}
+
+
 // Update payMethod date function
 async function updatepayMethodDate(checkoutId, newDate) {
     try {
@@ -353,6 +377,7 @@ function getFirstProductImage(imagePath) {
 }
 
 // Render order details in modal with payment status
+// Render order details in modal with payment status
 function renderOrderModal(order) {
     const modalTitle = document.getElementById('modal-order-title');
     const modalBody = document.getElementById('modal-order-body');
@@ -365,6 +390,12 @@ function renderOrderModal(order) {
 
     // Check if buyer used a Pay Later coupon
     const hasPayLater = order.applied_coupons?.some(c => c.is_pay_later);
+    const paylaterPaid = (order.paylater_status || '').trim().toLowerCase();
+
+    const isPayLaterPaid =
+        ['paid', 'paylater-paid', 'settled', 'completed', 'success', 'yes', '1']
+            .includes(paylaterPaid);
+
 
     // ✅ Determine payment status for ALL non-cancelled orders
     const paymentMethod = (order.payment_method || '').toLowerCase();
@@ -376,7 +407,13 @@ function renderOrderModal(order) {
     let isPaid = false;
 
     if (!isCancelled) {
-        if (requiresPayment) {
+        // ✅ REFACTORED: Check Pay Later status first
+        if (hasPayLater && isPayLaterPaid ) {
+            paymentStatus = 'PAID';
+            paymentStatusClass = 'status-paid';
+            paymentBadgeIcon = '✓';
+            isPaid = true;
+        } else if (requiresPayment) {
             // Check GCash or Xendit payment status
             if (paymentMethod.includes('gcash')) {
                 paymentStatus = (order.gcash_status || 'PENDING').toString().toUpperCase();
@@ -414,13 +451,22 @@ function renderOrderModal(order) {
     const subtotal = parseFloat(order.subtotal || 0);
     const customizationFee = parseFloat(order.customization_fee || 0);
     const shippingFee = parseFloat(order.shipping_fee || 0);
-    const couponDiscount = parseFloat(order.coupon_discount || 0);
 
-    const totalBeforePayment = subtotal + customizationFee + shippingFee - couponDiscount;
+    const totalBeforePayment = subtotal + customizationFee + shippingFee;
 
-    // ✅ Amount paid comes from pt.amount or order.amount
-    const amountPaid = isPaid ? Math.round(parseFloat(order.amount || 0)) : 0;
-    const remainingBalance = totalBeforePayment - amountPaid;
+    // ✅ REFACTORED: Amount paid logic for Pay Later
+    let amountPaid = 0;
+    if (isPaid) {
+        if (hasPayLater && isPayLaterPaid) {
+            // For Pay Later, deduct the full subtotal when paid
+            amountPaid = subtotal;
+        } else {
+            // For regular payments, use order.amount
+            amountPaid = Math.round(parseFloat(order.amount || 0));
+        }
+    }
+
+    const remainingBalance = Math.max(0, totalBeforePayment - amountPaid);
 
     let modalContent = `<div class="order-info-section">`;
 
@@ -428,29 +474,72 @@ function renderOrderModal(order) {
     if (!isCancelled && requiresPayment) {
         const isPending = status === 'pending';
 
-        modalContent += `
-        <div class="payment-status-banner ${paymentStatusClass}">
-            <div class="payment-status-content">
-                <span class="payment-icon">${paymentBadgeIcon}</span>
-                <div class="payment-details">
-                    <strong>Payment Status:</strong> 
-                    <span class="payment-status-text">${paymentStatus}</span>
-                    ${order.paid_at ? `<span class="payment-date">Paid: ${new Date(order.paid_at).toLocaleString()}</span>` : ''}
+        // ✅ REFACTORED: Show paid status for Pay Later when paylaterPaid === 'paid'
+        if (hasPayLater && isPayLaterPaid) {
+            // ✅ Use paid_at date instead of pay_later_date for "Paid At"
+            const paidAtDate = order.paid_at ? new Date(order.paid_at).toLocaleString() :
+                (order.pay_later_date ? formatPayLaterDates(order.pay_later_date) : 'N/A');
+
+            modalContent += `
+            <div class="payment-status-banner ${paymentStatusClass}">
+                <div class="payment-status-content">
+                    <span class="payment-icon">${paymentBadgeIcon}</span>
+                    <div class="payment-details">
+                        <strong>Payment Status:</strong> 
+                        <span class="payment-status-text">${paymentStatus}</span>
+                        <span class="payment-date">Paid At: ${paidAtDate}</span>
+                    </div>
                 </div>
-            </div>
-            ${!isPaid && isPending ? `
-                <div class="payment-warning">
-                    <i class="fas fa-info-circle"></i> 
-                    Order can only be accepted after payment is confirmed
-                </div>
-            ` : isPaid ? `
                 <div class="payment-success" style="background: #d4edda; color: #155724; padding: 10px; margin-top: 10px; border-radius: 5px;">
                     <i class="fas fa-check-circle"></i> 
-                    Payment confirmed!${isPending ? ' Order is ready to be accepted.' : ''}
+                    Pay Later payment confirmed!${isPending ? ' Order is ready to be accepted.' : ''}
                 </div>
-            ` : ''}
-        </div>
-        `;
+            </div>
+            `;
+        } else if (hasPayLater && paylaterPaid !== 'paid') {
+            // Show Pay Later pending banner
+            modalContent += `
+            <div class="payment-status-banner status-paylater" style="background: #fff3cd; border-left: 4px solid #ffc107;">
+                <div class="payment-status-content">
+                    <span class="payment-icon">📅</span>
+                    <div class="payment-details">
+                        <strong>Payment Status:</strong> 
+                        <span class="payment-status-text">PAY LATER - PENDING</span>
+                        ${order.pay_later_date ? `<span class="payment-date">Due: ${formatPayLaterDates(order.pay_later_date)}</span>` : ''}
+                    </div>
+                </div>
+                <div class="payment-info" style="background: #ffeaa7; color: #856404; padding: 10px; margin-top: 10px; border-radius: 5px;">
+                    <i class="fas fa-info-circle"></i> 
+                    Buyer will pay later. You can accept this order now.
+                </div>
+            </div>
+            `;
+        } else {
+            // Regular payment status banner
+            modalContent += `
+            <div class="payment-status-banner ${paymentStatusClass}">
+                <div class="payment-status-content">
+                    <span class="payment-icon">${paymentBadgeIcon}</span>
+                    <div class="payment-details">
+                        <strong>Payment Status:</strong> 
+                        <span class="payment-status-text">${paymentStatus}</span>
+                        ${order.paid_at ? `<span class="payment-date">Paid: ${new Date(order.paid_at).toLocaleString()}</span>` : ''}
+                    </div>
+                </div>
+                ${!isPaid && isPending ? `
+                    <div class="payment-warning">
+                        <i class="fas fa-info-circle"></i> 
+                        Order can only be accepted after payment is confirmed
+                    </div>
+                ` : isPaid ? `
+                    <div class="payment-success" style="background: #d4edda; color: #155724; padding: 10px; margin-top: 10px; border-radius: 5px;">
+                        <i class="fas fa-check-circle"></i> 
+                        Payment confirmed!${isPending ? ' Order is ready to be accepted.' : ''}
+                    </div>
+                ` : ''}
+            </div>
+            `;
+        }
     }
 
     modalContent += `
@@ -485,7 +574,7 @@ function renderOrderModal(order) {
                 <div style="flex: 1; min-width: 250px;">
                     <div class="info-item">
                         <span class="info-label">Pay Method:</span>
-                        <span class="info-value">${paymentMethod.toUpperCase()}</span>
+                        <span class="info-value">${paymentMethod.toUpperCase()}${hasPayLater ? ' (PAY LATER)' : ''}</span>
                     </div>
 
                     <!-- To Get By -->
@@ -530,21 +619,25 @@ function renderOrderModal(order) {
                     </div>
                 </div>
 
-                <!-- Right Column: To Pay By (Pay Later) -->
+                <!-- Right Column: To Pay By / Paid At (Pay Later) -->
                 ${hasPayLater ? `
                     <div style="flex: 1; min-width: 250px;">
-                        <div style="margin-bottom:5px; font-size:12px; color:#c57c00; font-style:italic;">
-                            Note: Buyer used a Pay Later coupon
+                        <div style="margin-bottom:5px; font-size:12px; color:${paylaterPaid === 'paid' ? '#155724' : '#c57c00'}; font-style:italic;">
+                            <i class="fas fa-calendar-alt"></i> Note: Buyer used a Pay Later coupon ${paylaterPaid === 'paid' ? '(PAID ✓)' : ''}
                         </div>
                         <div class="info-item payLater-date-section">
-                            <span class="info-label">To Pay By:</span>
+                            <span class="info-label">${paylaterPaid === 'paid' ? 'Paid At:' : 'To Pay By:'}</span>
                             <span class="info-value">
-                                ${status === 'pending'
-                ? `<input type="date" id="payLaterDateInput"
-                                            value="${order.pay_later_date || ''}"
-                                            onchange="updatePayLaterDate('${order.checkout_id}', this.value)"
-                                            style="padding:3px; border:1px solid #ccc; border-radius:5px;">`
-                : (order.pay_later_date ? formatPayMethodDate(order.pay_later_date) : 'Not set')
+                                ${paylaterPaid === 'paid'
+        ? (order.paid_at ? formatPayLaterDates(order.paid_at).toLocaleString() :
+            (order.pay_later_date ? formatPayLaterDates(order.pay_later_date) : 'N/A'))
+                : (status === 'pending'
+                    ? `<input type="date" id="payLaterDateInput"
+                                                value="${order.pay_later_date || ''}"
+                                                onchange="updatePayLaterDate('${order.checkout_id}', this.value)"
+                                                style="padding:3px; border:1px solid #ccc; border-radius:5px;">`
+            : (order.pay_later_date ? formatPayLaterDates(order.pay_later_date) : 'Not set')
+                )
             }
                             </span>
                         </div>
@@ -665,17 +758,29 @@ function renderOrderModal(order) {
         </div>
     `;
 
-    if (couponDiscount > 0) {
+    // ✅ Show Pay Later information if applicable
+    if (hasPayLater) {
+        const payLaterValue = parseFloat(order.applied_coupons?.find(c => c.is_pay_later)?.discount_value || 0);
+        const payLaterBgColor = paylaterPaid === 'paid' ? '#d4edda' : '#fff3cd';
+        const payLaterBorderColor = paylaterPaid === 'paid' ? '#28a745' : '#ffc107';
+        const payLaterTextColor = paylaterPaid === 'paid' ? '#155724' : '#856404';
+
         modalContent += `
-            <div class="summary-row discount-row" style="color: #28a745;">
-                <span class="summary-label">Coupon Discount:</span>
-                <span class="summary-value">-₱${couponDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            <div class="summary-row paylater-row" style="background: ${payLaterBgColor}; padding: 8px; border-radius: 5px; border-left: 4px solid ${payLaterBorderColor};">
+                <span class="summary-label" style="color: ${payLaterTextColor};">
+                    <i class="fas fa-calendar-check"></i> Pay Later Coupon ${paylaterPaid === 'paid' ? '(PAID)' : ''}:
+                </span>
+                <span class="summary-value" style="color: ${payLaterTextColor};">
+                    Up to ₱${payLaterValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
             </div>
         `;
     }
 
-    // ✅ Show payment deduction based on pt.amount or order.amount
+    // ✅ REFACTORED: Show payment deduction - subtotal for Pay Later when paid
     if (!isCancelled && isPaid && amountPaid > 0) {
+        const remainingBalance = Math.max(0, totalBeforePayment - amountPaid);
+
         modalContent += `
             <div class="summary-row total-row">
                 <span class="summary-label">Total:</span>
@@ -683,7 +788,7 @@ function renderOrderModal(order) {
             </div>
             <div class="summary-row payment-row" style="color: #28a745; border-top: 1px dashed #ddd; padding-top: 10px; margin-top: 5px;">
                 <span class="summary-label">
-                    <i class="fas fa-check-circle"></i> Amount Paid:
+                    <i class="fas fa-check-circle"></i> Amount Paid${hasPayLater && isPayLaterPaid ? ' (Pay Later)' : ''}:
                 </span>
                 <span class="summary-value">-₱${amountPaid.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
             </div>
@@ -706,11 +811,15 @@ function renderOrderModal(order) {
     modalContent += `</div>`;
     modalBody.innerHTML = modalContent;
 
-    // ✅ Button logic with payment validation
+    // ✅ Button logic with payment validation - ALLOW PAY LATER TO BE ACCEPTED
     let actionButtons = '';
 
     if (status === 'pending') {
-        const canAccept = isPaid || !requiresPayment;
+        // Seller can accept if:
+        // 1. Payment is confirmed (isPaid = true) - includes Pay Later paid status
+        // 2. It's a cash/COD order (requiresPayment = false)
+        // 3. Buyer used Pay Later coupon (hasPayLater = true) - even if not yet paid
+        const canAccept = isPaid || !requiresPayment || hasPayLater;
 
         if (canAccept) {
             actionButtons = `
@@ -757,7 +866,6 @@ function renderOrderModal(order) {
     actionButtons += `<button class="btn btn-secondary" onclick="closeOrderModal()">Close</button>`;
     modalActions.innerHTML = actionButtons;
 }
-
 // Show decline reason modal
 function showDeclineModal(checkoutId) {
     currentDeclineOrderId = checkoutId;
