@@ -733,6 +733,21 @@ function renderOrderModal(order) {
 
     modalContent += `</div></div>`;
 
+    //Show reminder note if fees have been set
+    modalContent += `
+        <div class="order-summary">`;
+
+    if ((customizationFee > 0 || shippingFee > 0) && !isCancelled) {
+        modalContent += `
+            <div class="fee-reminder-note" style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin-bottom: 15px; border-radius: 5px;">
+                <i class="fas fa-exclamation-triangle" style="color: #856404; margin-right: 8px;"></i>
+                <span style="color: #856404; font-size: 13px; font-weight: 500;">
+                    Remember to message the buyer about the additional fees before accepting the order.
+                </span>
+            </div>
+        `;
+    }
+    
     // ✅ Order Summary with Payment Deduction (for all non-cancelled orders)
     modalContent += `
         <div class="order-summary">
@@ -843,14 +858,14 @@ function renderOrderModal(order) {
                 </button>
             `;
         }
-    } else if (status === 'completed-order') {
-        if (order.receipt_image && order.receipt_image.trim() !== '') {
-            actionButtons = `
-                <button class="btn btn-primary" onclick="viewReceipt('${order.checkout_id}')">
-                    <i class="fas fa-receipt"></i> View Receipt
-                </button>
-            `;
-        } 
+    // } else if (status === 'completed-order') {
+    //     if (order.receipt_image && order.receipt_image.trim() !== '') {
+    //         actionButtons = `
+    //             <button class="btn btn-primary" onclick="viewReceipt('${order.checkout_id}')">
+    //                 <i class="fas fa-receipt"></i> View Receipt
+    //             </button>
+    //         `;
+    //     } 
         // else {
         //     actionButtons = `
         //         <button class="btn btn-secondary" disabled style="opacity: 0.6;">
@@ -861,7 +876,7 @@ function renderOrderModal(order) {
     } else if (status === 'to receive') {
         actionButtons = `
             <button class="btn btn-primary" onclick="updateOrderStatus('${order.checkout_id}', 'complete')">
-                <i class="fas fa-check-double"></i> Complete Order
+                <i class="fas fa-check-double"></i> Complete Processing
             </button>
         `;
     }

@@ -356,7 +356,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $checkBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id]);
 
                         if ($checkBuyerNotif->rowCount() == 0) {
-                            $buyerMessage = "We're sorry, but your order has been cancelled. Reason: " . $decline_reason . ". If you have any questions, please contact support.";
+                            $buyerMessage = "We're sorry, but your order has been cancelled. Reason: " . $decline_reason . ". If you have any questions, please contact seller.";
 
                             $insertBuyerNotif = $conn->prepare("
                                 INSERT INTO buyer_notifications 
