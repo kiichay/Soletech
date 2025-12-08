@@ -2862,27 +2862,32 @@ function resetReorderModalState() {
 // Open reorder checkout modal
 function openReorderCheckoutModal() {
     const modal = document.getElementById('reorderCheckoutModal');
-    if (!modal) {
-        console.error('❌ Reorder checkout modal not found!');
+    if (! modal) {
+        console.error('❌ Reorder checkout modal not found! ');
         return;
     }
 
-    console.log(' Opening reorder checkout modal');
+    console.log('🛒 Opening reorder checkout modal');
 
     modal.style.display = 'flex';
     modal.style.visibility = 'visible';
     modal.style.opacity = '1';
     document.body.style.overflow = 'hidden';
 
+    // ✅ Render items first
     setTimeout(() => renderReorderOrderedItems(), 50);
+    
+    // ✅ Setup address form
     setTimeout(() => setupReorderAddressForm(), 100);
 
-    //  AUTO-LOAD SAVED ADDRESS
-    setTimeout(() => {
-        const savedAddress = loadReorderSavedAddress();
+    // ✅ Load saved address with proper timing
+    setTimeout(async () => {
+        console.log('🔄 Attempting to load saved address...');
+        const savedAddress = await loadReorderSavedAddress();
         if (savedAddress) {
-            console.log('Saved address auto-loaded');
-            // showToast('Previous address loaded!', 'info');
+            console.log('✅ Saved address loaded:', savedAddress);
+        } else {
+            console.log('ℹ️ No saved address to load');
         }
     }, 200);
 }
@@ -3197,24 +3202,28 @@ function updateReorderCheckoutTotals(grandSubtotal, totalSaleDiscount, totalBulk
 
 // SAVE ADDRESS FUNCTIONALITY
 function saveReorderAddress() {
+    const provinceSelect = document.getElementById('reorderProvince');
+    const citySelect = document.getElementById('reorderCity');
+    const barangaySelect = document.getElementById('reorderBarangay');
+
     const addressData = {
         fullName: document.getElementById('reorderFullName')?.value?. trim() || '',
         phoneNumber: document.getElementById('reorderPhoneNumber')?.value?.trim() || '',
         region: {
-            code: CENTRAL_VISAYAS_CODE,  // ✅ Always Central Visayas
+            code: CENTRAL_VISAYAS_CODE,
             text: 'Central Visayas (Region VII)'
         },
         province: {
-            code: document.getElementById('reorderProvince')?.value || '',
-            text: document.getElementById('reorderProvince')?.options[document.getElementById('reorderProvince')?.selectedIndex]?.text || ''
+            code: provinceSelect?.value || CEBU_PROVINCE_CODE, // ✅ Default to Cebu
+            text: provinceSelect?.options[provinceSelect?. selectedIndex]?.text || 'Cebu'
         },
         city: {
-            code: document. getElementById('reorderCity')?.value || '',
-            text: document. getElementById('reorderCity')?.options[document.getElementById('reorderCity')?.selectedIndex]?.text || ''
+            code: citySelect?.value || '',
+            text: citySelect?.options[citySelect?.selectedIndex]?. text || ''
         },
         barangay: {
-            code: document.getElementById('reorderBarangay')?.value || '',
-            text: document.getElementById('reorderBarangay')?.options[document. getElementById('reorderBarangay')?.selectedIndex]?.text || ''
+            code: barangaySelect?.value || '',
+            text: barangaySelect?.options[barangaySelect?.selectedIndex]?.text || ''
         },
         streetAddress: document.getElementById('reorderStreetAddress')?.value?.trim() || '',
         savedAt: new Date().toISOString()
@@ -3223,7 +3232,7 @@ function saveReorderAddress() {
     // Save to localStorage
     try {
         localStorage.setItem(REORDER_ADDRESS_KEY, JSON.stringify(addressData));
-        console.log('💾 Address saved to localStorage');
+        console.log('💾 Address saved to localStorage:', addressData);
     } catch (error) {
         console.error('❌ Failed to save to localStorage:', error);
     }
@@ -3251,7 +3260,7 @@ function loadReorderSavedAddress() {
         const savedData = localStorage.getItem(REORDER_ADDRESS_KEY);
         if (savedData) {
             addressData = JSON.parse(savedData);
-            console.log(' Loaded address from localStorage');
+            console.log('✅ Loaded address from localStorage:', addressData);
         }
     } catch (error) {
         console.error('❌ Failed to load from localStorage:', error);
@@ -3263,7 +3272,7 @@ function loadReorderSavedAddress() {
             const cookieAddress = getAddressCookie(REORDER_ADDRESS_KEY);
             if (cookieAddress) {
                 addressData = cookieAddress;
-                console.log('Loaded address from cookie');
+                console.log('✅ Loaded address from cookie');
             }
         } catch (error) {
             console.error('❌ Failed to load from cookie:', error);
@@ -3272,78 +3281,87 @@ function loadReorderSavedAddress() {
 
     // If no saved address found, return null
     if (!addressData) {
-        console.log('ℹNo saved address found');
+        console.log('ℹ️ No saved address found');
         return null;
     }
 
-    // Fill in the form fields
+    // ✅ Fill in the form fields IMMEDIATELY
     if (addressData.fullName) {
         const fullNameField = document.getElementById('reorderFullName');
-        if (fullNameField) fullNameField.value = addressData.fullName;
+        if (fullNameField) {
+            fullNameField.value = addressData.fullName;
+            console.log('✅ Set fullName:', addressData.fullName);
+        }
     }
 
     if (addressData.phoneNumber) {
         const phoneField = document.getElementById('reorderPhoneNumber');
-        if (phoneField) phoneField.value = addressData.phoneNumber;
+        if (phoneField) {
+            phoneField.value = addressData.phoneNumber;
+            console. log('✅ Set phoneNumber:', addressData.phoneNumber);
+        }
     }
 
     if (addressData.streetAddress) {
         const streetField = document.getElementById('reorderStreetAddress');
-        if (streetField) streetField.value = addressData.streetAddress;
+        if (streetField) {
+            streetField. value = addressData.streetAddress;
+            console.log('✅ Set streetAddress:', addressData. streetAddress);
+        }
     }
 
-    // Load location cascade (Region -> Province -> City -> Barangay)
+    // ✅ Load location cascade asynchronously
     loadReorderLocationCascade(addressData);
 
-    console.log('Address loaded and form filled');
+    console.log('✅ Address form populated');
     return addressData;
 }
 
-
 // LOAD LOCATION CASCADE
-// LOAD LOCATION CASCADE - ALWAYS USE CENTRAL VISAYAS
 async function loadReorderLocationCascade(addressData) {
     try {
-        console.log('🔄 Loading location cascade...');
+        console.log('🔄 Loading location cascade... ', addressData);
         
         // ✅ Wait for Central Visayas to load first
         await fetchReorderRegions();
         await new Promise(resolve => setTimeout(resolve, 100));
 
-        // ✅ Always use Central Visayas, ignore saved region if different
-        // Load provinces for Central Visayas
+        // ✅ Load provinces for Central Visayas
         await fetchReorderProvinces(CENTRAL_VISAYAS_CODE);
         await new Promise(resolve => setTimeout(resolve, 150));
 
-        // Set province and load cities
-        if (addressData.province && addressData.province.code) {
-            const provinceSelect = document.getElementById('reorderProvince');
-            if (provinceSelect) {
-                provinceSelect.value = addressData. province.code;
+        // ✅ CHANGED: Check if saved province is Cebu, if not use Cebu as default
+        const provinceSelect = document.getElementById('reorderProvince');
+        if (provinceSelect) {
+            // Use saved province if it's within Central Visayas, otherwise use Cebu
+            const savedProvinceCode = addressData.province?. code || CEBU_PROVINCE_CODE;
+            provinceSelect.value = savedProvinceCode;
 
-                await fetchReorderCities(addressData.province.code);
-                await new Promise(resolve => setTimeout(resolve, 150));
+            // Load cities for the selected province
+            await fetchReorderCities(savedProvinceCode);
+            await new Promise(resolve => setTimeout(resolve, 150));
 
-                if (addressData.city && addressData.city.code) {
-                    const citySelect = document.getElementById('reorderCity');
-                    if (citySelect) {
-                        citySelect.value = addressData.city.code;
+            // ✅ Load saved city if available
+            if (addressData.city && addressData.city.code) {
+                const citySelect = document.getElementById('reorderCity');
+                if (citySelect) {
+                    citySelect. value = addressData.city.code;
 
-                        await fetchReorderBarangays(addressData.city. code);
-                        await new Promise(resolve => setTimeout(resolve, 150));
+                    await fetchReorderBarangays(addressData.city.code);
+                    await new Promise(resolve => setTimeout(resolve, 150));
 
-                        if (addressData.barangay && addressData.barangay.code) {
-                            const barangaySelect = document.getElementById('reorderBarangay');
-                            if (barangaySelect) {
-                                barangaySelect.value = addressData.barangay.code;
-                            }
+                    // ✅ Load saved barangay if available
+                    if (addressData.barangay && addressData.barangay.code) {
+                        const barangaySelect = document.getElementById('reorderBarangay');
+                        if (barangaySelect) {
+                            barangaySelect. value = addressData.barangay.code;
                         }
                     }
                 }
             }
         }
 
-        console.log('✅ Location cascade loaded (Central Visayas only)');
+        console.log('✅ Location cascade loaded (Central Visayas - Cebu)');
     } catch (error) {
         console.error('❌ Error loading location cascade:', error);
         showToast('Some location fields may not have loaded.  Please select manually.', 'warning');
@@ -3352,6 +3370,7 @@ async function loadReorderLocationCascade(addressData) {
 
 
 const CENTRAL_VISAYAS_CODE = '070000000';
+const CEBU_PROVINCE_CODE = '072200000';
 
 // FETCH LOCATION DATA
 function fetchReorderRegions() {
@@ -3373,7 +3392,7 @@ function fetchReorderRegions() {
             // ✅ Filter to only show Central Visayas
             const centralVisayas = data.filter(region => region.code === CENTRAL_VISAYAS_CODE);
             
-            if (centralVisayas. length === 0) {
+            if (centralVisayas.length === 0) {
                 throw new Error('Central Visayas region not found');
             }
             
@@ -3384,12 +3403,21 @@ function fetchReorderRegions() {
             if (regionSelect) {
                 populateReorderSelect(regionSelect, centralVisayas, 'Central Visayas (Region VII)');
                 
-                // ✅ Auto-select Central Visayas and load its provinces
+                // ✅ Auto-select Central Visayas
                 regionSelect.value = CENTRAL_VISAYAS_CODE;
-                fetchReorderProvinces(CENTRAL_VISAYAS_CODE);
+                
+                // ✅ CHANGED: Load provinces and auto-select Cebu
+                fetchReorderProvinces(CENTRAL_VISAYAS_CODE). then(() => {
+                    const provinceSelect = document.getElementById('reorderProvince');
+                    if (provinceSelect) {
+                        provinceSelect.value = CEBU_PROVINCE_CODE;
+                        // ✅ Auto-load cities for Cebu
+                        fetchReorderCities(CEBU_PROVINCE_CODE);
+                    }
+                });
             }
             
-            console.log('✅ Central Visayas loaded and provinces loading');
+            console.log('✅ Central Visayas loaded, Cebu auto-selected');
             resolve(centralVisayas);
         })
         .catch(error => {
@@ -3552,22 +3580,41 @@ function populateReorderSelect(selectElement, data, placeholder) {
         option.value = data[0].code;
         option.textContent = 'Central Visayas (Region VII)';
         option.selected = true;
-        selectElement. appendChild(option);
+        selectElement.appendChild(option);
         
-        // ✅ Disable region selection since it's fixed to Central Visayas
+        // ✅ Disable region selection
         selectElement.disabled = true;
         selectElement.style.backgroundColor = '#f5f5f5';
         selectElement.style.cursor = 'not-allowed';
         return;
     }
     
-    // Normal handling for other dropdowns (Province, City, Barangay)
+    // ✅ NEW: Special handling for Cebu province (if you want to lock it)
+    if (placeholder === 'Cebu Province' && data && data.length > 0) {
+        selectElement.innerHTML = '';
+        const cebuOption = data.find(item => item.code === CEBU_PROVINCE_CODE);
+        if (cebuOption) {
+            const option = document.createElement('option');
+            option.value = cebuOption.code;
+            option.textContent = 'Cebu';
+            option.selected = true;
+            selectElement.appendChild(option);
+            
+            // ✅ OPTIONAL: Disable province selection to lock Cebu
+            selectElement.disabled = true;
+            selectElement. style.backgroundColor = '#f5f5f5';
+            selectElement.style.cursor = 'not-allowed';
+            return;
+        }
+    }
+    
+    // Normal handling for other dropdowns (City, Barangay)
     selectElement.innerHTML = `<option value="">${placeholder}</option>`;
     if (data) {
         data.forEach(item => {
             const option = document.createElement('option');
             option.value = item.code;
-            option.textContent = item. name;
+            option.textContent = item.name;
             selectElement.appendChild(option);
         });
     }

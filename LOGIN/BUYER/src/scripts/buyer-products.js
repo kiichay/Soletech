@@ -4262,29 +4262,29 @@ window.persistentAddressStorage = {
 
 function saveAddress() {
     const addressData = {
-        fullName: document.getElementById('fullName')?.value?.trim() || '',
+        fullName: document.getElementById('fullName')?.value?. trim() || '',
         phoneNumber: document.getElementById('phoneNumber')?.value?.trim() || '',
         region: {
-            code: CENTRAL_VISAYAS_CODE,
+            code: CENTRAL_VISAYAS_CODE,  // ✅ Always Central Visayas
             text: 'Central Visayas (Region VII)'
         },
         province: {
-            code: document.getElementById('province')?.value || '',
-            text: document.getElementById('province')?.options[document.getElementById('province')?.selectedIndex]?.text || ''
+            code: CEBU_PROVINCE_CODE,  // ✅ Always Cebu
+            text: 'Cebu'
         },
         city: {
             code: document.getElementById('city')?.value || '',
-            text: document.getElementById('city')?.options[document.getElementById('city')?.selectedIndex]?.text || ''
+            text: document.getElementById('city')?.options[document.getElementById('city')?. selectedIndex]?.text || ''
         },
         barangay: {
             code: document.getElementById('barangay')?.value || '',
             text: document.getElementById('barangay')?.options[document.getElementById('barangay')?.selectedIndex]?.text || ''
         },
-        streetAddress: document.querySelector('input[name="street_address"]')?.value?.trim() || '',
+        streetAddress: document.querySelector('input[name="street_address"]')?.value?. trim() || '',
         savedAt: new Date().toISOString()
     };
 
-    // Save to backend (async but don't wait)
+    // Save to backend
     window.persistentAddressStorage.save(addressData);
     return addressData;
 }
@@ -4314,44 +4314,55 @@ async function loadSavedAddress() {
 
 async function loadLocationCascade(addressData) {
     try {
-        // Make sure regions are loaded first (will auto-select Central Visayas)
-        await fetchRegions();
+        console.log('🔄 Starting location cascade.. .');
         
-        // If saved address has a different region, ignore it and use Central Visayas
-        if (addressData.province && addressData.province.code) {
-            await fetchProvinces(CENTRAL_VISAYAS_CODE);
+        // ✅ STEP 1: Wait for regions to load
+        await fetchRegions();
+        await waitForSelectPopulated('region');
+        
+        // ✅ STEP 2: Load Cebu province (always Cebu)
+        await fetchProvinces(CENTRAL_VISAYAS_CODE);
+        await waitForSelectPopulated('province');
+        console.log('📍 Province locked to Cebu');
+        
+        // ✅ STEP 3: Load cities in Cebu
+        if (addressData.city && addressData.city.code) {
+            await fetchCities(CEBU_PROVINCE_CODE); // Use Cebu code
+            await waitForSelectPopulated('city');
             
-            const provinceSelect = document.getElementById('province');
-            if (provinceSelect) {
-                await new Promise(resolve => setTimeout(resolve, 100));
-                provinceSelect.value = addressData.province.code;
-                await fetchCities(addressData.province.code);
+            // ✅ STEP 4: Set city value
+            const citySelect = document. getElementById('city');
+            if (citySelect) {
+                citySelect.value = addressData.city.code;
+                console.log(`📍 Set city: ${addressData.city.text}`);
                 
-                if (addressData.city && addressData.city.code) {
-                    const citySelect = document.getElementById('city');
-                    if (citySelect) {
-                        await new Promise(resolve => setTimeout(resolve, 100));
-                        citySelect.value = addressData.city.code;
-                        await fetchBarangays(addressData.city.code);
-                        
-                        if (addressData.barangay && addressData.barangay.code) {
-                            const barangaySelect = document.getElementById('barangay');
-                            if (barangaySelect) {
-                                await new Promise(resolve => setTimeout(resolve, 100));
-                                barangaySelect.value = addressData.barangay.code;
-                            }
-                        }
+                // ✅ STEP 5: Load barangays
+                if (addressData.barangay && addressData.barangay.code) {
+                    await fetchBarangays(addressData.city.code);
+                    await waitForSelectPopulated('barangay');
+                    
+                    // ✅ STEP 6: Set barangay value
+                    const barangaySelect = document.getElementById('barangay');
+                    if (barangaySelect) {
+                        barangaySelect.value = addressData.barangay. code;
+                        console.log(`📍 Set barangay: ${addressData.barangay.text}`);
                     }
                 }
             }
+        } else {
+            // ✅ If no saved city, just load cities for Cebu
+            await fetchCities(CEBU_PROVINCE_CODE);
         }
+        
+        console.log('✅ Location cascade completed (Region: Central Visayas, Province: Cebu)');
     } catch (error) {
-        console.error('Error loading location cascade:', error);
+        console.error('❌ Error in location cascade:', error);
+        showToast('Some address fields failed to load', 'warning');
     }
 }
 
-
 const CENTRAL_VISAYAS_CODE = '070000000';
+const CEBU_PROVINCE_CODE = '072200000';
 
 function fetchRegions() {
     return new Promise((resolve, reject) => {
@@ -4382,12 +4393,50 @@ function fetchProvinces(regionCode) {
         fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`)
             .then(response => response.json())
             .then(data => {
-                populateSelect(document.getElementById('province'), data, 'Select Province');
-                populateSelect(document.getElementById('city'), null, 'Select City');
-                populateSelect(document.getElementById('barangay'), null, 'Select Barangay');
-                resolve(data);
+                // ✅ Filter to only show Cebu province
+                const cebuProvince = data.filter(province => province.code === CEBU_PROVINCE_CODE);
+                
+                if (cebuProvince.length === 0) {
+                    console.warn('⚠️ Cebu province not found in API response');
+                    reject(new Error('Cebu province not found'));
+                    return;
+                }
+                
+                const provinceSelect = document.getElementById('province');
+                if (provinceSelect) {
+                    // ✅ Populate with only Cebu and auto-select it
+                    populateSelect(provinceSelect, cebuProvince, 'Cebu');
+                    
+                    // ✅ Auto-select Cebu
+                    provinceSelect.value = CEBU_PROVINCE_CODE;
+                    
+                    // ✅ Disable province selection (locked to Cebu)
+                    provinceSelect.disabled = true;
+                    provinceSelect.style.backgroundColor = '#f5f5f5';
+                    provinceSelect.style.cursor = 'not-allowed';
+                    
+                    // ✅ FIX: Auto-load cities for Cebu after province is set
+                    console.log('🔄 Auto-loading cities for Cebu.. .');
+                    fetchCities(CEBU_PROVINCE_CODE). then(() => {
+                        console.log('✅ Cities loaded for Cebu');
+                    }). catch(err => {
+                        console.error('❌ Failed to load cities:', err);
+                    });
+                }
+                
+                console.log('✅ Province locked to Cebu');
+                resolve(cebuProvince);
             })
-            .catch(reject);
+            .catch(error => {
+                console.error('❌ Error fetching provinces:', error);
+                
+                const provinceSelect = document.getElementById('province');
+                if (provinceSelect) {
+                    provinceSelect.innerHTML = '<option value="">Unable to load province</option>';
+                }
+                
+                reject(error);
+            });
     });
 }
 
@@ -4419,27 +4468,45 @@ function fetchBarangays(cityCode) {
 function populateSelect(selectElement, data, placeholder) {
     if (!selectElement) return;
     
-    // Special handling for Central Visayas - show as selected, not as placeholder
+    // ✅ Special handling for Central Visayas (Region)
     if (placeholder === 'Central Visayas (Region VII)' && data && data.length === 1) {
         selectElement.innerHTML = '';
         const option = document.createElement('option');
         option.value = data[0].code;
         option.textContent = 'Central Visayas (Region VII)';
         option.selected = true;
-        selectElement.appendChild(option);
-        // Disable region selection since it's fixed
+        selectElement. appendChild(option);
+        
+        // Disable region selection
         selectElement.disabled = true;
         selectElement.style.backgroundColor = '#f5f5f5';
-        selectElement.style.cursor = 'not-allowed';
+        selectElement. style.cursor = 'not-allowed';
         return;
     }
     
+    // ✅ NEW: Special handling for Cebu Province
+    if (placeholder === 'Cebu' && data && data.length === 1) {
+        selectElement. innerHTML = '';
+        const option = document.createElement('option');
+        option.value = data[0]. code;
+        option.textContent = 'Cebu';
+        option.selected = true;
+        selectElement.appendChild(option);
+        
+        // Disable province selection
+        selectElement.disabled = true;
+        selectElement.style.backgroundColor = '#f5f5f5';
+        selectElement. style.cursor = 'not-allowed';
+        return;
+    }
+    
+    // Normal handling for other dropdowns (City, Barangay)
     selectElement.innerHTML = `<option value="">${placeholder}</option>`;
     if (data) {
         data.forEach(item => {
             const option = document.createElement('option');
             option.value = item.code;
-            option.textContent = item.name;
+            option.textContent = item. name;
             selectElement.appendChild(option);
         });
     }
@@ -4541,23 +4608,11 @@ function setupCheckoutSystem() {
 }
 
 function setupLocationEventListeners() {
-    // Region is now fixed to Central Visayas, no need for region change listener
-    
-    const provinceSelect = document.getElementById('province');
+    // Region is fixed to Central Visayas - no listener needed
+    // Province is fixed to Cebu - no listener needed
+
+    // ONLY listen for City changes
     const citySelect = document.getElementById('city');
-
-    if (provinceSelect) {
-        provinceSelect.addEventListener('change', (e) => {
-            const code = e.target.value;
-            if (code) {
-                fetchCities(code);
-            } else {
-                populateSelect(document.getElementById('city'), null, 'Select City');
-                populateSelect(document.getElementById('barangay'), null, 'Select Barangay');
-            }
-        });
-    }
-
     if (citySelect) {
         citySelect.addEventListener('change', (e) => {
             const code = e.target.value;
@@ -4569,7 +4624,6 @@ function setupLocationEventListeners() {
         });
     }
 }
-
 // =====================================================
 // SELLER INFORMATION SYSTEM
 // =====================================================
