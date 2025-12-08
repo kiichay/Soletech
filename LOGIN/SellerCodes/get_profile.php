@@ -2,18 +2,16 @@
 session_start();
 header('Content-Type: application/json');
 
-// Enable error reporting for debugging
+// Disable error display but log errors
 error_reporting(E_ALL);
-ini_set('display_errors', 0); // Don't display errors in output (would break JSON)
+ini_set('display_errors', 0);
 
 try {
-    // Check if user is logged in
     if (!isset($_SESSION['user_id'])) {
         echo json_encode(['success' => false, 'error' => 'Not logged in']);
         exit;
     }
 
-    // Database connection
     $servername = "localhost";
     $username = "root";
     $password = "1234";
@@ -22,7 +20,6 @@ try {
     $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-    // Fetch seller data
     $stmt = $pdo->prepare("SELECT 
         seller_id,
         seller_username,
@@ -40,17 +37,23 @@ try {
     $seller = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($seller) {
-        // Fix profile image path
-        $profileImage = $seller['seller_profileImage'];
+        // Get the raw profile image path from database
+        $rawProfileImage = $seller['seller_profileImage'];
         
-        // If path starts with 'uploads/', it's from registration - adjust path
+        // Determine the correct path for display
+        $profileImage = $rawProfileImage;
+        
+        // If path starts with 'uploads/', adjust for SellerCodes subdirectory
         if (!empty($profileImage) && strpos($profileImage, 'uploads/') === 0) {
             $profileImage = '../' . $profileImage;
         } elseif (empty($profileImage)) {
             $profileImage = 'images/profile.jpg'; // default
         }
         
-        // Return success with data
+        // ✅ UPDATE SESSION with the raw database path (not the adjusted one)
+        $_SESSION['profile_image'] = $rawProfileImage ?: 'images/profile.jpg';
+        $_SESSION['username'] = $seller['seller_username'];
+        
         echo json_encode([
             'success' => true,
             'data' => [
@@ -62,7 +65,7 @@ try {
                 'seller_email' => $seller['seller_email'],
                 'seller_contactnumber' => $seller['seller_contactnumber'],
                 'seller_address' => $seller['seller_address'],
-                'seller_profileImage' => $profileImage
+                'seller_profileImage' => $profileImage // Return adjusted path for display
             ]
         ]);
     } else {
@@ -70,8 +73,10 @@ try {
     }
 
 } catch (PDOException $e) {
+    error_log("Database error in get_profile.php: " . $e->getMessage());
     echo json_encode(['success' => false, 'error' => 'Database error: ' . $e->getMessage()]);
 } catch (Exception $e) {
+    error_log("Error in get_profile.php: " . $e->getMessage());
     echo json_encode(['success' => false, 'error' => 'Error: ' . $e->getMessage()]);
 }
 ?>
