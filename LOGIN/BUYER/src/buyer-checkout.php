@@ -333,7 +333,7 @@ include './sidebar.php';
           </div>
 
           <div class="reorder-option-group">
-            <label class="reorder-option-label">SIZE (EU)</label>
+            <label class="reorder-option-label">SIZE</label>
             <div class="reorder-size-options" id="reorderSizeOptions"></div>
           </div>
 
