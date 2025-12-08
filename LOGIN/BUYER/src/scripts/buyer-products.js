@@ -3904,11 +3904,6 @@ function isValidPhilippineNumber(phone) {
 }
 
 // Make function globally accessible
-window.openPaymentModal = openPaymentModal;
-window.validateDeliveryInfo = validateDeliveryInfo;
-window.calculateOrderTotal = calculateOrderTotal;
-window.placeOrder = placeOrder;
-
     async function placeOrder() {
         const itemsToOrder = window.checkoutItems || checkoutItems || [];
 
@@ -5439,6 +5434,10 @@ window.updateRemoveSelectedButton = updateRemoveSelectedButton;
 
 
 // Checkout Functions
+
+window.openPaymentModal = openPaymentModal;
+window.validateDeliveryInfo = validateDeliveryInfo;
+window.calculateOrderTotal = calculateOrderTotal;
 window.setupCheckoutButton = setupCheckoutButton;
 window.fetchProductDataForCheckout = fetchProductDataForCheckout;
 window.calculateWholesaleDiscountForCart = calculateWholesaleDiscountForCart;

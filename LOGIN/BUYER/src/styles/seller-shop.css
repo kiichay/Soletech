@@ -689,7 +689,7 @@ select:active {
 .modal {
   display: none;
   position: fixed;
-  z-index: 99999;
+  z-index: 990;
   left: 0;
   top: 0;
   width: 100vw;
@@ -1473,7 +1473,7 @@ select:active {
     left: 0;
     width: 100vw;
     height: 100vh;
-    z-index: 99999;
+    z-index: 9990;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-size: 14px;
     line-height: 1.4;
@@ -2050,7 +2050,7 @@ select:active {
   top: 0; left: 0; right: 0; bottom: 0;
   background: rgba(101, 67, 33, 0.6);
   backdrop-filter: blur(2px);
-  z-index: 9999;
+  z-index: 9990;
   display: flex;
   align-items: center;
   justify-content: center;

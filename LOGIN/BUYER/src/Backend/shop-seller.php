@@ -1,24 +1,18 @@
 <?php
 // shop-seller.php - connected to seller-shop.php
 
-session_start();
-
-// Check if buyer is logged in (optional - remove if you want public access)
-if (!isset($_SESSION['buyer_id']) && !isset($_SESSION['user_id']) && !isset($_SESSION['login'])) {
-    // Uncomment the next line if you want to require login
-    // header("Location: /LOGIN/login.php"); 
-    // exit;
+// Check if buyer is logged in
+if (!isset($_SESSION['user_id'])) {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    exit;
 }
 
-// Get the current buyer ID for JavaScript
+// Get the current buyer ID 
 $current_buyer_id = null;
-if (isset($_SESSION['buyer_id'])) {
-    $current_buyer_id = $_SESSION['buyer_id'];
-} elseif (isset($_SESSION['user_id'])) {
+if (isset($_SESSION['user_id'])) {
     $current_buyer_id = $_SESSION['user_id'];
-} elseif (isset($_SESSION['login'])) {
-    $current_buyer_id = $_SESSION['login'];
 }
+
 
 // Get seller ID from URL parameter
 $seller_id = isset($_GET['seller_id']) ? (int)$_GET['seller_id'] : 0;
@@ -37,7 +31,23 @@ $dbname = "capstone";
 try {
     $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    
+
+    // Check if buyer exists
+    $stmt = $pdo->prepare("SELECT buyer_id, buyer_username, buyer_email FROM buyer WHERE buyer_id = ?");
+    $stmt->execute([$current_buyer_id]);
+    $buyer_info = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$buyer_info) {
+        // Buyer not found, destroy session and redirect
+        session_destroy();
+        header("Location: /LOGIN/login.php?error=invalid_session");
+        exit;
+    }
+
+    // Store buyer info for use in the page
+    $buyer_name = $buyer_info['buyer_username'];
+    $buyer_email = $buyer_info['buyer_email'];
+
     // Get seller information
     $stmt = $pdo->prepare("
         SELECT SELLER_ID, 

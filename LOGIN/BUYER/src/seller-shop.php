@@ -1,5 +1,48 @@
 <?php
 // seller-shop-.php - AREA
+// ===== SESSION MANAGEMENT =====
+session_start();
+
+// Check if buyer is logged in
+if (!isset($_SESSION['user_id'])) {
+    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    exit;
+}
+
+// Get the current buyer ID 
+$current_buyer_id = null;
+if (isset($_SESSION['user_id'])) {
+    $current_buyer_id = $_SESSION['user_id'];
+}
+
+// Validate buyer exists in database
+$servername = "localhost";
+$username = "root";
+$password = "1234";
+$dbname = "capstone";
+
+try {
+    $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+    // Check if buyer exists
+    $stmt = $pdo->prepare("SELECT buyer_id, buyer_username, buyer_email FROM buyer WHERE buyer_id = ?");
+    $stmt->execute([$current_buyer_id]);
+    $buyer_info = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$buyer_info) {
+        // Buyer not found, destroy session and redirect
+        session_destroy();
+        header("Location: /LOGIN/login.php?error=invalid_session");
+        exit;
+    }
+
+    // Store buyer info for use in the page
+    $buyer_name = $buyer_info['buyer_username'];
+    $buyer_email = $buyer_info['buyer_email'];
+} catch (PDOException $e) {
+    die("DB Connection failed: " . $e->getMessage());
+}
 
 include './Backend/shop-seller.php';
 include './Backend/badge-helpers.php';
@@ -233,7 +276,7 @@ if (!empty($products)) {
                         data-product-sale="<?= htmlspecialchars($productData['shoe_sale']) ?>"
                         data-product-material="<?= htmlspecialchars($productData['shoe_material']) ?>"
                         data-product-rating="<?= htmlspecialchars($productData['average_rating']) ?>"
-                         data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
+                        data-product-reviews="<?= htmlspecialchars($productData['total_reviews']) ?>"
                         data-product-sales="<?= htmlspecialchars($productData['total_sales_quantity']) ?>"
                         data-product-description="<?= htmlspecialchars($productData['shoe_description']) ?>"
                         data-product-sizes="<?= htmlspecialchars($productData['shoe_size']) ?>"
@@ -254,14 +297,14 @@ if (!empty($products)) {
                         <?php endif; ?> -->
 
                         <div class="relative">
-                        <!-- SOLD OUT BADGE (Top-Left of Image) -->
-                        <?php if ($isSoldOut): ?>
-                            <div class="sold-out-badge">
-                                SOLD OUT
-                            </div>
-                        <!-- SALE BADGE (Bottom-Left - Following Dashboard Design) -->
-                        
-                        <?php endif; ?> 
+                            <!-- SOLD OUT BADGE (Top-Left of Image) -->
+                            <?php if ($isSoldOut): ?>
+                                <div class="sold-out-badge">
+                                    SOLD OUT
+                                </div>
+                                <!-- SALE BADGE (Bottom-Left - Following Dashboard Design) -->
+
+                            <?php endif; ?>
 
                             <!-- MOST RATED BADGE (Top-Left) -->
                             <?php if (! $isSoldOut && $showMostRated): ?>
@@ -269,13 +312,13 @@ if (!empty($products)) {
                             <?php endif; ?>
 
                             <!-- NEW BADGE (Below Most Rated if both exist) -->
-                            <?php if (! $isSoldOut && $isNew && !  $showMostRated): ?>
+                            <?php if (! $isSoldOut && $isNew && ! $showMostRated): ?>
                                 <div class="new-badge">NEW</div>
                             <?php elseif (!$isSoldOut && $isNew && $showMostRated): ?>
                                 <div class="new-badge-stacked">NEW</div>
                             <?php endif; ?>
 
-                           <!-- FIRE BADGE (Top-Right) -->
+                            <!-- FIRE BADGE (Top-Right) -->
                             <?php if (!$isSoldOut && shouldShowFireBadge($productData['total_sales_quantity'], $allProductSales)): ?>
                                 <div class="fire-badge">HOT</div>
                             <?php endif; ?>
@@ -294,15 +337,15 @@ if (!empty($products)) {
 
                         <div class="p-4">
                             <div class="product-name-container">
-        <h3 class="product-name-with-sale">
-            <?= htmlspecialchars($productData['shoe_name']) ?>
-        </h3>
-        <?php if (!$isSoldOut && $isOnSale): ?>
-            <span class="sale-tag-inline">
-                <?= number_format($productData['shoe_sale'], 0) ?>% OFF
-            </span>
-        <?php endif; ?>
-    </div>
+                                <h3 class="product-name-with-sale">
+                                    <?= htmlspecialchars($productData['shoe_name']) ?>
+                                </h3>
+                                <?php if (!$isSoldOut && $isOnSale): ?>
+                                    <span class="sale-tag-inline">
+                                        <?= number_format($productData['shoe_sale'], 0) ?>% OFF
+                                    </span>
+                                <?php endif; ?>
+                            </div>
 
                             <div class="flex items-center justify-between mb-2">
                                 <div>
@@ -368,9 +411,10 @@ if (!empty($products)) {
             <?php endif; ?>
         <?php endif; ?>
     </div>
+    <?php include 'payment_modal.php'; ?>
 
     <!-- Product Modal -->
-    <div id="productModal" class="modal">
+    <div id="productModal" class="modal" style="z-index: 990;">
         <div class="modal-content">
             <button class="close-btn" onclick="closeProductModal()">&times;</button>
             <div class="modal-body">
@@ -572,17 +616,17 @@ if (!empty($products)) {
             </div>
             <hr>
 
-                        <!-- Coupon Discount -->
+            <!-- Coupon Discount -->
             <div class="checkout-section">
-            <h3>Coupons</h3>
-            <div class="coupon-row" style="grid-template-columns: 1fr;">
-                <div class="coupon-field">
-                <label for="Coupon">Select Coupon Discount</label>
-                    <select id="Coupon" name="coupons">
-                        <option value="">Select a coupon...</option>
-                    </select>
+                <h3>Coupons</h3>
+                <div class="coupon-row" style="grid-template-columns: 1fr;">
+                    <div class="coupon-field">
+                        <label for="Coupon">Select Coupon Discount</label>
+                        <select id="Coupon" name="coupons">
+                            <option value="">Select a coupon...</option>
+                        </select>
+                    </div>
                 </div>
-            </div>
             </div>
             <hr>
 
@@ -599,7 +643,16 @@ if (!empty($products)) {
 
     <!-- Toast Container -->
     <div class="toast-container" id="toastContainer"></div>
+    <script>
+        // ✅ CRITICAL: Pass the correct buyer ID from PHP to JavaScript
+        window.currentBuyerId = <?= json_encode($current_buyer_id) ?>;
+        window.currentUserId = <?= json_encode($current_buyer_id) ?>;
+        window.buyerId = <?= json_encode($current_buyer_id) ?>;
+        window.buyerName = <?= json_encode($buyer_name) ?>;
+        window.buyerEmail = <?= json_encode($buyer_email) ?>;
 
+        console.log('✅ Buyer ID initialized:', window.currentBuyerId);
+    </script>
     <!-- Import existing buyer-products.js for full functionality -->
     <script src="./scripts/buyer-products.js"></script>
 
