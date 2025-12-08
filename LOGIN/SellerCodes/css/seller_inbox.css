@@ -1101,3 +1101,67 @@ body {
         justify-content: center !important;
     }
 }
+
+/* ==================== DISABLED TEXTAREA STYLING ==================== */
+
+/* Disabled textarea when buyer is inactive */
+.send_feedback .user-detail-panel .submit-message textarea:disabled {
+    background-color: #f5f5f5 !important;
+    color: #999 !important;
+    cursor: not-allowed !important;
+    border-color: #ddd !important;
+    opacity: 0.7;
+}
+
+.send_feedback .user-detail-panel .submit-message textarea:disabled::placeholder {
+    color: #d32f2f !important;
+    font-weight: 500;
+    font-size: 13px;
+}
+
+/* Disabled send button */
+.send_feedback .user-detail-panel .submit-message button:disabled {
+    opacity: 0.5 !important;
+    cursor: not-allowed !important;
+    background-color: #e0e0e0 !important;
+}
+
+.send_feedback .user-detail-panel .submit-message button:disabled:hover {
+    background-color: #e0e0e0 !important;
+    color: #999 !important;
+}
+
+/* Warning badge for inactive users in chat list */
+.chats.inactive-user {
+    opacity: 0.7;
+    position: relative;
+}
+
+.chats.inactive-user::after {
+    content: "⚠️ Unavailable";
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    background: #ff9800;
+    color: white;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 600;
+}
+
+/* Inactive user indicator in user detail panel */
+.user-container.inactive-buyer::after {
+    content: "⚠️ Account Deactivated";
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: linear-gradient(135deg, #ff9800, #f57c00);
+    color: white;
+    font-size: 11px;
+    padding: 5px 12px;
+    border-radius: 12px;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(255, 152, 0, 0.3);
+}

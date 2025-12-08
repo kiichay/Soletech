@@ -139,9 +139,12 @@ function getCartItems($conn, $cart_id, $buyer_id) {
                 i.shoe_sale,
                 i.shoe_price,
                 i.shoe_status,
+                i.seller_id,
+                s.account_status as seller_status,
                 c.buyer_id
             FROM cart_items ci
             INNER JOIN items i ON ci.shoe_id = i.shoe_id
+            INNER JOIN seller s ON i.seller_id = s.seller_id
             INNER JOIN cart c ON ci.cart_id = c.cart_id
             WHERE ci.cart_id = ? 
               AND c.buyer_id = ?
@@ -196,6 +199,9 @@ function getCartItems($conn, $cart_id, $buyer_id) {
             'quantity' => $quantity,
             'stock_available' => intval($item['shoe_stock']),
             'shoe_status' => $item['shoe_status'],
+            'seller_id' => intval($item['seller_id']),
+            'seller_status' => $item['seller_status'],  //ADD: Add seller status
+            'is_seller_inactive' => $item['seller_status'] === 'Inactive',  //ADD: Boolean flag
             'item_subtotal' => $item_subtotal,
             'formatted_price' => '₱' . number_format($final_price),
             'formatted_subtotal' => '₱' . number_format($item_subtotal),

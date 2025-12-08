@@ -195,7 +195,8 @@ $is_free = ($plan === 'Free');
               COALESCE(b.buyer_firstname, s.seller_firstname) AS firstname,
               COALESCE(b.buyer_middleinitial, s.seller_middleinitial) AS middleinitial,
               COALESCE(b.buyer_lastname, s.seller_lastname) AS lastname,
-              COALESCE(b.buyer_profileimage, s.seller_profileimage) AS profileimage
+              COALESCE(b.buyer_profileimage, s.seller_profileimage) AS profileimage,
+              b.account_status AS buyer_status
           FROM chats c
           LEFT JOIN messages m ON c.chat_id = m.chat_id
           LEFT JOIN buyer b ON (c.buyer_id = b.buyer_id)
@@ -215,7 +216,8 @@ $is_free = ($plan === 'Free');
                 'firstname' => $row['firstname'],
                 'middle'    => $row['middleinitial'],
                 'lastname'  => $row['lastname'],
-                'image'     => $row['profileimage']
+                'image'     => $row['profileimage'],
+                'buyer_status' => $row['buyer_status'] ?? 'Active'
               ]));
               $lastMessage = $row['last_message'] ?? '';
               if (!$lastMessage || trim($lastMessage) === '') {
@@ -298,38 +300,52 @@ $is_free = ($plan === 'Free');
   document.getElementById("chatForm").addEventListener("submit", function(e) {
     e.preventDefault();
 
+    const textarea = document.getElementById('chat-message');
+    
+    // ✅ PREVENT SUBMISSION IF TEXTAREA IS DISABLED
+    if (textarea.disabled) {
+        showNotification('Cannot send message. This user is unavailable.', 'error', 4000);
+        return;
+    }
+
     const formData = new FormData(this);
     const chatId = formData.get("chat_id");
 
     fetch("send_messages.php", {
         method: "POST",
         body: formData
-      })
-      .then(res => res.json())
-      .then(data => {
+    })
+    .then(res => res.json())
+    .then(data => {
         if (data.status === "success") {
-          // Append immediately without refresh
-          const chatThread = document.getElementById("chatThread");
-          const div = document.createElement("div");
-          div.classList.add("seller-msg");
-          div.innerHTML = `
-          <div class="chat-bubble">${data.message}</div>
-        `;
-          chatThread.appendChild(div);
-          chatThread.scrollTop = chatThread.scrollHeight;
+            // Append immediately without refresh
+            const chatThread = document.getElementById("chatThread");
+            const div = document.createElement("div");
+            div.classList.add("seller-msg");
+            div.innerHTML = `
+                <div class="chat-bubble">${data.message}</div>
+            `;
+            chatThread.appendChild(div);
+            chatThread.scrollTop = chatThread.scrollHeight;
 
-          // Update preview + move to top
-          const card = currentChatEl || document.querySelector(`.chats[data-chat-id="${chatId}"]`);
-          if (card) {
-            const preview = card.querySelector(".preview-msg");
-            if (preview) preview.textContent = "You: " + data.message;
-            document.getElementById("chatList").prepend(card);
-          }
+            // Update preview + move to top
+            const card = currentChatEl || document.querySelector(`.chats[data-chat-id="${chatId}"]`);
+            if (card) {
+                const preview = card.querySelector(".preview-msg");
+                if (preview) preview.textContent = "You: " + data.message;
+                document.getElementById("chatList").prepend(card);
+            }
 
-          // Clear message input
-          document.getElementById("chat-message").value = "";
+            // Clear message input
+            textarea.value = "";
+        } else if (data.status === "error") {
+            showNotification(data.message || 'Failed to send message', 'error', 4000);
         }
-      });
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('Network error. Please try again.', 'error', 4000);
+    });
   });
 
   function openChat(element) {
@@ -337,6 +353,7 @@ $is_free = ($plan === 'Free');
 
     const chatData = JSON.parse(element.dataset.chat);
     const chatId = chatData.chat_id;
+    const buyerStatus = chatData.buyer_status || 'Active';
     const basePath = "../";
     const defaultImage = "./images/profile.jpg";
     const imagePath = chatData.image ? basePath + chatData.image.trim() : defaultImage;
@@ -353,6 +370,41 @@ $is_free = ($plan === 'Free');
     document.getElementById('detail-image').src = imagePath || defaultImage;
 
     document.getElementById('chat_id').value = chatId;
+
+    // ✅ CHECK IF BUYER IS INACTIVE
+    const textarea = document.getElementById('chat-message');
+    const submitButton = document.querySelector('#chatForm button[type="submit"]');
+    
+    if (buyerStatus === 'Inactive') {
+        // Disable messaging
+        textarea.disabled = true;
+        textarea.placeholder = "⚠️ This user is unavailable. You cannot send messages.";
+        textarea.style.backgroundColor = "#f5f5f5";
+        textarea.style.color = "#999";
+        textarea.style.cursor = "not-allowed";
+        
+        submitButton.disabled = true;
+        submitButton.style.opacity = "0.5";
+        submitButton.style.cursor = "not-allowed";
+        
+        // Show notification
+        showNotification(
+            `${chatData.firstname} ${chatData.lastname} has deactivated their account. You cannot send messages to this user.`,
+            'warning',
+            6000
+        );
+    } else {
+        // Enable messaging
+        textarea.disabled = false;
+        textarea.placeholder = "Type a message";
+        textarea.style.backgroundColor = "#fafafa";
+        textarea.style.color = "#333";
+        textarea.style.cursor = "text";
+        
+        submitButton.disabled = false;
+        submitButton.style.opacity = "1";
+        submitButton.style.cursor = "pointer";
+    }
 
     // Show the detail panel
     document.getElementById('userDetailPanel').classList.add('active');

@@ -1304,6 +1304,12 @@ function displayCartItems(items) {
     const container = document.getElementById('cartItems');
     if (!container) return;
 
+    //ADD: Check if any items are from inactive sellers
+    //const hasInactiveItems = items.some(item => item.is_seller_inactive === true);
+
+    //ADD Count only AVAILABLE items
+    const availableItemsCount = items.filter(item => item.is_seller_inactive !== true).length;
+
     // NEW: Combined header with Select All and Remove Selected side by side
    let html = `
         <div class="select-all-section" style="
@@ -1318,7 +1324,7 @@ function displayCartItems(items) {
             <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
                 <input type="checkbox" id="selectAllCart" class="select-all-checkbox" 
                     onchange="window.toggleSelectAll()" style="width: 16px; height: 16px;">
-                <span>Select All (${items.length} items)</span>
+                <span>Select All (${availableItemsCount} items)</span>
             </label>
             
             <!-- UPDATED: Icon-only trash button -->
@@ -1348,6 +1354,7 @@ function displayCartItems(items) {
 
     items.forEach(function(item) {
         const isSelected = window.cartData?.selectedItems?.has(item.cart_item_id) || false;
+        const isInactive = item.is_seller_inactive === true; //ADD: Check if seller is inactive
         
         // EXTRACT ONLY COLOR NAME - NO HEX VALUE
         let displayColorName = '';
@@ -1412,13 +1419,28 @@ function displayCartItems(items) {
                                       font-weight: 600;">Bulk -${Math.round(wholesaleDiscount)}%</span>`;
         }
 
+        //ADD: Add "UNAVAILABLE" badge if seller is inactive
+        let unavailableBadge = '';
+        if (isInactive) {
+            unavailableBadge = `
+                <span style="background: #dc3545; color: white; padding: 3px 10px; 
+                             border-radius: 12px; font-size: 11px; font-weight: 700; 
+                             margin-left: 8px; letter-spacing: 0.5px;">
+                    UNAVAILABLE
+                </span>`;
+        }
+
+        //ADD: Add opacity and grayscale for inactive items
+        const itemStyle = isInactive ? 'opacity: 0.6; filter: grayscale(50%);' : '';
+
         html += `
             <div class="cart-item" data-item-id="${item.cart_item_id}" 
                 style="display: flex; padding: 16px; border-bottom: 1px solid #eee; gap: 12px;">
                 <input type="checkbox" class="cart-item-checkbox" 
                     ${isSelected ? 'checked' : ''} 
+                    ${isInactive ? 'disabled' : ''}
                     onchange="window.toggleItemSelection(${item.cart_item_id})"
-                    style="width: 16px; height: 16px; margin-top: 4px;">
+                    style="width: 16px; height: 16px; margin-top: 4px; ${isInactive ? 'cursor: not-allowed;' : ''}"> 
                 <img src="${escapeHtml(item.product_image)}" 
                     alt="${escapeHtml(item.product_name)}" 
                     onerror="this.src='./images/placeholder.jpg'"
@@ -1426,6 +1448,7 @@ function displayCartItems(items) {
                 <div class="cart-item-details" style="flex: 1;">
                     <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px;">
                         ${escapeHtml(item.product_name)}
+                        ${unavailableBadge}
                     </div>
                     <div style="display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
                         <span style="background: #e3f2fd; color: #1976d2; padding: 2px 8px; 
@@ -1439,22 +1462,30 @@ function displayCartItems(items) {
                     </div>
                     ${discountBadges ? `<div style="margin-bottom: 8px;">${discountBadges}</div>` : ''}
                     ${specialRequest}
+                    ${isInactive ? `
+                        <div style="background: #fff3cd; border-left: 3px solid #ffc107; padding: 8px; 
+                                   margin-top: 8px; border-radius: 4px;">
+                            <span style="color: #856404; font-size: 12px; font-weight: 600;">
+                                ⚠️ The seller is currently unavailable
+                            </span>
+                        </div>` : ''}
                     <div style="display: flex; justify-content: space-between; margin-top: 12px;">
                         <div style="display: flex; gap: 8px; background: #f5f5f5; border-radius: 6px; padding: 2px;">
                             <button onclick="window.updateItemQuantity(${item.cart_item_id}, ${item.quantity - 1})"
-                                ${item.quantity <= 1 ? 'disabled' : ''}
+                                ${item.quantity <= 1 || isInactive ? 'disabled' : ''}
                                 style="width: 28px; height: 28px; border: none; 
-                                       background: ${item.quantity <= 1 ? '#ccc' : '#654321'}; 
-                                       color: white; border-radius: 4px; cursor: pointer; font-weight: bold;">−</button>
+                                       background: ${item.quantity <= 1 || isInactive ? '#ccc' : '#654321'}; 
+                                       color: white; border-radius: 4px; cursor: ${item.quantity <= 1 || isInactive ? 'not-allowed' : 'pointer'}; font-weight: bold;">−</button>
                             <input type="number" value="${item.quantity}" min="1" max="${item.stock_available}"
+                                ${isInactive ? 'disabled' : ''}
                                 onchange="window.updateItemQuantity(${item.cart_item_id}, this.value)"
                                 style="width: 60px; height: 32px; text-align: center; border: 1px solid #ddd; 
                                     border-radius: 4px; font-weight: 600;">
                             <button onclick="window.updateItemQuantity(${item.cart_item_id}, ${item.quantity + 1})"
-                                ${item.quantity >= item.stock_available ? 'disabled' : ''}
+                                ${item.quantity >= item.stock_available || isInactive ? 'disabled' : ''}
                                 style="width: 28px; height: 28px; border: none; 
-                                       background: ${item.quantity >= item.stock_available ? '#ccc' : '#654321'}; 
-                                       color: white; border-radius: 4px; cursor: pointer; font-weight: bold;">+</button>
+                                       background: ${item.quantity >= item.stock_available || isInactive ? '#ccc' : '#654321'}; 
+                                       color: white; border-radius: 4px; cursor: ${item.quantity >= item.stock_available || isInactive ? 'not-allowed' : 'pointer'}; font-weight: bold;">+</button>
                         </div>
                         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
                             <div style="font-weight: 700; font-size: 16px; color: #654321;">
@@ -1846,9 +1877,17 @@ function getCartData() {
         // Select all items
         cartData.selectedItems.clear();
         itemCheckboxes.forEach(checkbox => {
-            checkbox.checked = true;
+            //ADD: Skip disabled checkboxes (unavailable items)
+            if (checkbox.disabled) return;
+            
             const itemId = parseInt(checkbox.closest('.cart-item').dataset.itemId);
-            cartData.selectedItems.add(itemId);
+            const item = cartData.items?.find(i => i.cart_item_id === itemId);
+            
+            //ADD: Only select items from active sellers
+            if (item && item.is_seller_inactive !== true) {
+                checkbox.checked = true;
+                cartData.selectedItems.add(itemId);
+            }
         });
     } else {
         // Deselect all items
@@ -1900,9 +1939,17 @@ function getCartData() {
     const selectedIds = window.cartData?.selectedItems ? 
         Array.from(window.cartData.selectedItems) : [];
 
+    //ADD: Check if any selected items are from inactive sellers
+    let hasInactiveItems = false;
+
     if (window.cartData?.items) {
         window.cartData.items.forEach(item => {
             if (selectedIds.includes(item.cart_item_id)) {
+                //ADD: Check seller status
+                if (item.is_seller_inactive === true) {
+                    hasInactiveItems = true;
+                }
+
                 const originalPrice = parseFloat(item.original_price) || parseFloat(item.product_price) || 0;
                 const saleDiscount = parseFloat(item.sale_discount) || 0;
                 const wholesaleDiscount = parseFloat(item.wholesale_discount) || 0;

@@ -95,3 +95,87 @@ ON DELETE SET NULL;
 ALTER TABLE coupon_usage
 ADD COLUMN due_date DATE NULL AFTER used_at,
 ADD COLUMN status ENUM('paid', 'unpaid') NOT NULL DEFAULT 'unpaid' AFTER due_date;
+
+CREATE TABLE IF NOT EXISTS xendit_invoices (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  external_id VARCHAR(255) NOT NULL UNIQUE,
+  invoice_id VARCHAR(255) NOT NULL UNIQUE,
+  checkout_id INT NOT NULL,
+  buyer_id INT NOT NULL,
+  amount DECIMAL(10, 2) NOT NULL,
+  invoice_url TEXT NOT NULL,
+  status VARCHAR(50) DEFAULT 'PENDING',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  INDEX idx_checkout (checkout_id),
+  INDEX idx_buyer (buyer_id),
+  INDEX idx_status (status),
+  INDEX idx_external (external_id),
+
+  CONSTRAINT fk_xi_checkout
+    FOREIGN KEY (checkout_id) REFERENCES `checkout` (`checkout_id`) ON DELETE CASCADE,
+
+  CONSTRAINT fk_xi_buyer
+    FOREIGN KEY (buyer_id) REFERENCES `buyer` (`buyer_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Add indexes for better performance
+CREATE INDEX idx_invoice_id ON xendit_invoices(invoice_id);
+CREATE INDEX idx_created_at ON xendit_invoices(created_at);        
+        
+CREATE TABLE gcash_payment (
+    gcash_payment_id INT AUTO_INCREMENT PRIMARY KEY,
+    checkout_id INT,
+    payment_status ENUM('Pending', 'Paid', 'Expired', 'Failed') DEFAULT 'Pending',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (checkout_id) REFERENCES checkout(checkout_id)
+);
+
+        
+        -- Create payment_transactions table
+CREATE TABLE IF NOT EXISTS payment_transactions (
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id VARCHAR(100) NOT NULL,
+    xendit_invoice_id VARCHAR(255) UNIQUE NOT NULL,
+    invoice_url TEXT NOT NULL,
+    amount DECIMAL(10, 2) NOT NULL,
+    status ENUM('PENDING', 'PAID', 'EXPIRED', 'FAILED') DEFAULT 'PENDING',
+    payment_method VARCHAR(50) NULL,
+    payment_channel VARCHAR(50) NULL,
+    paid_at DATETIME NULL,
+    expiry_date DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_order_id (order_id),
+    INDEX idx_xendit_invoice_id (xendit_invoice_id),
+    INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SHOW CREATE TABLE checkout
+
+SHOW CREATE TABLE buyer;
+
+ALTER TABLE checkout 
+MODIFY buyer_id INT NOT NULL;
+
+ALTER TABLE checkout
+    MODIFY full_name VARCHAR(100) DEFAULT NULL,
+    MODIFY phone_number VARCHAR(20) DEFAULT NULL,
+    MODIFY region VARCHAR(50) DEFAULT NULL,
+    MODIFY province VARCHAR(50) DEFAULT NULL,
+    MODIFY city VARCHAR(50) DEFAULT NULL,
+    MODIFY barangay VARCHAR(50) DEFAULT NULL,
+    MODIFY street_address VARCHAR(255) DEFAULT NULL,
+
+    DROP COLUMN address_label,
+
+    ADD KEY fk_checkout_buyer (buyer_id),
+
+    ADD CONSTRAINT fk_checkout_buyer
+        FOREIGN KEY (buyer_id) REFERENCES buyer(buyer_id)
+        ON DELETE CASCADE;
+
+
