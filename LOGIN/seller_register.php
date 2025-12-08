@@ -37,16 +37,18 @@ unset($_SESSION['errors'], $_SESSION['old']);
         <div class="form-columns">
           <div class="form-column">
             <label for="firstname">First name :</label>
-            <input type="text" id="firstname" name="firstname" value="<?= htmlspecialchars($old['firstname'] ?? '') ?>" required>
+            <input type="text" id="firstname" name="firstname" value="<?= htmlspecialchars($old['firstname'] ?? '') ?>" placeholder="Enter firstname"required>
 
             <label for="lastname">Lastname :</label>
-            <input type="text" id="lastname" name="lastname" value="<?= htmlspecialchars($old['lastname'] ?? '') ?>" required>
+            <input type="text" id="lastname" name="lastname" value="<?= htmlspecialchars($old['lastname'] ?? '') ?>" placeholder="Enter lastname" required>
 
             <label for="middleinitial">M.I :</label>
-            <input type="text" id="middleinitial" name="middleinitial" maxlength="1" value="<?= htmlspecialchars($old['middleinitial'] ?? '') ?>">
+            <input type="text" id="middleinitial" name="middleinitial" maxlength="1" value="<?= htmlspecialchars($old['middleinitial'] ?? '') ?>" placeholder="Enter middle initial (optional)">
 
-            <label for="address">Address :</label>
-            <input type="text" id="address" name="address" value="<?= htmlspecialchars($old['address'] ?? '') ?>" required>
+            <label for="address">
+              Address : <span class="example-text">(e.g., House No., Street, Barangay, City, Province, ZIP Code)</span>
+            </label>
+            <input type="text" id="address" name="address" value="<?= htmlspecialchars($old['address'] ?? '') ?>" placeholder="Enter complete address" required>
 
             <label>Upload file</label>
             <div class="file-upload-wrapper">
@@ -71,13 +73,13 @@ unset($_SESSION['errors'], $_SESSION['old']);
             <input type="file" id="photo" name="photo" accept="image/*">
 
             <label for="contactnumber">Contact No. :</label>
-            <input type="text" id="contactnumber" name="contactnumber" value="<?= htmlspecialchars($old['contactnumber'] ?? '') ?>" required>
+            <input type="text" id="contactnumber" name="contactnumber" value="<?= htmlspecialchars($old['contactnumber'] ?? '') ?>" placeholder="Enter contact number" required>
 
             <label for="username">Username :</label>
-            <input type="text" id="username" name="username" value="<?= htmlspecialchars($old['username'] ?? '') ?>" required>
+            <input type="text" id="username" name="username" value="<?= htmlspecialchars($old['username'] ?? '') ?>" placeholder="Enter email username" required>
 
             <label for="password">Password :</label>
-            <input type="password" id="password" name="password" required>
+            <input type="password" id="password" name="password" placeholder="Enter password" required>
 
             <label for="email">Email Address :</label>
             <input type="text" id="email" name="email" placeholder="Enter email address" required>
