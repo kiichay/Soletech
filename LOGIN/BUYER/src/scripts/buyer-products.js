@@ -4422,7 +4422,7 @@ async function loadLocationCascade(addressData) {
         console.log('✅ Location cascade completed (Region: Central Visayas, Province: Cebu)');
     } catch (error) {
         console.error('❌ Error in location cascade:', error);
-        showToast('Some address fields failed to load', 'warning');
+        // showToast('Some address fields failed to load', 'warning');
     }
 }
 
