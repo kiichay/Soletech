@@ -120,9 +120,11 @@ function renderOrders(status) {
     // Calculate pagination
     const orderEntries = Object.entries(orders);
     const totalOrders = orderEntries.length;
+    const reversedEntries = orderEntries.reverse(); //order show newest first (decrement)
     const startIndex = (currentPage[status] - 1) * ITEMS_PER_PAGE;
     const endIndex = startIndex + ITEMS_PER_PAGE;
-    const ordersToDisplay = orderEntries.slice(startIndex, endIndex);
+    // const ordersToDisplay = orderEntries.slice(startIndex, endIndex);
+    const ordersToDisplay = reversedEntries.slice(startIndex, endIndex);
 
     // Clear container
     container.innerHTML = '';
