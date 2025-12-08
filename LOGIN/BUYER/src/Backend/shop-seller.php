@@ -3,7 +3,7 @@
 
 // Check if buyer is logged in
 if (!isset($_SESSION['user_id'])) {
-    header("Location: /LOGIN/login.php"); // redirect if not logged in
+    header("Location: /LOGIN/login.php");
     exit;
 }
 
@@ -13,11 +13,10 @@ if (isset($_SESSION['user_id'])) {
     $current_buyer_id = $_SESSION['user_id'];
 }
 
-
 // Get seller ID from URL parameter
-$seller_id = isset($_GET['seller_id']) ? (int)$_GET['seller_id'] : 0;
+$seller_id = isset($_GET['seller_id']) ?  (int)$_GET['seller_id'] : 0;
 
-if (!$seller_id) {
+if (! $seller_id) {
     header("Location: buyer-products.php?error=invalid_seller");
     exit;
 }
@@ -33,18 +32,16 @@ try {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
     // Check if buyer exists
-    $stmt = $pdo->prepare("SELECT buyer_id, buyer_username, buyer_email FROM buyer WHERE buyer_id = ?");
+    $stmt = $pdo->prepare("SELECT buyer_id, buyer_username, buyer_email FROM buyer WHERE buyer_id = ? ");
     $stmt->execute([$current_buyer_id]);
     $buyer_info = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$buyer_info) {
-        // Buyer not found, destroy session and redirect
         session_destroy();
-        header("Location: /LOGIN/login.php?error=invalid_session");
+        header("Location: /LOGIN/login.php? error=invalid_session");
         exit;
     }
 
-    // Store buyer info for use in the page
     $buyer_name = $buyer_info['buyer_username'];
     $buyer_email = $buyer_info['buyer_email'];
 
@@ -70,15 +67,15 @@ try {
     }
     
     // Get filters from URL
-    $category = isset($_GET['category']) ? $_GET['category'] : '';
-    $search = isset($_GET['search']) ? trim($_GET['search']) : '';
+    $category = isset($_GET['category']) ?  $_GET['category'] : '';
+    $search = isset($_GET['search']) ?  trim($_GET['search']) : '';
     $sort = isset($_GET['sort']) ? $_GET['sort'] : 'newest';
-    $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+    $page = isset($_GET['page']) ?  max(1, (int)$_GET['page']) : 1;
     $limit = 12;
     $offset = ($page - 1) * $limit;
     
     // ===== BUILD QUERY CONDITIONS =====
-    $conditions = ["i.seller_id = ?", "i.shoe_status = 'Active'"];
+    $conditions = ["i.seller_id = ? ", "i.shoe_status = 'Active'"];
     $params = [$seller_id];
     
     if ($category && $category !== 'all') {
@@ -86,10 +83,21 @@ try {
         $params[] = $category;
     }
     
+    // Include color, material, size, name, and description
     if ($search) {
-        $conditions[] = "(i.shoe_name LIKE ? OR i.shoe_description LIKE ?)";
-        $params[] = "%$search%";
-        $params[] = "%$search%";
+        $conditions[] = "(
+            i.shoe_name LIKE ?  OR 
+            i.shoe_description LIKE ? OR 
+            i.shoe_material LIKE ? OR
+            i.shoe_color LIKE ? OR
+            i. shoe_size LIKE ?
+        )";
+        $searchParam = "%$search%";
+        $params[] = $searchParam; // shoe_name
+        $params[] = $searchParam; // shoe_description
+        $params[] = $searchParam; // shoe_material
+        $params[] = $searchParam; // shoe_color
+        $params[] = $searchParam; // shoe_size
     }
     
     $where_clause = "WHERE " . implode(" AND ", $conditions);
@@ -104,7 +112,7 @@ try {
         default => 'ORDER BY i.shoe_id DESC'
     };
     
-    // ===== GET ALL ACTIVE PRODUCTS (NO FILTERING) =====
+    // ===== GET ALL ACTIVE PRODUCTS =====
     $base_sql = "
         SELECT i.shoe_id,
                i.shoe_name,
@@ -114,14 +122,14 @@ try {
         LEFT JOIN checkout_items ci ON i.shoe_id = ci.product_id
         LEFT JOIN checkout c ON ci.checkout_id = c.checkout_id
         $where_clause
-        GROUP BY i.shoe_id, i.shoe_name, i.shoe_stock
+        GROUP BY i.shoe_id, i.shoe_name, i. shoe_stock
     ";
     
     $base_stmt = $pdo->prepare($base_sql);
     $base_stmt->execute($params);
     $all_items = $base_stmt->fetchAll(PDO::FETCH_ASSOC);
     
-    // ===== NO FILTERING - INCLUDE ALL ITEMS =====
+    // Get all shoe IDs (no filtering)
     $valid_shoe_ids = [];
     foreach ($all_items as $item) {
         $valid_shoe_ids[] = $item['shoe_id'];
@@ -143,12 +151,10 @@ try {
         $products_sql = "
         SELECT i.*,
                CASE 
-                   WHEN i.shoe_sale > 0 THEN i.shoe_price * (1 - i.shoe_sale / 100)
+                   WHEN i. shoe_sale > 0 THEN i.shoe_price * (1 - i.shoe_sale / 100)
                    ELSE i.shoe_price 
                END as final_price,
-
-              DATEDIFF(NOW(), i.created_at) as days_since_created,
-
+               DATEDIFF(NOW(), i.created_at) as days_since_created,
                (SELECT GROUP_CONCAT(
                    CONCAT(wt.min_quantity, '-', wt.max_quantity, ':', wt.wholesale_discount)
                    ORDER BY wt.min_quantity ASC
@@ -163,18 +169,19 @@ try {
                        ELSE 0 
                    END
                ), 0) AS total_sales_quantity,
-               s.SELLER_USERNAME as seller_username,
+               s. SELLER_USERNAME as seller_username,
                s.SELLER_FIRSTNAME as seller_firstname,
                s.SELLER_LASTNAME as seller_lastname,
-               s.SELLER_PROFILEIMAGE as seller_profileimage,
+               s. SELLER_PROFILEIMAGE as seller_profileimage,
                s.SELLER_CONTACTNUMBER as seller_contactnumber,
-               s.SELLER_ADDRESS as seller_address
+               s.SELLER_ADDRESS as seller_address,
+               s.account_status as seller_status
         FROM items i
         LEFT JOIN feedbacks f ON i.shoe_id = f.shoe_id
         LEFT JOIN checkout_items ci ON i.shoe_id = ci.product_id
         LEFT JOIN checkout c ON ci.checkout_id = c.checkout_id
-        LEFT JOIN seller s ON i.seller_id = s.SELLER_ID
-        WHERE i.shoe_id IN ($placeholders)
+        LEFT JOIN seller s ON i.seller_id = s. SELLER_ID
+        WHERE i. shoe_id IN ($placeholders)
         GROUP BY i.shoe_id
         $order_clause
         ";
@@ -194,7 +201,7 @@ try {
     $categories_stmt->execute([$seller_id]);
     $categories = $categories_stmt->fetchAll(PDO::FETCH_COLUMN);
     
-    // Count total products by this seller (ALL active items)
+    // Count total products by this seller
     $total_seller_products_stmt = $pdo->prepare("
         SELECT COUNT(*) 
         FROM items 
@@ -222,7 +229,7 @@ function processImagePath($imagePath) {
         if (strpos($imagePath, './uploads/') === 0) {
             return '../../SellerCodes/' . substr($imagePath, 2);
         } elseif (strpos($imagePath, 'uploads/') === 0) {
-            return '../../SellerCodes/' . $imagePath;
+            return '../../SellerCodes/' .  $imagePath;
         } else {
             return $imagePath;
         }
@@ -265,7 +272,7 @@ function getAllImages($imageJson) {
         foreach ($images as $image) {
             $processedImages[] = processImagePath($image);
         }
-        return !empty($processedImages) ? $processedImages : [$placeholder];
+        return ! empty($processedImages) ? $processedImages : [$placeholder];
     }
     
     return [processImagePath($imageJson)];
@@ -273,8 +280,8 @@ function getAllImages($imageJson) {
 
 function prepareProductData($row) {
     return [
-        'shoe_id' => $row['shoe_id'] ?? '',
-        'shoe_name' => $row['shoe_name'] ?? 'Unknown Product',
+        'shoe_id' => $row['shoe_id'] ??  '',
+        'shoe_name' => $row['shoe_name'] ??  'Unknown Product',
         'shoe_price' => (float)($row['shoe_price'] ?? 0),
         'shoe_sale' => (float)($row['shoe_sale'] ?? 0),
         'shoe_image' => $row['shoe_image'] ?? '[]',
@@ -287,22 +294,19 @@ function prepareProductData($row) {
         'shoe_type' => $row['shoe_type'] ?? '',
         'final_price' => (float)($row['final_price'] ?? $row['shoe_price'] ?? 0),
         'average_rating' => (float)($row['average_rating'] ?? 0),
-
         'total_reviews' => (int)($row['total_reviews'] ?? 0),
-
         'total_sales_quantity' => (int)($row['total_sales_quantity'] ?? 0),
         'wholesale_tiers' => $row['wholesale_tiers'] ?? '',
-
         'created_at' => $row['created_at'] ?? date('Y-m-d H:i:s'),
         'days_since_created' => intval($row['days_since_created'] ?? 999),
-
         'seller_id' => $row['seller_id'] ?? '',
-        'seller_username' => $row['seller_username'] ?? '',
+        'seller_username' => $row['seller_username'] ??  '',
         'seller_firstname' => $row['seller_firstname'] ?? '',
         'seller_lastname' => $row['seller_lastname'] ?? '',
         'seller_profileimage' => $row['seller_profileimage'] ?? '',
         'seller_contactnumber' => $row['seller_contactnumber'] ?? '',
-        'seller_address' => $row['seller_address'] ?? ''
+        'seller_address' => $row['seller_address'] ?? '',
+        'seller_status' => $row['seller_status'] ?? 'Active'
     ];
 }
 
@@ -343,9 +347,6 @@ function formatPriceWithSymbol($price) {
     return '₱' . number_format(round($price), 0, '.', ',');
 }
 
-/**
- * Check if product is new (within last 7 days)
- */
 function isNewProduct($createdAt, $days = 7) {
     if (empty($createdAt)) {
         return false;
