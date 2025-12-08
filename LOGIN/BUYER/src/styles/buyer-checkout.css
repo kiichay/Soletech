@@ -623,15 +623,15 @@ background-color: #9b724c;
     }
 
     .btn-cancel {
-      background: #dc3545;
+      background: #dc3545 !important;
       color: white;
-      box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
+      box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3) !important;
     }
 
     .btn-cancel:hover {
-      background: #c82333;
+      background: #c82333 !important;
       transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(220, 53, 69, 0.4);
+      box-shadow: 0 6px 20px rgba(220, 53, 69, 0.4) !important;
     }
 
     .btn-rate {
