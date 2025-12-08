@@ -3471,15 +3471,17 @@ function fetchReorderRegions() {
 function fetchReorderProvinces(regionCode) {
     return new Promise((resolve, reject) => {
         // Check cache first
-        if (reorderLocationCache.provinces[regionCode]) {
-            populateReorderSelect(document.getElementById('reorderProvince'), 
-                                 reorderLocationCache.provinces[regionCode], 'Select Province');
-            resolve(reorderLocationCache.provinces[regionCode]);
+        if (reorderLocationCache. provinces[regionCode]) {
+            const cachedData = reorderLocationCache.provinces[regionCode];
+            // ✅ Filter to Cebu only
+            const cebuOnly = cachedData.filter(p => p.code === CEBU_PROVINCE_CODE);
+            populateReorderSelect(document.getElementById('reorderProvince'), cebuOnly, 'Cebu Province');
+            resolve(cebuOnly);
             return;
         }
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        const timeoutId = setTimeout(() => controller. abort(), 10000);
 
         fetch(`https://psgc.gitlab.io/api/regions/${regionCode}/provinces/`, {
             signal: controller.signal,
@@ -3492,12 +3494,23 @@ function fetchReorderProvinces(regionCode) {
             return response.json();
         })
         .then(data => {
-            reorderLocationCache.provinces[regionCode] = data; // Cache
-            populateReorderSelect(document.getElementById('reorderProvince'), data, 'Select Province');
+            // ✅ Filter to ONLY Cebu province
+            const cebuOnly = data. filter(province => province.code === CEBU_PROVINCE_CODE);
+            
+            if (cebuOnly.length === 0) {
+                throw new Error('Cebu province not found in API response');
+            }
+            
+            // ✅ Cache only Cebu
+            reorderLocationCache.provinces[regionCode] = cebuOnly;
+            
+            // ✅ Populate with Cebu only
+            populateReorderSelect(document.getElementById('reorderProvince'), cebuOnly, 'Cebu Province');
             populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
             populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
-            console.log('✅ Provinces loaded successfully');
-            resolve(data);
+            
+            console.log('✅ Cebu province loaded and locked');
+            resolve(cebuOnly);
         })
         .catch(error => {
             clearTimeout(timeoutId);
@@ -3512,7 +3525,6 @@ function fetchReorderProvinces(regionCode) {
         });
     });
 }
-
 
 function fetchReorderCities(provinceCode) {
     return new Promise((resolve, reject) => {
