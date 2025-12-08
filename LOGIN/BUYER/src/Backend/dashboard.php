@@ -149,7 +149,7 @@ function buildProductQuery($type, $searchTerm = '') {
     // Add specific filters based on type
     if ($type === 'best_selling') {
         // Only show products that have been sold
-        $sql .= " HAVING total_sales_quantity > 0 ";
+        $sql .= " HAVING total_sales_quantity > 10 ";
         // Sort by most sold first
         $sql .= " ORDER BY total_sales_quantity DESC, s.created_at DESC ";
         $sql .= " LIMIT 100 ";

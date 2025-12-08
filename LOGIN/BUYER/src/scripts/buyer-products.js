@@ -4330,8 +4330,8 @@ function saveAddress() {
         fullName: document.getElementById('fullName')?.value?.trim() || '',
         phoneNumber: document.getElementById('phoneNumber')?.value?.trim() || '',
         region: {
-            code: document.getElementById('region')?.value || '',
-            text: document.getElementById('region')?.options[document.getElementById('region')?.selectedIndex]?.text || ''
+            code: CENTRAL_VISAYAS_CODE,
+            text: 'Central Visayas (Region VII)'
         },
         province: {
             code: document.getElementById('province')?.value || '',
@@ -4379,39 +4379,31 @@ async function loadSavedAddress() {
 
 async function loadLocationCascade(addressData) {
     try {
-        // Make sure regions are loaded first
+        // Make sure regions are loaded first (will auto-select Central Visayas)
         await fetchRegions();
         
-        if (addressData.region && addressData.region.code) {
-            const regionSelect = document.getElementById('region');
-            if (regionSelect) {
-                regionSelect.value = addressData.region.code;
-                await fetchProvinces(addressData.region.code);
+        // If saved address has a different region, ignore it and use Central Visayas
+        if (addressData.province && addressData.province.code) {
+            await fetchProvinces(CENTRAL_VISAYAS_CODE);
+            
+            const provinceSelect = document.getElementById('province');
+            if (provinceSelect) {
+                await new Promise(resolve => setTimeout(resolve, 100));
+                provinceSelect.value = addressData.province.code;
+                await fetchCities(addressData.province.code);
                 
-                if (addressData.province && addressData.province.code) {
-                    const provinceSelect = document.getElementById('province');
-                    if (provinceSelect) {
-                        // Wait a bit for provinces to populate
+                if (addressData.city && addressData.city.code) {
+                    const citySelect = document.getElementById('city');
+                    if (citySelect) {
                         await new Promise(resolve => setTimeout(resolve, 100));
-                        provinceSelect.value = addressData.province.code;
-                        await fetchCities(addressData.province.code);
+                        citySelect.value = addressData.city.code;
+                        await fetchBarangays(addressData.city.code);
                         
-                        if (addressData.city && addressData.city.code) {
-                            const citySelect = document.getElementById('city');
-                            if (citySelect) {
-                                // Wait a bit for cities to populate
+                        if (addressData.barangay && addressData.barangay.code) {
+                            const barangaySelect = document.getElementById('barangay');
+                            if (barangaySelect) {
                                 await new Promise(resolve => setTimeout(resolve, 100));
-                                citySelect.value = addressData.city.code;
-                                await fetchBarangays(addressData.city.code);
-                                
-                                if (addressData.barangay && addressData.barangay.code) {
-                                    const barangaySelect = document.getElementById('barangay');
-                                    if (barangaySelect) {
-                                        // Wait a bit for barangays to populate
-                                        await new Promise(resolve => setTimeout(resolve, 100));
-                                        barangaySelect.value = addressData.barangay.code;
-                                    }
-                                }
+                                barangaySelect.value = addressData.barangay.code;
                             }
                         }
                     }
@@ -4423,14 +4415,28 @@ async function loadLocationCascade(addressData) {
     }
 }
 
+
+const CENTRAL_VISAYAS_CODE = '070000000';
+
 function fetchRegions() {
     return new Promise((resolve, reject) => {
         fetch("https://psgc.gitlab.io/api/regions/")
             .then(response => response.json())
             .then(data => {
+                // Filter to only show Central Visayas
+                const centralVisayas = data.filter(region => region.code === CENTRAL_VISAYAS_CODE);
+                
                 const regionSelect = document.getElementById('region');
-                if (regionSelect) populateSelect(regionSelect, data, 'Select Region');
-                resolve(data);
+                if (regionSelect) {
+                    populateSelect(regionSelect, centralVisayas, 'Central Visayas (Region VII)');
+                    
+                    // Auto-select Central Visayas and load its provinces
+                    if (centralVisayas.length > 0) {
+                        regionSelect.value = CENTRAL_VISAYAS_CODE;
+                        fetchProvinces(CENTRAL_VISAYAS_CODE);
+                    }
+                }
+                resolve(centralVisayas);
             })
             .catch(reject);
     });
@@ -4477,6 +4483,22 @@ function fetchBarangays(cityCode) {
 
 function populateSelect(selectElement, data, placeholder) {
     if (!selectElement) return;
+    
+    // Special handling for Central Visayas - show as selected, not as placeholder
+    if (placeholder === 'Central Visayas (Region VII)' && data && data.length === 1) {
+        selectElement.innerHTML = '';
+        const option = document.createElement('option');
+        option.value = data[0].code;
+        option.textContent = 'Central Visayas (Region VII)';
+        option.selected = true;
+        selectElement.appendChild(option);
+        // Disable region selection since it's fixed
+        selectElement.disabled = true;
+        selectElement.style.backgroundColor = '#f5f5f5';
+        selectElement.style.cursor = 'not-allowed';
+        return;
+    }
+    
     selectElement.innerHTML = `<option value="">${placeholder}</option>`;
     if (data) {
         data.forEach(item => {
@@ -4584,22 +4606,10 @@ function setupCheckoutSystem() {
 }
 
 function setupLocationEventListeners() {
-    const regionSelect = document.getElementById('region');
+    // Region is now fixed to Central Visayas, no need for region change listener
+    
     const provinceSelect = document.getElementById('province');
     const citySelect = document.getElementById('city');
-
-    if (regionSelect) {
-        regionSelect.addEventListener('change', (e) => {
-            const code = e.target.value;
-            if (code) {
-                fetchProvinces(code);
-            } else {
-                populateSelect(document.getElementById('province'), null, 'Select Province');
-                populateSelect(document.getElementById('city'), null, 'Select City');
-                populateSelect(document.getElementById('barangay'), null, 'Select Barangay');
-            }
-        });
-    }
 
     if (provinceSelect) {
         provinceSelect.addEventListener('change', (e) => {

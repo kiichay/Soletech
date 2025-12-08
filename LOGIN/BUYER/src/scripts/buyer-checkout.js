@@ -3229,23 +3229,23 @@ function updateReorderCheckoutTotals(grandSubtotal, totalSaleDiscount, totalBulk
 // SAVE ADDRESS FUNCTIONALITY
 function saveReorderAddress() {
     const addressData = {
-        fullName: document.getElementById('reorderFullName')?.value?.trim() || '',
+        fullName: document.getElementById('reorderFullName')?.value?. trim() || '',
         phoneNumber: document.getElementById('reorderPhoneNumber')?.value?.trim() || '',
         region: {
-            code: document.getElementById('reorderRegion')?.value || '',
-            text: document.getElementById('reorderRegion')?.options[document.getElementById('reorderRegion')?.selectedIndex]?.text || ''
+            code: CENTRAL_VISAYAS_CODE,  // ✅ Always Central Visayas
+            text: 'Central Visayas (Region VII)'
         },
         province: {
             code: document.getElementById('reorderProvince')?.value || '',
             text: document.getElementById('reorderProvince')?.options[document.getElementById('reorderProvince')?.selectedIndex]?.text || ''
         },
         city: {
-            code: document.getElementById('reorderCity')?.value || '',
-            text: document.getElementById('reorderCity')?.options[document.getElementById('reorderCity')?.selectedIndex]?.text || ''
+            code: document. getElementById('reorderCity')?.value || '',
+            text: document. getElementById('reorderCity')?.options[document.getElementById('reorderCity')?.selectedIndex]?.text || ''
         },
         barangay: {
             code: document.getElementById('reorderBarangay')?.value || '',
-            text: document.getElementById('reorderBarangay')?.options[document.getElementById('reorderBarangay')?.selectedIndex]?.text || ''
+            text: document.getElementById('reorderBarangay')?.options[document. getElementById('reorderBarangay')?.selectedIndex]?.text || ''
         },
         streetAddress: document.getElementById('reorderStreetAddress')?.value?.trim() || '',
         savedAt: new Date().toISOString()
@@ -3254,7 +3254,7 @@ function saveReorderAddress() {
     // Save to localStorage
     try {
         localStorage.setItem(REORDER_ADDRESS_KEY, JSON.stringify(addressData));
-        console.log(' Address saved to localStorage');
+        console.log('💾 Address saved to localStorage');
     } catch (error) {
         console.error('❌ Failed to save to localStorage:', error);
     }
@@ -3262,18 +3262,16 @@ function saveReorderAddress() {
     // Backup to cookie (expires in 30 days)
     try {
         const expires = new Date();
-        expires.setTime(expires.getTime() + (30 * 24 * 60 * 60 * 1000));
+        expires. setTime(expires.getTime() + (30 * 24 * 60 * 60 * 1000));
         document.cookie = `${REORDER_ADDRESS_KEY}=${encodeURIComponent(JSON.stringify(addressData))};expires=${expires.toUTCString()};path=/`;
-        console.log(' Address saved to cookie');
+        console.log('🍪 Address saved to cookie');
     } catch (error) {
         console.error('❌ Failed to save to cookie:', error);
     }
 
     showToast('Address saved successfully!', 'success');
-
     return addressData;
 }
-
 
 // LOAD SAVED ADDRESS
 function loadReorderSavedAddress() {
@@ -3334,54 +3332,41 @@ function loadReorderSavedAddress() {
 
 
 // LOAD LOCATION CASCADE
-// IMPROVED LOAD LOCATION CASCADE WITH DELAYS
+// LOAD LOCATION CASCADE - ALWAYS USE CENTRAL VISAYAS
 async function loadReorderLocationCascade(addressData) {
     try {
         console.log('🔄 Loading location cascade...');
         
-        // Wait for regions to load first
+        // ✅ Wait for Central Visayas to load first
         await fetchReorderRegions();
-        
-        // Small delay to ensure DOM updates
         await new Promise(resolve => setTimeout(resolve, 100));
 
-        // Set region and load provinces
-        if (addressData.region && addressData.region.code) {
-            const regionSelect = document.getElementById('reorderRegion');
-            if (regionSelect) {
-                regionSelect.value = addressData.region.code;
+        // ✅ Always use Central Visayas, ignore saved region if different
+        // Load provinces for Central Visayas
+        await fetchReorderProvinces(CENTRAL_VISAYAS_CODE);
+        await new Promise(resolve => setTimeout(resolve, 150));
 
-                // Wait for provinces to load
-                await fetchReorderProvinces(addressData.region.code);
+        // Set province and load cities
+        if (addressData.province && addressData.province.code) {
+            const provinceSelect = document.getElementById('reorderProvince');
+            if (provinceSelect) {
+                provinceSelect.value = addressData. province.code;
+
+                await fetchReorderCities(addressData.province.code);
                 await new Promise(resolve => setTimeout(resolve, 150));
 
-                // Set province and load cities
-                if (addressData.province && addressData.province.code) {
-                    const provinceSelect = document.getElementById('reorderProvince');
-                    if (provinceSelect) {
-                        provinceSelect.value = addressData.province.code;
+                if (addressData.city && addressData.city.code) {
+                    const citySelect = document.getElementById('reorderCity');
+                    if (citySelect) {
+                        citySelect.value = addressData.city.code;
 
-                        // Wait for cities to load
-                        await fetchReorderCities(addressData.province.code);
+                        await fetchReorderBarangays(addressData.city. code);
                         await new Promise(resolve => setTimeout(resolve, 150));
 
-                        // Set city and load barangays
-                        if (addressData.city && addressData.city.code) {
-                            const citySelect = document.getElementById('reorderCity');
-                            if (citySelect) {
-                                citySelect.value = addressData.city.code;
-
-                                // Wait for barangays to load
-                                await fetchReorderBarangays(addressData.city.code);
-                                await new Promise(resolve => setTimeout(resolve, 150));
-
-                                // Set barangay
-                                if (addressData.barangay && addressData.barangay.code) {
-                                    const barangaySelect = document.getElementById('reorderBarangay');
-                                    if (barangaySelect) {
-                                        barangaySelect.value = addressData.barangay.code;
-                                    }
-                                }
+                        if (addressData.barangay && addressData.barangay.code) {
+                            const barangaySelect = document.getElementById('reorderBarangay');
+                            if (barangaySelect) {
+                                barangaySelect.value = addressData.barangay.code;
                             }
                         }
                     }
@@ -3389,31 +3374,24 @@ async function loadReorderLocationCascade(addressData) {
             }
         }
 
-        console.log('✅ Location cascade loaded successfully');
+        console.log('✅ Location cascade loaded (Central Visayas only)');
     } catch (error) {
         console.error('❌ Error loading location cascade:', error);
-        showToast('Some location fields may not have loaded. Please select manually.', 'warning');
+        showToast('Some location fields may not have loaded.  Please select manually.', 'warning');
     }
 }
 
 
+const CENTRAL_VISAYAS_CODE = '070000000';
+
 // FETCH LOCATION DATA
 function fetchReorderRegions() {
     return new Promise((resolve, reject) => {
-        // Return cached data if available
-        if (reorderLocationCache.regions) {
-            populateReorderSelect(document.getElementById('reorderRegion'), 
-                                 reorderLocationCache.regions, 'Select Region');
-            resolve(reorderLocationCache.regions);
-            return;
-        }
-
-        // Create abort controller for timeout
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+        const timeoutId = setTimeout(() => controller. abort(), 10000);
 
         fetch("https://psgc.gitlab.io/api/regions/", {
-            signal: controller.signal,
+            signal: controller. signal,
             mode: 'cors',
             headers: { 'Accept': 'application/json' }
         })
@@ -3423,10 +3401,27 @@ function fetchReorderRegions() {
             return response.json();
         })
         .then(data => {
-            reorderLocationCache.regions = data; // Cache the data
-            populateReorderSelect(document.getElementById('reorderRegion'), data, 'Select Region');
-            console.log('✅ Regions loaded successfully');
-            resolve(data);
+            // ✅ Filter to only show Central Visayas
+            const centralVisayas = data.filter(region => region.code === CENTRAL_VISAYAS_CODE);
+            
+            if (centralVisayas. length === 0) {
+                throw new Error('Central Visayas region not found');
+            }
+            
+            // Cache only Central Visayas
+            reorderLocationCache.regions = centralVisayas;
+            
+            const regionSelect = document.getElementById('reorderRegion');
+            if (regionSelect) {
+                populateReorderSelect(regionSelect, centralVisayas, 'Central Visayas (Region VII)');
+                
+                // ✅ Auto-select Central Visayas and load its provinces
+                regionSelect.value = CENTRAL_VISAYAS_CODE;
+                fetchReorderProvinces(CENTRAL_VISAYAS_CODE);
+            }
+            
+            console.log('✅ Central Visayas loaded and provinces loading');
+            resolve(centralVisayas);
         })
         .catch(error => {
             clearTimeout(timeoutId);
@@ -3434,10 +3429,10 @@ function fetchReorderRegions() {
             
             const regionSelect = document.getElementById('reorderRegion');
             if (regionSelect) {
-                regionSelect.innerHTML = '<option value="">Unable to load regions - Please refresh</option>';
+                regionSelect.innerHTML = '<option value="">Unable to load region - Please refresh</option>';
             }
             
-            showToast('Unable to load location data. Please refresh the page.', 'error');
+            showToast('Unable to load location data. Please refresh the page. ', 'error');
             reject(error);
         });
     });
@@ -3580,17 +3575,34 @@ function fetchReorderBarangays(cityCode) {
 // POPULATE SELECT DROPDOWN
 function populateReorderSelect(selectElement, data, placeholder) {
     if (!selectElement) return;
+    
+    // ✅ Special handling for Central Visayas - show as selected and disabled
+    if (placeholder === 'Central Visayas (Region VII)' && data && data.length > 0) {
+        selectElement.innerHTML = '';
+        const option = document.createElement('option');
+        option.value = data[0].code;
+        option.textContent = 'Central Visayas (Region VII)';
+        option.selected = true;
+        selectElement. appendChild(option);
+        
+        // ✅ Disable region selection since it's fixed to Central Visayas
+        selectElement.disabled = true;
+        selectElement.style.backgroundColor = '#f5f5f5';
+        selectElement.style.cursor = 'not-allowed';
+        return;
+    }
+    
+    // Normal handling for other dropdowns (Province, City, Barangay)
     selectElement.innerHTML = `<option value="">${placeholder}</option>`;
     if (data) {
         data.forEach(item => {
             const option = document.createElement('option');
             option.value = item.code;
-            option.textContent = item.name;
+            option.textContent = item. name;
             selectElement.appendChild(option);
         });
     }
 }
-
 
 // GET ADDRESS FROM COOKIE
 function getAddressCookie(name) {
@@ -3749,23 +3761,10 @@ function isValidPhilippineNumber(phoneNumber) {
 
 // SETUP LOCATION DROPDOWNS
 function setupReorderLocationDropdowns() {
-    // Load regions on page load
+    // ✅ Load Central Visayas on page load
     fetchReorderRegions();
 
-    // Region change event
-    const regionSelect = document.getElementById('reorderRegion');
-    if (regionSelect) {
-        regionSelect.addEventListener('change', (e) => {
-            const code = e.target.value;
-            if (code) {
-                fetchReorderProvinces(code);
-            } else {
-                populateReorderSelect(document.getElementById('reorderProvince'), null, 'Select Province');
-                populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
-                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
-            }
-        });
-    }
+    // ✅ Region is now fixed to Central Visayas, no need for region change listener
 
     // Province change event
     const provinceSelect = document.getElementById('reorderProvince');
@@ -3776,7 +3775,7 @@ function setupReorderLocationDropdowns() {
                 fetchReorderCities(code);
             } else {
                 populateReorderSelect(document.getElementById('reorderCity'), null, 'Select City');
-                populateReorderSelect(document.getElementById('reorderBarangay'), null, 'Select Barangay');
+                populateReorderSelect(document. getElementById('reorderBarangay'), null, 'Select Barangay');
             }
         });
     }

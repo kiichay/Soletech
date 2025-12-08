@@ -40,8 +40,10 @@ unset($_SESSION['errors'], $_SESSION['old']);
             <input type="text" id="contactnumber" name="contactnumber" placeholder="Enter contact no." required
                    value="<?= htmlspecialchars($old['contactnumber'] ?? '') ?>">
             
-            <label for="address">Address :</label>
-            <input type="text" id="address" name="address" placeholder="Enter address" required
+            <label for="address">
+              Address : <span class="example-text">(e.g., House No., Street, Barangay, City, Province, ZIP Code)</span>
+            </label>
+            <input type="text" id="address" name="address" placeholder="Enter complete address" required
                    value="<?= htmlspecialchars($old['address'] ?? '') ?>">
           </div>
 

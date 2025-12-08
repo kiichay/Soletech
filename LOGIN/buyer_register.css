@@ -196,3 +196,10 @@ input#photo-upload[type="file"] {
         gap: 0;
     }
 }
+
+.example-text {
+  padding: 2px 6px;
+  color: #ececec;               /* darker gray text for contrast */
+  font-size: 0.9em;
+}
+
