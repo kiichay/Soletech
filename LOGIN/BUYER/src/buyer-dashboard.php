@@ -390,7 +390,7 @@ if ($latestProductsResult && $latestProductsResult->num_rows > 0) {
                         </div>
 
                         <div class="option-group">
-                            <label class="option-label">SIZE (EU)</label>
+                            <label class="option-label">SIZE</label>
                             <div class="size-options" id="sizeOptions"></div>
                         </div>
 
