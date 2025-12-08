@@ -495,6 +495,62 @@ body::before {
     font-size: 1.2rem;
 }
 
+        .paylater-info-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 12px;
+            margin: 12px 0;
+            border-radius: 4px;
+        }
+        
+        .paylater-info-box.paid {
+            background: #d4edda;
+            border-left-color: #28a745;
+        }
+        
+        .paylater-title {
+            color: #856404;
+            font-weight: 600;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .paylater-info-box.paid .paylater-title {
+            color: #155724;
+        }
+        
+        .paylater-details {
+            color: #856404;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        .paylater-info-box.paid .paylater-details {
+            color: #155724;
+        }
+        
+        .paylater-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        
+        .paylater-badge.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .paylater-badge.paid {
+            background: #d4edda;
+            color: #155724;
+        }
+
+
 @media (max-width: 768px) {
     .container {
         padding: 20px 16px;

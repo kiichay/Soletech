@@ -458,7 +458,6 @@ function formatPayMethodDate(dateString) {
 }
 
 
-
 // Open order details popup
 function openCheckoutModal(orderId) {
     currentOrderId = orderId;
@@ -493,7 +492,7 @@ function openCheckoutModal(orderId) {
                     ${item.product_brand ? `<div class="product-item-details">${item.product_brand}</div>` : ''}
                     <div class="product-item-details">
                         ${item.selected_size ? `Size: ${item.selected_size}` : ''} 
-                        ${item. selected_color ? `Color: ${item.selected_color. split('|')[0]}` : ''}
+                        ${item.selected_color ? `Color: ${item.selected_color.split('|')[0]}` : ''}
                     </div>
                     ${item.general_customization ? `<div class="product-item-details">Customization: ${item.general_customization}</div>` : ''}
                     <div class="product-item-quantity">Qty: ${item.quantity}x</div>
@@ -504,6 +503,23 @@ function openCheckoutModal(orderId) {
     });
 
     modalContent += '</div>';
+
+    // ✅ Check if order uses PayLater (Xendit or Coupon)
+    const isPayLater = orderData.has_paylater === true || orderData.has_paylater === 1;
+    const payLaterType = orderData.paylater_type; // 'xendit' or 'coupon'
+    const payLaterStatus = orderData.paylater_status || 'PENDING';
+
+    const payLaterPending = isPayLater && (
+        payLaterStatus === 'PENDING' ||
+        payLaterStatus === 'pending' ||
+        payLaterStatus === 'UNPAID' ||
+        payLaterStatus === 'unpaid'
+    );
+
+    const payLaterPaid = isPayLater && (
+        payLaterStatus === 'PAID' ||
+        payLaterStatus === 'paid'
+    );
 
     modalContent += `
         <div class="order-summary-section">
@@ -523,9 +539,34 @@ function openCheckoutModal(orderId) {
             ` : ''}
             <div class="product-detail-item">
                 <span class="detail-label">Payment Method:</span>
-                <span class="detail-value">${orderData.payment_method. toUpperCase()}</span>
+                <span class="detail-value">${orderData.payment_method.toUpperCase()}</span>
             </div>
-            ${(orderData.payment_method. toLowerCase() === 'gcash-pickup' || orderData.payment_method.toLowerCase() === 'cash-pickup') ? `
+            
+            ${isPayLater ? `
+                <div class="product-detail-item paylater-info" style="background: ${payLaterPending ? '#fff3cd' : '#d4edda'}; padding: 10px; border-radius: 6px; margin: 8px 0;">
+                    <span class="detail-label" style="font-weight: 600; color: ${payLaterPending ? '#856404' : '#155724'};">
+                        💳 PayLater ${payLaterType === 'coupon' ? '(Coupon)' : '(Xendit)'} Status:
+                    </span>
+                    <span class="detail-value" style="font-weight: 600; color: ${payLaterPending ? '#856404' : '#155724'};">
+                        ${payLaterStatus}
+                    </span>
+                </div>
+                ${payLaterPending ? `
+                    <div class="paylater-warning" style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin: 10px 0; border-radius: 4px;">
+                        <div style="color: #856404; font-weight: 600; margin-bottom: 6px;">⚠️ Action Required</div>
+                        <div style="color: #856404; font-size: 14px; line-height: 1.5;">
+                            You used <strong>PayLater ${payLaterType === 'coupon' ? 'Coupon' : ''}</strong> for this order. 
+                            ${payLaterType === 'coupon'
+                    ? `<br><strong>Due Date:</strong> ${orderData.coupon_due_date ? new Date(orderData.coupon_due_date).toLocaleDateString() : 'Not set'}<br>`
+                    : ''
+                }
+                            Please check your <strong>PayLater Orders</strong> in the dashboard to complete your payment.
+                        </div>
+                    </div>
+                ` : ''}
+            ` : ''}
+            
+            ${(orderData.payment_method.toLowerCase() === 'gcash-pickup' || orderData.payment_method.toLowerCase() === 'cash-pickup') ? `
                 <div class="product-detail-item">
                     <span class="detail-label">Seller Infos:</span>
                     <span class="detail-value">${orderData.pickup_location || 'N/A'}</span>
@@ -570,7 +611,7 @@ function openCheckoutModal(orderId) {
                 `}
                 ${orderData.amount_paid && parseFloat(orderData.amount_paid) > 0 ? `
                     <div class="product-detail-item">
-                        <span class="detail-label">Amound Paid:</span>
+                        <span class="detail-label">Amount Paid ${isPayLater ? '(PayLater)' : ''}:</span>
                         <span class="detail-value" style="color: red">-₱${Math.round(parseFloat(orderData.amount_paid)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                 ` : `
@@ -582,13 +623,13 @@ function openCheckoutModal(orderId) {
                 <div class="product-detail-item">
                     <span class="detail-label">Total Payment:</span>
                     <span class="detail-value" style="color: green; font-weight: medium;">₱${Math.round(
-                            parseFloat(orderData.total) +
-                            (parseFloat(orderData.shipping_fee) || 0) - (parseFloat(orderData.amount_paid) || 0)
-                        ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    parseFloat(orderData.total) +
+                    (parseFloat(orderData.shipping_fee) || 0) - (parseFloat(orderData.amount_paid) || 0)
+                ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
     `;
 
-    if (orderData.status. toLowerCase() === 'cancelled' && orderData.decline_reason) {
+    if (orderData.status.toLowerCase() === 'cancelled' && orderData.decline_reason) {
         modalContent += `
             <div class="product-detail-item decline-reason">
                 <span class="detail-label">Decline Reason:</span>
@@ -612,27 +653,47 @@ function openCheckoutModal(orderId) {
     const status = orderData.status.toLowerCase();
     console.log('Order status:', status);
 
+    // ✅ Modified action buttons to include PayLater warning for pending orders
     if (status === 'pending') {
-        modalActions.innerHTML = '<button class="btn btn-cancel" onclick="cancelOrder()">Cancel Order</button>';
+        if (payLaterPending) {
+            modalActions.innerHTML = `
+                <div class="paylater-pending-actions" style="width: 100%;">
+                    <div class="status-message" style="text-align: center; padding: 12px; background: #fff3cd; color: #856404; border-radius: 8px; font-weight: 600; margin-bottom: 10px;">
+                        ⏳ PayLater Payment Pending - Check Dashboard
+                    </div>
+                    <button class="btn btn-cancel" onclick="cancelOrder()">Cancel Order</button>
+                </div>
+            `;
+        } else {
+            modalActions.innerHTML = '<button class="btn btn-cancel" onclick="cancelOrder()">Cancel Order</button>';
+        }
     } else if (status === 'to receive') {
-        modalActions.innerHTML = '<div class="status-message" style="text-align: center; padding: 12px; background: #dac995ff; color: #856404; border-radius: 8px; font-weight: 600;">⏳ Processing your order...</div>';
+        if (payLaterPending) {
+            modalActions.innerHTML = `
+                <div class="status-message" style="text-align: center; padding: 12px; background: #fff3cd; color: #856404; border-radius: 8px; font-weight: 600;">
+                    💳 Complete PayLater Payment in Dashboard
+                </div>
+            `;
+        } else {
+            modalActions.innerHTML = '<div class="status-message" style="text-align: center; padding: 12px; background: #dac995ff; color: #856404; border-radius: 8px; font-weight: 600;">⏳ Processing your order...</div>';
+        }
     } else if (status === 'completed') {
         modalActions.innerHTML = `
             <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Upload Receipt</button>
             <button class="btn btn-received" onclick="markAsReceived()">Received</button>`;
     } else if (status === 'completed-order') {
         // Check has_feedback properly 
-        const hasFeedback = orderData.has_feedback == 1 || 
-                           orderData.has_feedback === 1 || 
-                           orderData.has_feedback === '1';
-        
+        const hasFeedback = orderData.has_feedback == 1 ||
+            orderData.has_feedback === 1 ||
+            orderData.has_feedback === '1';
+
         console.log('🔍 Order feedback status:', {
             checkout_id: orderData.checkout_id,
             has_feedback: orderData.has_feedback,
             has_feedback_type: typeof orderData.has_feedback,
             hasFeedback: hasFeedback
         });
-        
+
         // Show Edit Rating button if already rated, Rate button if not
         if (hasFeedback) {
             modalActions.innerHTML = `
@@ -646,7 +707,7 @@ function openCheckoutModal(orderId) {
             `;
         }
     } else if (status === 'cancelled' || status === 'cancelled-order') {
-        modalActions. innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
+        modalActions.innerHTML = '<button class="btn btn-reorder" onclick="reorderProduct()">Reorder</button>';
     } else {
         modalActions.innerHTML = '';
         console.warn('Unknown status:', orderData.status);
@@ -655,7 +716,6 @@ function openCheckoutModal(orderId) {
     document.getElementById('orderModal').classList.add('show');
     document.body.style.overflow = 'hidden';
 }
-
 // =====================================================
 // RATING MEDIA UPLOAD FUNCTIONS
 // =====================================================

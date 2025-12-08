@@ -62,13 +62,25 @@ try {
     if ($status === 'toreceive') {
         // Get both "Completed" and "To Receive" status
         $stmt = $conn->prepare("
-            SELECT c.*, 
+			SELECT c.*, 
                    d.shipping_fee, 
                    pt.amount, 
-                   pt.status AS payment_status
+                   pt.status AS payment_status,
+                   xi.status AS paylater_status,
+                   xi.amount AS paylater_amount,
+                   xi.invoice_id AS paylater_invoice_id,
+                   cu.usage_id AS coupon_usage_id,
+                   cu.discount_amount AS coupon_discount,
+                   cu.status AS coupon_payment_status,
+                   cu.due_date AS coupon_due_date,
+                   cp.coupon_type,
+                   cp.coupon_code
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            LEFT JOIN xendit_invoices xi ON xi.checkout_id = c.checkout_id
+            LEFT JOIN coupon_usage cu ON cu.order_id = c.checkout_id
+            LEFT JOIN coupons cp ON cp.coupon_id = cu.coupon_id
             WHERE c.buyer_id = ? AND (c.status = 'Completed' OR c.status = 'To Receive')
             ORDER BY c.created_at DESC
         ");
@@ -76,13 +88,25 @@ try {
     } else if ($status === 'completed') {
         // Get only "Completed-order" status
         $stmt = $conn->prepare("
-            SELECT c.*, 
+			SELECT c.*, 
                    d.shipping_fee, 
                    pt.amount, 
-                   pt.status AS payment_status
+                   pt.status AS payment_status,
+                   xi.status AS paylater_status,
+                   xi.amount AS paylater_amount,
+                   xi.invoice_id AS paylater_invoice_id,
+                   cu.usage_id AS coupon_usage_id,
+                   cu.discount_amount AS coupon_discount,
+                   cu.status AS coupon_payment_status,
+                   cu.due_date AS coupon_due_date,
+                   cp.coupon_type,
+                   cp.coupon_code
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            LEFT JOIN xendit_invoices xi ON xi.checkout_id = c.checkout_id
+            LEFT JOIN coupon_usage cu ON cu.order_id = c.checkout_id
+            LEFT JOIN coupons cp ON cp.coupon_id = cu.coupon_id
             WHERE c.buyer_id = ? AND c.status = 'Completed-order'
             ORDER BY c.created_at DESC
         ");
@@ -90,13 +114,25 @@ try {
     } else if ($status === 'cancelled') {
         // Get "Cancelled" and "Cancelled-Order" status
         $stmt = $conn->prepare("
-            SELECT c.*, 
+			SELECT c.*, 
                    d.shipping_fee, 
                    pt.amount, 
-                   pt.status AS payment_status 
+                   pt.status AS payment_status,
+                   xi.status AS paylater_status,
+                   xi.amount AS paylater_amount,
+                   xi.invoice_id AS paylater_invoice_id,
+                   cu.usage_id AS coupon_usage_id,
+                   cu.discount_amount AS coupon_discount,
+                   cu.status AS coupon_payment_status,
+                   cu.due_date AS coupon_due_date,
+                   cp.coupon_type,
+                   cp.coupon_code
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            LEFT JOIN xendit_invoices xi ON xi.checkout_id = c.checkout_id
+            LEFT JOIN coupon_usage cu ON cu.order_id = c.checkout_id
+            LEFT JOIN coupons cp ON cp.coupon_id = cu.coupon_id
             WHERE c.buyer_id = ? AND (c.status = 'Cancelled' OR c.status = 'Cancelled-Order')
             ORDER BY c.created_at DESC
         ");
@@ -106,13 +142,25 @@ try {
         $db_status = 'Pending';
 
         $stmt = $conn->prepare("
-            SELECT c.*, 
+ 			SELECT c.*, 
                    d.shipping_fee, 
                    pt.amount, 
-                   pt.status AS payment_status
+                   pt.status AS payment_status,
+                   xi.status AS paylater_status,
+                   xi.amount AS paylater_amount,
+                   xi.invoice_id AS paylater_invoice_id,
+                   cu.usage_id AS coupon_usage_id,
+                   cu.discount_amount AS coupon_discount,
+                   cu.status AS coupon_payment_status,
+                   cu.due_date AS coupon_due_date,
+                   cp.coupon_type,
+                   cp.coupon_code
             FROM checkout c 
             LEFT JOIN deliveries d ON d.checkout_id = c.checkout_id
             LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+            LEFT JOIN xendit_invoices xi ON xi.checkout_id = c.checkout_id
+            LEFT JOIN coupon_usage cu ON cu.order_id = c.checkout_id
+            LEFT JOIN coupons cp ON cp.coupon_id = cu.coupon_id
             WHERE c.buyer_id = ? AND c.status = ?
             ORDER BY c.created_at DESC
         ");
@@ -129,8 +177,35 @@ try {
         $shipping_fee = floatval($checkout['shipping_fee'] ?? 0);
         $amount_paid = 0;
 
-        // ✅ FIX: Only get amount if payment exists and is PAID
-        if (!empty($checkout['amount']) && $checkout['payment_status'] === 'PAID') {
+        // ✅ Check if order uses PayLater (Xendit Invoice OR PayLater Coupon)
+        $has_xendit_paylater = !empty($checkout['paylater_invoice_id']);
+        $has_coupon_paylater = !empty($checkout['coupon_usage_id']) &&
+            strtolower($checkout['coupon_type']) === 'pay_later';
+
+        // Combined PayLater flag
+        $has_paylater = $has_xendit_paylater || $has_coupon_paylater;
+
+        // Determine PayLater type and status
+        $paylater_type = null;
+        $paylater_status_display = null;
+
+        if ($has_xendit_paylater) {
+            $paylater_type = 'xendit';
+            $paylater_status_display = $checkout['paylater_status'] ?? 'PENDING';
+        } elseif ($has_coupon_paylater) {
+            $paylater_type = 'coupon';
+            $paylater_status_display = strtoupper($checkout['coupon_payment_status'] ?? 'UNPAID');
+        }
+
+        // ✅ REFACTORED: Prioritize paylater amount based on type
+        if ($has_xendit_paylater && !empty($checkout['paylater_amount']) && strtoupper($checkout['paylater_status']) === 'PAID') {
+            // Use Xendit paylater amount if PAID
+            $amount_paid = floatval($checkout['paylater_amount']);
+        } elseif ($has_coupon_paylater && !empty($checkout['coupon_discount']) && strtolower($checkout['coupon_payment_status']) === 'paid') {
+            // Use coupon discount amount if paid
+            $amount_paid = floatval($checkout['coupon_discount']);
+        } elseif (!empty($checkout['amount']) && strtoupper($checkout['payment_status']) === 'PAID') {
+            // Otherwise use regular payment amount if payment is PAID
             $amount_paid = floatval($checkout['amount']);
         }
 
@@ -199,9 +274,10 @@ try {
             }
         }
 
-        // ✅ FIX: Calculate remaining amount (total - amount_paid)
+        // ✅ Calculate remaining amount (total + shipping_fee - amount_paid)
         $checkout_total = floatval($checkout['total']);
-        $remaining_amount = $checkout_total - $amount_paid;
+        $total_with_shipping = $checkout_total + $shipping_fee;
+        $remaining_amount = $total_with_shipping - $amount_paid;
 
         // Ensure remaining amount doesn't go negative
         if ($remaining_amount < 0) {
@@ -228,12 +304,29 @@ try {
             'pickup_location' => $checkout['pickup_location'],
             'payment_method' => $checkout['payment_method'],
             'payment_status' => $checkout['payment_status'] ?? 'PENDING',
+
+            // ✅ PayLater Information (Unified)
+            'has_paylater' => $has_paylater,
+            'paylater_type' => $paylater_type, // 'xendit' or 'coupon'
+            'paylater_status' => $paylater_status_display,
+
+            // ✅ Xendit-specific data
+            'xendit_paylater_status' => $checkout['paylater_status'] ?? null,
+            'xendit_paylater_amount' => !empty($checkout['paylater_amount']) ? floatval($checkout['paylater_amount']) : null,
+
+            // ✅ Coupon-specific data
+            'coupon_code' => $checkout['coupon_code'] ?? null,
+            'coupon_type' => $checkout['coupon_type'] ?? null,
+            'coupon_discount' => !empty($checkout['coupon_discount']) ? floatval($checkout['coupon_discount']) : null,
+            'coupon_payment_status' => $checkout['coupon_payment_status'] ?? null,
+            'coupon_due_date' => $checkout['coupon_due_date'] ?? null,
+
             'subtotal' => floatval($checkout['subtotal']),
             'total' => $checkout_total,
             'customization_fee' => $total_customization_fee,
             'shipping_fee' => $shipping_fee,
             'amount_paid' => $amount_paid,
-            'remaining_amount' => $remaining_amount, // ✅ NEW: Amount still owed
+            'remaining_amount' => $remaining_amount,
             'status' => $frontend_status,
             'has_feedback' => isset($checkout['has_feedback']) ? (int)$checkout['has_feedback'] : 0,
             'created_at' => $checkout['created_at'],
