@@ -286,9 +286,6 @@ try {
 
         // Frontend status mapping
         $frontend_status = $checkout['status'];
-        if ($checkout['status'] === 'Completed-order') {
-            $frontend_status = 'Completed';
-        }
 
         $orders[$checkout_id] = [
             'checkout_id' => $checkout_id,

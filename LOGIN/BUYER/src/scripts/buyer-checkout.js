@@ -678,10 +678,21 @@ function openCheckoutModal(orderId) {
             modalActions.innerHTML = '<div class="status-message" style="text-align: center; padding: 12px; background: #dac995ff; color: #856404; border-radius: 8px; font-weight: 600;">⏳ Processing your order...</div>';
         }
     } else if (status === 'completed') {
-        modalActions.innerHTML = `
-            <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Upload Receipt</button>
-            <button class="btn btn-received" onclick="markAsReceived()">Received</button>`;
+        // ✅ FIXED: Only show "Received" button for status "Completed"
+        // Don't show upload receipt button if PayLater is pending
+        if (payLaterPending) {
+            modalActions.innerHTML = `
+                <div class="status-message" style="text-align: center; padding: 12px; background: #fff3cd; color: #856404; border-radius: 8px; font-weight: 600; margin-bottom: 10px;">
+                    💳 Complete PayLater Payment Before Confirming Receipt
+                </div>
+                <button class="btn btn-received" onclick="markAsReceived()" disabled style="opacity: 0.5; cursor: not-allowed;">Received</button>`;
+        } else {
+            modalActions.innerHTML = `
+                <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Upload Receipt</button>
+                <button class="btn btn-received" onclick="markAsReceived()">Received</button>`;
+        }
     } else if (status === 'completed-order') {
+        // ✅ FIXED: For "Completed-Order" status, only show Rate/Edit Rating and Reorder buttons
         // Check has_feedback properly 
         const hasFeedback = orderData.has_feedback == 1 ||
             orderData.has_feedback === 1 ||
