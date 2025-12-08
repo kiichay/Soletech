@@ -3300,35 +3300,42 @@ function renderOrderedItems() {
     const container = document.getElementById('orderedItems');
     if (!container) return;
 
-    let itemsToRender = window.checkoutItems || checkoutItems || [];
-    if (!itemsToRender || itemsToRender.length === 0) {
-        container.innerHTML = `<div style="text-align:center;color:#666;padding:20px;"><p>No items selected for checkout</p></div>`;
+    let items = window.checkoutItems || checkoutItems || [];
+    if (!items.length) {
+        container.innerHTML = `<div style="text-align:center;color:#666;padding:20px;">
+            <p>No items selected for checkout</p>
+        </div>`;
         updateCheckoutTotals(0, 0, 0, 0, [], []);
         return;
     }
 
-    let grandSubtotal = 0, totalSaleDiscount = 0, totalBulkDiscount = 0, grandTotal = 0;
-    let discountDetails = [], html = '';
+    let grandSubtotal = 0,
+        totalSaleDiscount = 0,
+        totalBulkDiscount = 0,
+        grandTotal = 0,
+        discountDetails = [],
+        html = '';
 
-    itemsToRender.forEach(item => {
-        const originalPrice = Number(item.original_price) || Number(item.product_price) || 0;
-        const saleDiscount = Number(item.sale_discount) || 0;
-        const wholesaleDiscount = Number(item.wholesale_discount) || 0;
-        const quantity = Number(item.quantity) || 1;
+    items.forEach(item => {
+        const originalPrice = Number(item.original_price || item.product_price || 0);
+        const quantity = Number(item.quantity || 1);
+        const saleDiscount = Number(item.sale_discount || 0);
+        const wholesaleDiscount = Number(item.wholesale_discount || 0);
 
         const subtotal = originalPrice * quantity;
         grandSubtotal += subtotal;
 
-        // Sale & Bulk discounts
+        // Sale discount
         const priceAfterSale = originalPrice * (1 - saleDiscount / 100);
         const saleAmount = (originalPrice - priceAfterSale) * quantity;
         totalSaleDiscount += saleAmount;
 
-        const priceAfterWholesale = priceAfterSale * (1 - wholesaleDiscount / 100);
-        const bulkAmount = (priceAfterSale - priceAfterWholesale) * quantity;
+        // Bulk discount
+        const priceAfterBulk = priceAfterSale * (1 - wholesaleDiscount / 100);
+        const bulkAmount = (priceAfterSale - priceAfterBulk) * quantity;
         totalBulkDiscount += bulkAmount;
 
-        const itemTotal = priceAfterWholesale * quantity;
+        const itemTotal = priceAfterBulk * quantity;
         grandTotal += itemTotal;
 
         if (saleDiscount > 0 || wholesaleDiscount > 0) {
@@ -3341,58 +3348,78 @@ function renderOrderedItems() {
             });
         }
 
-        // Current subtotal for Pay Later validation
-        window.currentSubtotal = grandSubtotal;
-
-        // Extract color name
-        let displayColorName = '';
-        if (item.selected_color && item.selected_color.includes('|')) {
-            displayColorName = item.selected_color.split('|')[0].trim();
-        } else if (item.selected_color === 'Custom Color') {
-            displayColorName = '🎨 Custom Color';
-        } else {
-            displayColorName = item.selected_color || 'No Color';
+        // Extract display color
+        let displayColor = item.selected_color || 'No Color';
+        if (displayColor.includes('|')) {
+            displayColor = displayColor.split('|')[0];
+        } else if (displayColor === 'Custom Color') {
+            displayColor = '🎨 Custom Color';
         }
 
+        // Special Request
         const requestText = item.custom_color_details || item.general_customization || item.special_request || '';
         let specialRequestHtml = '';
         if (requestText) {
             const bgColor = item.is_custom_color ? '#f5e6d3' : '#f9f7f4';
             const label = item.is_custom_color ? '🎨 Custom Color' : 'Special Request';
-            specialRequestHtml = `<div style="font-size:11px;color:#8B4513;margin-top:4px;font-style:italic;background:${bgColor};padding:4px 8px;border-radius:4px;">
-                ${label}: ${escapeHtml(requestText)}
-            </div>`;
+
+            specialRequestHtml = `
+                <div style="font-size:11px;color:#8B4513;margin-top:4px;
+                    font-style:italic;background:${bgColor};
+                    padding:4px 8px;border-radius:4px;">
+                    ${label}: ${escapeHtml(requestText)}
+                </div>`;
         }
 
-        html += `<div style="display:flex;padding:16px;border-bottom:1px solid #e0d0b8;align-items:flex-start;gap:12px;background:#faf8f5;margin-bottom:8px;border-radius:4px;">
-            <img src="${escapeHtml(item.product_image || './images/placeholder.jpg')}" alt="${escapeHtml(item.product_name)}"
-            style="width:70px;height:70px;object-fit:cover;border-radius:8px;border:2px solid #d4a574;" onerror="this.src='./images/placeholder.jpg'">
+        // Item HTML
+        html += `
+        <div style="display:flex;padding:16px;border-bottom:1px solid #e0d0b8;
+            align-items:flex-start;gap:12px;background:#faf8f5;
+            margin-bottom:8px;border-radius:4px;">
+            
+            <img src="${escapeHtml(item.product_image || './images/placeholder.jpg')}"
+                alt="${escapeHtml(item.product_name)}"
+                style="width:70px;height:70px;object-fit:cover;border-radius:8px;border:2px solid #d4a574;"
+                onerror="this.src='./images/placeholder.jpg'">
+
             <div style="flex:1;">
-                <div style="font-weight:600;margin-bottom:6px;color:#5d4037;font-size:14px;">${escapeHtml(item.product_name)}</div>
-                <div style="font-size:11px;color:#8B4513;margin-bottom:4px;">
-                    <span style="background:#d4a574;color:white;padding:2px 6px;border-radius:10px;margin-right:4px;">Size: ${escapeHtml(item.selected_size)}</span>
-                    <span style="background:#8B4513;color:white;padding:2px 6px;border-radius:10px;">${escapeHtml(displayColorName)}</span>
+                <div style="font-weight:600;margin-bottom:6px;color:#5d4037;font-size:14px;">
+                    ${escapeHtml(item.product_name)}
                 </div>
-                <div style="font-size:12px;color:#5d4037;margin-top:6px;"><strong>Quantity:</strong> ${quantity}</div>
+
+                <div style="font-size:11px;color:#8B4513;margin-bottom:4px;">
+                    <span style="background:#d4a574;color:white;padding:2px 6px;border-radius:10px;margin-right:4px;">
+                        Size: ${escapeHtml(item.selected_size)}
+                    </span>
+                    <span style="background:#8B4513;color:white;padding:2px 6px;border-radius:10px;">
+                        ${escapeHtml(displayColor)}
+                    </span>
+                </div>
+
+                <div style="font-size:12px;color:#5d4037;margin-top:6px;">
+                    <strong>Quantity:</strong> ${quantity}
+                </div>
+
                 ${specialRequestHtml}
             </div>
-            <div style="font-weight:700;font-size:16px;color:#8B4513;text-align:right;">₱${Math.round(originalPrice).toLocaleString()}</div>
+
+            <div style="font-weight:700;font-size:16px;color:#8B4513;text-align:right;">
+                ₱${Math.round(originalPrice).toLocaleString()}
+            </div>
         </div>`;
     });
 
     container.innerHTML = html;
 
-    // -------------------------------
     // Apply coupons
-    // -------------------------------
     let couponDiscounts = [];
     let totalCouponAmount = 0;
 
     if (window.appliedCoupons?.length) {
         window.appliedCoupons.forEach(coupon => {
-            let amount = 0;
-            if (coupon.type === 'percent') amount = grandTotal * (coupon.value / 100);
-            else amount = coupon.value;
+            let amount = coupon.type === 'percent'
+                ? grandTotal * (coupon.value / 100)
+                : coupon.value;
 
             amount = Math.min(amount, grandTotal);
             totalCouponAmount += amount;
@@ -3404,21 +3431,59 @@ function renderOrderedItems() {
                 isPayLater: coupon.isPayLater
             });
         });
+
         grandTotal -= totalCouponAmount;
     }
 
-    // Validate Pay Later eligibility dynamically
+    // Validate Pay Later
     validatePayLaterEligibility(grandSubtotal);
 
-    // Round totals
+    // Round values
     grandSubtotal = round2(grandSubtotal);
     totalSaleDiscount = round2(totalSaleDiscount);
     totalBulkDiscount = round2(totalBulkDiscount);
     grandTotal = round2(grandTotal);
 
-    // Update totals UI
-    updateCheckoutTotals(grandSubtotal, totalSaleDiscount, totalBulkDiscount, grandTotal, discountDetails, couponDiscounts);
+    updateCheckoutTotals(
+        grandSubtotal,
+        totalSaleDiscount,
+        totalBulkDiscount,
+        grandTotal,
+        discountDetails,
+        couponDiscounts
+    );
+
+    // 🔥 NEW: show note if delivery is selected
+    showDeliveryNote();
 }
+
+
+function showDeliveryNote() {
+    const noteContainer = document.getElementById('deliveryNote');
+    if (!noteContainer) return;
+
+    const paymentMethod = document.getElementById('paymentMethod')?.value || "";
+
+    const isDelivery = paymentMethod.includes("delivery");
+
+    if (isDelivery) {
+        noteContainer.innerHTML = `
+            <div style="
+                margin-top:10px;
+                padding:10px;
+                background:#fff7e6;
+                color:#8B4513;
+                border-left:4px solid #d4a574;
+                border-radius:4px;
+                font-size:13px;
+            ">
+                📌 <strong>Note:</strong> Shipping fee will be based on <strong>Maxim delivery rates</strong>.
+            </div>`;
+    } else {
+        noteContainer.innerHTML = "";
+    }
+}
+window.showDeliveryNote = showDeliveryNote;
 
 window.updateCheckoutTotals = updateCheckoutTotals;
 function updateCheckoutTotals(subtotal, saleDiscountTotal, bulkDiscountTotal, finalTotal, discountDetails = [], couponDiscounts = []) {

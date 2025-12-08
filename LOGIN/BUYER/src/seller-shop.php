@@ -599,12 +599,13 @@ if (!empty($products)) {
             <hr>
 
             <!-- Payment & Delivery Method -->
+             <div id="deliveryNote"></div>
             <div class="checkout-section">
                 <h3>Payment & Delivery Method</h3>
                 <div class="form-row" style="grid-template-columns: 1fr;">
                     <div class="form-field">
                         <label for="paymentMethod">Select Payment and Delivery Option</label>
-                        <select id="paymentMethod" name="payment_method" required onchange="toggleAddressSection()">
+                        <select id="paymentMethod" name="payment_method" required onchange="toggleAddressSection(); showDeliveryNote();">
                             <option value="">Select Payment Method</option>
                             <option value="gcash-delivery">GCash - Delivery</option>
                             <option value="gcash-pickup">GCash - Pick-up</option>

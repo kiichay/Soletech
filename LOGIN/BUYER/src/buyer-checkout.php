@@ -420,12 +420,13 @@ include './sidebar.php';
       <hr>
 
       <!-- Payment & Delivery Method -->
+      <div id="deliveryNote"></div>
       <div class="reorder-checkout-section">
         <h3>Payment & Delivery Method</h3>
         <div class="form-row" style="grid-template-columns: 1fr;">
           <div class="form-field">
             <label for="reorderPaymentMethod">Select Payment and Delivery Option</label>
-            <select id="reorderPaymentMethod" name="payment_method" required onchange="toggleReorderAddressSection()">
+            <select id="reorderPaymentMethod" name="payment_method" required onchange="toggleReorderAddressSection(); showDeliveryNote();">
               <option value="">Select Payment Method</option>
               <option value="gcash-delivery">GCash - Delivery</option>
               <option value="gcash-pickup">GCash - Pick-up</option>

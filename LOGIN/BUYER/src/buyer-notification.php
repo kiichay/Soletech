@@ -191,7 +191,7 @@ try {
             //     $reason = " Reason: " . $order['cancel_reason'];
             // }
             $reason = " Reason: " . $order['decline_reason'];
-            $message = "We're sorry, but your order has been cancelled" . $reason . ". If you have any questions, please contact support.";
+            $message = "We're sorry, but your order has been cancelled" . $reason . ". If you have any questions, please contact seller.";
             $insertStmt = $pdo->prepare("
                 INSERT INTO buyer_notifications 
                 (buyer_id, checkout_id, notif_message, notif_type, notif_status, created_at) 

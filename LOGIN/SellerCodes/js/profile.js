@@ -342,15 +342,73 @@ function handleProfileImageChange(event) {
         console.log('Image upload result:', result);
         
         if (result.success) {
-            // Update image displays
-            const timestamp = Date.now();
-            const imgLarge = document.getElementById('profileImageLarge');
-            if (imgLarge) imgLarge.src = result.image_path + '?t=' + timestamp;
-            
-            const imgSmall = document.querySelector('.profile-img');
-            if (imgSmall) imgSmall.src = result.image_path + '?t=' + timestamp;
-            
             showNotification('Profile image updated successfully!', 'success');
+            
+            // Wait a moment then reload profile data from server
+            setTimeout(() => {
+                console.log('Fetching updated profile data...');
+                
+                // Fetch the latest profile data which will update the session
+                fetch('get_profile.php')
+                    .then(response => response.json())
+                    .then(profileResult => {
+                        if (profileResult.success) {
+                            const timestamp = Date.now();
+                            const newImagePath = profileResult.data.seller_profileImage + '?t=' + timestamp;
+                            
+                            console.log('New profile image path:', newImagePath);
+                            
+                            // Update ALL profile images on the page
+                            let updatedCount = 0;
+                            
+                            document.querySelectorAll('img').forEach(img => {
+                                const src = img.src || '';
+                                const alt = img.alt || '';
+                                const className = img.className || '';
+                                const id = img.id || '';
+                                
+                                // Check if it's likely a profile image
+                                const isProfileImage = 
+                                    src.includes('uploads/profile_') ||
+                                    src.includes('seller_profileImage') ||
+                                    src.includes('images/profile') ||
+                                    className.toLowerCase().includes('profile') ||
+                                    alt.toLowerCase().includes('profile') ||
+                                    id.toLowerCase().includes('profile');
+                                
+                                if (isProfileImage) {
+                                    img.src = newImagePath;
+                                    updatedCount++;
+                                    console.log('✓ Updated profile image:', {
+                                        id: id || '(no id)',
+                                        class: className || '(no class)',
+                                        alt: alt || '(no alt)'
+                                    });
+                                }
+                            });
+                            
+                            console.log(`Total profile images updated: ${updatedCount}`);
+                            
+                            // Also update the modal image specifically
+                            const imgLarge = document.getElementById('profileImageLarge');
+                            if (imgLarge) {
+                                imgLarge.src = newImagePath;
+                                console.log('✓ Updated large modal image');
+                            }
+                            
+                            // Reload profile data display
+                            if (typeof loadProfileData === 'function') {
+                                loadProfileData();
+                            }
+                        } else {
+                            console.error('Failed to fetch updated profile:', profileResult.error);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error fetching profile:', error);
+                    });
+            }, 500); // Small delay to ensure database is updated
+            
         } else {
             showNotification(result.error || 'Failed to upload image', 'error');
         }

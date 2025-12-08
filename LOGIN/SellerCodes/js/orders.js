@@ -733,6 +733,21 @@ function renderOrderModal(order) {
 
     modalContent += `</div></div>`;
 
+    //Show reminder note if fees have been set
+    modalContent += `
+        <div class="order-summary">`;
+
+    if ((customizationFee > 0 || shippingFee > 0) && !isCancelled) {
+        modalContent += `
+            <div class="fee-reminder-note" style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin-bottom: 15px; border-radius: 5px;">
+                <i class="fas fa-exclamation-triangle" style="color: #856404; margin-right: 8px;"></i>
+                <span style="color: #856404; font-size: 13px; font-weight: 500;">
+                    Remember to message the buyer about the additional fees before accepting the order.
+                </span>
+            </div>
+        `;
+    }
+    
     // ✅ Order Summary with Payment Deduction (for all non-cancelled orders)
     modalContent += `
         <div class="order-summary">
@@ -780,25 +795,27 @@ function renderOrderModal(order) {
     // ✅ REFACTORED: Show payment deduction - subtotal for Pay Later when paid
     if (!isCancelled && isPaid && amountPaid > 0) {
         const remainingBalance = Math.max(0, totalBeforePayment - amountPaid);
-
         modalContent += `
             <div class="summary-row total-row">
                 <span class="summary-label">Total:</span>
                 <span class="summary-value">₱${totalBeforePayment.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-            </div>
-            <div class="summary-row payment-row" style="color: #28a745; border-top: 1px dashed #ddd; padding-top: 10px; margin-top: 5px;">
+            </div>`;
+                    if(status !== 'completed-order')
+            {
+           modalContent += `<div class="summary-row payment-row" style="color: #28a745; border-top: 1px dashed #ddd; padding-top: 10px; margin-top: 5px;">
                 <span class="summary-label">
                     <i class="fas fa-check-circle"></i> Amount Paid${hasPayLater && isPayLaterPaid ? ' (Pay Later)' : ''}:
                 </span>
                 <span class="summary-value">-₱${amountPaid.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
             </div>
+            
             <div class="summary-row balance-row" style="background: #f8f9fa; padding: 10px; border-radius: 5px; font-weight: bold; font-size: 1.1em;">
                 <span class="summary-label">Remaining Balance:</span>
                 <span class="summary-value" style="color: ${remainingBalance === 0 ? '#28a745' : '#dc3545'};">
                     ₱${remainingBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </span>
             </div>
-        `;
+        `;}
     } else {
         modalContent += `
             <div class="summary-row total-row">
@@ -841,24 +858,25 @@ function renderOrderModal(order) {
                 </button>
             `;
         }
-    } else if (status === 'completed-order') {
-        if (order.receipt_image && order.receipt_image.trim() !== '') {
-            actionButtons = `
-                <button class="btn btn-primary" onclick="viewReceipt('${order.checkout_id}')">
-                    <i class="fas fa-receipt"></i> View Receipt
-                </button>
-            `;
-        } else {
-            actionButtons = `
-                <button class="btn btn-secondary" disabled style="opacity: 0.6;">
-                    <i class="fas fa-receipt"></i> No Receipt Uploaded
-                </button>
-            `;
-        }
+    // } else if (status === 'completed-order') {
+    //     if (order.receipt_image && order.receipt_image.trim() !== '') {
+    //         actionButtons = `
+    //             <button class="btn btn-primary" onclick="viewReceipt('${order.checkout_id}')">
+    //                 <i class="fas fa-receipt"></i> View Receipt
+    //             </button>
+    //         `;
+    //     } 
+        // else {
+        //     actionButtons = `
+        //         <button class="btn btn-secondary" disabled style="opacity: 0.6;">
+        //             <i class="fas fa-receipt"></i> No Receipt Uploaded
+        //         </button>
+        //     `;
+        // }
     } else if (status === 'to receive') {
         actionButtons = `
             <button class="btn btn-primary" onclick="updateOrderStatus('${order.checkout_id}', 'complete')">
-                <i class="fas fa-check-double"></i> Complete Order
+                <i class="fas fa-check-double"></i> Complete Processing
             </button>
         `;
     }
@@ -866,6 +884,7 @@ function renderOrderModal(order) {
     actionButtons += `<button class="btn btn-secondary" onclick="closeOrderModal()">Close</button>`;
     modalActions.innerHTML = actionButtons;
 }
+
 // Show decline reason modal
 function showDeclineModal(checkoutId) {
     currentDeclineOrderId = checkoutId;
