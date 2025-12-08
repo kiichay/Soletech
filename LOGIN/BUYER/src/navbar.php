@@ -456,7 +456,7 @@ $pendingPaymentsCount = count($pendingPayments);
             <i class="fas fa-eye"></i>
           </button>
         </div>
-        <small class="form-hint">Password must be at least 8 characters</small>
+        <small class="form-hint">Password must be at least 8 characters and one special character</small>
       </div>
 
       <div class="form-field">
