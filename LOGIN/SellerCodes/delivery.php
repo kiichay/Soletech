@@ -98,65 +98,56 @@ if (in_array($status, ['Pending', 'In Transit', 'Delivered'])) {
 
     // ✅ UPDATED SQL: Added Pay Later coupon check and paylater_status
     $sql = "SELECT 
-                d.delivery_id,
-
-                -- Items summary
-                GROUP_CONCAT(
-                    CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity)
-                    SEPARATOR ', '
-                ) AS items_summary,
-
-                SUM(ci.quantity) AS item_quantity,
-
-                c.checkout_id,
-                MAX(c.paymethod_date) AS delivery_date,
-                MAX(c.payment_method) AS payment,
-                MAX(c.full_name) AS buyer,
-
-                MAX(c.total) AS original_total,
-                MAX(c.subtotal) AS subtotal,
-                MAX(d.delivery_status) AS delivery_status,
-                MAX(d.shipping_fee) AS shipping_fee,
-                MAX(d.driver_name) AS driver_name,
-
-                COALESCE(MAX(pt.amount), 0) AS payment_amount,
-                MAX(xi.status) AS paylater_status,
-
-                -- Detect Pay Later amount (equals subtotal)
-                (
-                    SELECT 
-                        CASE WHEN COUNT(*) > 0 THEN MAX(c2.subtotal) ELSE 0 END
-                    FROM coupon_usage cu
-                    INNER JOIN coupons co ON cu.coupon_id = co.coupon_id
-                    INNER JOIN checkout c2 ON cu.order_id = c2.checkout_id
-                    WHERE cu.order_id = c.checkout_id 
-                    AND co.coupon_type = 'pay_later'
-                ) AS paylater_amount,
-
-                -- FINAL TOTAL PRICE (Total + Shipping - Pay Later or Payment)
-                ROUND(
-                    (MAX(c.total) + MAX(d.shipping_fee)) 
-                    -
-                    CASE 
-                        -- If Pay Later is fully paid
-                        WHEN MAX(xi.status) IN ('paid','paylater-paid','settled','completed','success')
-                        THEN (
-                            SELECT MAX(c2.subtotal)
-                            FROM coupon_usage cu
-                            INNER JOIN coupons co ON cu.coupon_id = co.coupon_id
-                            INNER JOIN checkout c2 ON cu.order_id = c2.checkout_id
-                            WHERE cu.order_id = c.checkout_id 
-                            AND co.coupon_type = 'pay_later'
-                        )
-                        ELSE COALESCE(MAX(pt.amount), 0)
-                    END
-                , 2) AS total_price
-
-            FROM deliveries d
-            JOIN checkout c ON c.checkout_id = d.checkout_id
-            JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
-            LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
-            LEFT JOIN xendit_invoices xi ON xi.checkout_id = c.checkout_id
+    d.delivery_id,
+    -- Items summary
+    GROUP_CONCAT(
+        CONCAT(ci.product_name, ' (', ci.selected_size, ', ', ci.selected_color, ') x', ci.quantity)
+        SEPARATOR ', '
+    ) AS items_summary,
+    SUM(ci.quantity) AS item_quantity,
+    c.checkout_id,
+    MAX(c.paymethod_date) AS delivery_date,
+    MAX(c.payment_method) AS payment,
+    MAX(c.full_name) AS buyer,
+    MAX(c.total) AS original_total,
+    MAX(c.subtotal) AS subtotal,
+    MAX(d.delivery_status) AS delivery_status,
+    MAX(d.shipping_fee) AS shipping_fee,
+    MAX(d.driver_name) AS driver_name,
+    COALESCE(MAX(pt.amount), 0) AS payment_amount,
+    MAX(xi.status) AS paylater_status,
+    -- Detect Pay Later amount (equals subtotal)
+    COALESCE((
+        SELECT MAX(c2.subtotal)
+        FROM coupon_usage cu
+        INNER JOIN coupons co ON cu.coupon_id = co.coupon_id
+        INNER JOIN checkout c2 ON cu.order_id = c2.checkout_id
+        WHERE cu.order_id = c.checkout_id 
+        AND co.coupon_type = 'pay_later'
+    ), 0) AS paylater_amount,
+    -- FINAL TOTAL PRICE (Total + Shipping - Pay Later or Payment)
+    ROUND(
+        (COALESCE(MAX(c.total), 0) + COALESCE(MAX(d.shipping_fee), 0)) 
+        -
+        CASE 
+            -- If Pay Later is fully paid
+            WHEN MAX(xi.status) IN ('paid','paylater-paid','settled','completed','success')
+            THEN COALESCE((
+                SELECT MAX(c2.subtotal)
+                FROM coupon_usage cu
+                INNER JOIN coupons co ON cu.coupon_id = co.coupon_id
+                INNER JOIN checkout c2 ON cu.order_id = c2.checkout_id
+                WHERE cu.order_id = c.checkout_id 
+                AND co.coupon_type = 'pay_later'
+            ), 0)
+            ELSE COALESCE(MAX(pt.amount), 0)
+        END
+    , 2) AS total_price
+FROM deliveries d
+JOIN checkout c ON c.checkout_id = d.checkout_id
+JOIN checkout_items ci ON ci.checkout_id = c.checkout_id
+LEFT JOIN payment_transactions pt ON pt.order_id = c.checkout_id
+LEFT JOIN xendit_invoices xi ON xi.checkout_id = c.checkout_id
             WHERE d.delivery_status = ?
               AND d.seller_id = ?
               AND c.payment_method IN ($placeholders)

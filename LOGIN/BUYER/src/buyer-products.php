@@ -426,93 +426,95 @@ if ($result && $result->num_rows > 0) {
 
     <!-- Checkout Button (to open modal) -->
 
-    <!-- Checkout Modal -->
-    <div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
-        <div class="checkout-modal-container">
-            <span class="checkout-modal-close" onclick="closeCheckoutModal()">&times;</span>
-            <h2>Checkout</h2>
-            <hr>
+        <!-- CHECKOUT MODAL -->
+        <div id="checkoutModal" class="checkout-modal-overlay" style="display: none;">
+            <div class="checkout-modal-container">
+                <span class="checkout-modal-close" onclick="closeCheckoutModal()">&times;</span>
+                <h2>Checkout</h2>
+                <hr>
 
-            <!-- Address Form -->
-            <form id="addressForm" class="checkout-section">
-                <h3>Delivery Address</h3>
-                <div class="form-row">
-                    <input type="text" id="fullName" placeholder="Full Name">
-                    <input type="tel" id="phoneNumber" placeholder="Phone Number">
-                    <input type="hidden" id="email" value="<?php $buyer_email;?>">
-                </div>
-                <div class="form-row">
-                    <select name="region" id="region" required>
-                        <option value="">Select Region</option>
-                    </select>
-                    <select name="province" id="province" required>
-                        <option value="">Select Province</option>
-                    </select>
-                    <select name="city" id="city" required>
-                        <option value="">Select City</option>
-                    </select>
-                </div>
-                <div class="form-row">
-                    <select name="barangay" id="barangay" required>
-                        <option value="">Select Barangay</option>
-                    </select>
-                    <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
-                </div>
-                <div class="form-actions">
-                    <button type="submit" class="btn-submit">Save Address</button>
-                </div>
-            </form>
-            <hr>
-
-            <!-- Products Ordered -->
-            <div class="checkout-section" id="productsOrdered">
-                <h3>Products Ordered</h3>
-                <div id="orderedItems"></div>
-            </div>
-            <hr>
-
-            <!-- Payment & Delivery Method -->
-            <div class="checkout-section">
-                <h3>Payment & Delivery Method</h3>
-                <div class="form-row" style="grid-template-columns: 1fr;">
-                    <div class="form-field">
-                        <label for="paymentMethod">Select Payment and Delivery Option</label>
-                        <select id="paymentMethod" name="payment_method" required onchange="toggleAddressSection()">
-                            <option value="">Select Payment Method</option>
-                            <option value="gcash-delivery">GCash - Delivery</option>
-                            <option value="gcash-pickup">GCash - Pick-up</option>
-                            <option value="cash-delivery">Cash - Delivery</option>
-                            <option value="cash-pickup">Cash - Pick-up</option>
+                <form id="addressForm" class="checkout-section">
+                    <h3>Delivery Address</h3>
+                    <div class="form-row">
+                        <input type="text" id="fullName" placeholder="Full Name">
+                        <input type="tel" id="phoneNumber" placeholder="Phone Number">
+                    </div>
+                    <div class="form-row">
+                        <select name="region" id="region" required>
+                            <option value="">Select Region</option>
+                        </select>
+                        <select name="province" id="province" required>
+                            <option value="">Select Province</option>
+                        </select>
+                        <select name="city" id="city" required>
+                            <option value="">Select City</option>
                         </select>
                     </div>
-                </div>
-            </div>
-            <hr>
-
-            <!-- Coupon Discount -->
-            <div class="checkout-section">
-                <h3>Coupons</h3>
-                <div class="coupon-row" style="grid-template-columns: 1fr;">
-                    <div class="coupon-field">
-                        <label for="Coupon">Select Coupon Discount</label>
-                        <select id="Coupon" name="coupons">
-                            <option value="">Select a coupon...</option>
+                    <div class="form-row">
+                        <select name="barangay" id="barangay" required>
+                            <option value="">Select Barangay</option>
                         </select>
+                        <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required>
+                    </div>
+                    <!-- <input type="text" name="street_address" placeholder="Street Name, Building, House No. (or Purok)" required> -->
+                    <!-- <div class="address-label">
+                    <label>Label As:</label>
+                    <input type="radio" name="address_label" value="Home" checked> Home
+                    <input type="radio" name="address_label" value="Work"> Work
+                </div> -->
+                    <div class="form-actions">
+                        <button type="submit" class="btn-submit">Save Address</button>
+                    </div>
+                </form>
+                <hr>
+
+                <div class="checkout-section" id="productsOrdered">
+                    <h3>Products Ordered</h3>
+                    <div id="orderedItems"></div>
+                </div>
+                <hr>
+                
+                <div id="deliveryNote"></div>
+                <div class="checkout-section">
+                    <h3>Payment & Delivery Method</h3>
+                    <div class="form-row" style="grid-template-columns: 1fr;">
+                        <div class="form-field">
+                            <label for="paymentMethod">Select Payment and Delivery Option</label>
+                           <select id="paymentMethod" name="payment_method" required onchange="toggleAddressSection(); showDeliveryNote();">
+                                <option value="">Select Payment Method</option>
+                                <option value="gcash-delivery">GCash - Delivery</option>
+                                <option value="gcash-pickup">GCash - Pick-up</option>
+                                <option value="cash-delivery">Cash - Delivery</option>
+                                <option value="cash-pickup">Cash - Pick-up</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <hr>
+                <hr>
 
-            <!-- Order Summary -->
-            <div class="checkout-section">
-                <h3>Order Summary</h3>
-                <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
-                <div id="discountBreakdown" style="display: none;"></div>
-                <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
-                <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
+                <!-- Coupon Discount -->
+                <div class="checkout-section">
+                    <h3>Coupon Discount</h3>
+                    <div class="coupon-row" style="grid-template-columns: 1fr;">
+                        <div class="coupon-field">
+                            <label for="Coupon">Select Coupon Discount</label>
+                            <select id="Coupon" name="coupons">
+                                <option value="">Select a coupon...</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <hr>
+
+                <div class="checkout-section">
+                    <h3>Order Summary</h3>
+                    <div class="summary-row"><span>Subtotal:</span><span id="checkoutSubtotal">₱0.00</span></div>
+                    <div id="discountBreakdown" style="display: none;"></div>
+                    <div class="summary-row total"><span>Total:</span><span id="checkoutTotal">₱0.00</span></div>
+                    <button id="btnPlaceOrder" class="btn-placeorder" onclick="placeOrder()">Place Order</button>
+                </div>
             </div>
         </div>
-    </div>
 
     <script src="./scripts/buyer-products.js"></script>
 

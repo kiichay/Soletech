@@ -681,14 +681,15 @@ function openCheckoutModal(orderId) {
         // ✅ FIXED: Only show "Received" button for status "Completed"
         // Don't show upload receipt button if PayLater is pending
         if (payLaterPending) {
-            modalActions.innerHTML = `
-                <div class="status-message" style="text-align: center; padding: 12px; background: #fff3cd; color: #856404; border-radius: 8px; font-weight: 600; margin-bottom: 10px;">
-                    💳 Complete PayLater Payment Before Confirming Receipt
-                </div>
-                <button class="btn btn-received" onclick="markAsReceived()" disabled style="opacity: 0.5; cursor: not-allowed;">Received</button>`;
+            modalActions.innerHTML = 
+                // <div class="status-message" style="text-align: center; padding: 12px; background: #fff3cd; color: #856404; border-radius: 8px; font-weight: 600; margin-bottom: 10px;">
+                //     💳 Complete PayLater Payment Before Confirming Receipt
+                // </div>
+                 `<button class="btn btn-received" onclick="markAsReceived()" disabled style="opacity: 0.5; cursor: not-allowed;">Received</button>`;
         } else {
-            modalActions.innerHTML = `
-                <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Upload Receipt</button>
+            modalActions.innerHTML = 
+            // <button class="btn btn-receipt" style="background: #3f495fff; color: #f1edecff;" onclick="payReceipt()">Upload Receipt</button>
+            `
                 <button class="btn btn-received" onclick="markAsReceived()">Received</button>`;
         }
     } else if (status === 'completed-order') {
@@ -1699,6 +1700,34 @@ window.reorderProduct = async function () {
         showToast('Failed to load product details', 'error');
     }
 };
+
+
+function showDeliveryNote() {
+    const noteContainer = document.getElementById('deliveryNote');
+    if (!noteContainer) return;
+
+    const paymentMethod = document.getElementById('paymentMethod')?.value || "";
+
+    const isDelivery = paymentMethod.includes("delivery");
+
+    if (isDelivery) {
+        noteContainer.innerHTML = `
+            <div style="
+                margin-top:10px;
+                padding:10px;
+                background:#fff7e6;
+                color:#8B4513;
+                border-left:4px solid #d4a574;
+                border-radius:4px;
+                font-size:13px;
+            ">
+                📌 <strong>Note:</strong> Shipping fee will be based on <strong>Maxim delivery rates</strong>.
+            </div>`;
+    } else {
+        noteContainer.innerHTML = "";
+    }
+}
+window.showDeliveryNote = showDeliveryNote;
 
 // Open reorder product modal
 function openReorderProductModal(product, originalOrderItem) {
@@ -2715,13 +2744,13 @@ window.buyReorderNow = function () {
     reorderCheckoutItems = [buyNowItem];
 
     console.log('📦 Buy Now Item:', buyNowItem);
-
     setTimeout(() => {
         closeReorderProductModal();
         setTimeout(() => {
             openReorderCheckoutModal();
         }, 300);
     }, 100);
+        showDeliveryNote();
 };
 
 // Calculate wholesale discount
@@ -2885,6 +2914,8 @@ function openReorderCheckoutModal() {
             // showToast('Previous address loaded!', 'info');
         }
     }, 200);
+
+    showDeliveryNote();
 }
 
 // Close reorder checkout modal
