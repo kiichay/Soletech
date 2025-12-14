@@ -3,6 +3,7 @@
 include './db-connect.php';
 include './Backend/dashboard.php';
 include './Backend/badge-helpers.php';
+include '../../../API/log_activity.php';
 
 // ===== SESSION MANAGEMENT =====
 session_start();
@@ -22,6 +23,16 @@ if (isset($_SESSION['buyer_id'])) {
 } elseif (isset($_SESSION['login'])) {
     $current_buyer_id = $_SESSION['login'];
 }
+
+logActivity(
+    $current_buyer_id,
+    'buyer',
+    $_SESSION['buyer_username'] ?? ($_SESSION['username'] ?? 'Unknown'),
+    'Page Access',
+    'Accessed Buyer Dashboard page',
+    'Buyer Dashboard',
+    'success'
+);
 
 // Validate buyer exists in database
 $servername = "localhost";

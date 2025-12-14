@@ -2,6 +2,10 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
+// === Add logging ===
+session_start();
+include 'log_activity.php';
+
 // === Headers for Mobile App ===
 header('Content-Type: application/json; charset=utf-8');
 header("Access-Control-Allow-Origin: *");
@@ -129,6 +133,17 @@ try {
         }
     }
 
+    // Log successful item creation
+    logActivity(
+        $_POST['seller_id'],
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Create Item',
+        'Created item: ' . $name . ' - Price: ₱' . $price . ' - Stock: ' . $quantity,
+        'add_item.php',
+        'success'
+    );
+
     echo json_encode([
         "success" => true,
         "message" => "Item added successfully!",
@@ -136,6 +151,16 @@ try {
         "images" => $uploadedImages
     ]);
 } catch (Exception $e) {
+    // Log failed item creation
+    logActivity(
+        $_POST['seller_id'] ?? 0,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Create Item Failed',
+        'Error: ' . $e->getMessage(),
+        'add_item.php',
+        'error'
+    );
     http_response_code(500);
     echo json_encode([
         "success" => false,

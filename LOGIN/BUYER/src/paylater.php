@@ -1,4 +1,19 @@
 <!-- PAY LATER PAYMENT MODAL -->
+
+<?php 
+session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
+
+logActivity(
+    $_SESSION['buyer_id'] ?? null,
+    'buyer',
+    $_SESSION['username'] ?? 'Unknown',
+    'Modal Opened',
+    'Accessed PayLater payment',
+    'PayLater Payment',
+    'info'
+);
+?>
 <style>
     .paylater-payment-modal-overlay {
         position: fixed;

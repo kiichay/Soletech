@@ -6,7 +6,7 @@ error_reporting(E_ALL);
 
 session_start();
 header("Content-Type: application/json");
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 // Database connection
 $servername = "localhost";
 $username = "root";
@@ -291,6 +291,16 @@ try {
                             }
                             $stmt->close();
                         }
+
+                        logActivity(
+                            $buyer_id,
+                            'buyer',
+                            $_SESSION['username'] ?? 'Unknown',
+                            'Process Paylater Payment',
+                            'Paylater Payment verifying for checkout ID: ' . $checkout_id,
+                            'Payment Verification',
+                            'success'
+                        );
                     } else {
                         error_log("coupon_usage already has status: " . $usageExists['status']);
                     }

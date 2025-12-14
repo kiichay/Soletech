@@ -5,6 +5,7 @@ ini_set('log_errors', 1);
 error_reporting(E_ALL);
 header('Content-Type: application/json');
 session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 
 // Get the buyer ID from session
 $buyer_id = null;
@@ -278,6 +279,16 @@ try {
                 'media_uploaded' => count($uploaded_media)
             ]
         ]);
+
+        logActivity(
+            $buyer_id,
+            'buyer',
+            $_SESSION['username'] ?? 'Unknown',
+            'Submit Rating',
+            'Submitted feedback for Checkout ID: ' . $checkout_id . ', Products Rated: ' . implode(', ', $products_rated),
+            'Rating Item',
+            'success'
+        );
     } else {
         echo json_encode(['success' => false, 'message' => 'Failed to save feedback']);
     }

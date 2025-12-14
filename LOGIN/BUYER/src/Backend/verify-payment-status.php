@@ -1,11 +1,12 @@
 <?php
 // verify-payment-status.php
 // Manually verify payment status from Xendit and update both tables
-
+session_start();
 header('Content-Type: application/json');
-
 // Xendit API Configuration
 define('XENDIT_API_KEY', 'xnd_development_w8AU4OqqnXeTuL4x6BSAWpiiQHA2qe6N9VIzyaN60BloOZkXtpF4Z5DFQk0P2J');
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
+
 
 // Database Configuration
 $servername = "localhost";
@@ -161,6 +162,16 @@ try {
     }
 
     $pdo->commit();
+
+    logActivity(
+        $_SESSION['buyer_id'] ?? null,
+        'buyer',
+        $_SESSION['username'] ?? 'Unknown',
+        'Verify Payment Status',
+        'Verified payment status for Order ID: ' . $orderId . ' and Invoice ID: ' . $invoiceId,
+        'Payment Verification',
+        'success'
+    );
 
     echo json_encode([
         'success' => true,

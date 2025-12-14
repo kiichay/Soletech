@@ -1,5 +1,6 @@
 <?php
 session_start();
+include_once '../../API/log_activity.php';
 
 $servername = "localhost";
 $username = "root";
@@ -18,6 +19,15 @@ $sender_type = $_POST['sender_type'] ?? '';
 $sender_id   = intval($_POST['user_id'] ?? 0);
 
 if (empty($message) || $chat_id <= 0 || empty($sender_type) || $sender_id <= 0) {
+    logActivity(
+        $sender_id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Send Message Failed',
+        'Missing required fields - chat_id or message invalid',
+        'Inbox Page',
+        'error'
+    );
     echo json_encode(["status" => "error", "message" => "Missing required fields"]);
     exit;
 }
@@ -28,6 +38,18 @@ $stmt = $conn->prepare($sql);
 $stmt->bind_param("isis", $chat_id, $sender_type, $sender_id, $message);
 
 if ($stmt->execute()) {
+    // Log successful message send
+    $messagePreview = substr($message, 0, 50) . (strlen($message) > 50 ? '...' : '');
+    logActivity(
+        $sender_id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Send Message',
+        'Message sent to chat #' . $chat_id . ': "' . $messagePreview . '"',
+        'Seller Inbox Page',
+        'success'
+    );
+    
     echo json_encode([
         "status" => "success",
         "message" => $message,
@@ -35,6 +57,17 @@ if ($stmt->execute()) {
         "sent_at" => date("H:i") // return timestamp like messenger
     ]);
 } else {
+    // Log failed message send
+    logActivity(
+        $sender_id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Send Message Failed',
+        'Database error: ' . $stmt->error,
+        'send_messages.php',
+        'error'
+    );
+    
     echo json_encode(["status" => "error", "message" => $stmt->error]);
 }
 

@@ -1,6 +1,6 @@
 <?php
 session_start();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 // Check if user is logged in as buyer
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'buyer') {
     http_response_code(401);
@@ -84,6 +84,16 @@ try {
         // Clear session
         session_destroy();
         
+        logActivity(
+            $buyer_id,
+            'buyer',
+            $_SESSION['username'] ?? 'Unknown',
+            'Account Deactivation',
+            'Deactivated account for buyer ID: ' . $buyer_id,
+            'Account Deactivation',
+            'success'
+            );
+
         echo json_encode([
             'success' => true,
             'message' => 'Your account has been deactivated successfully. You can reactivate it by logging in again.'

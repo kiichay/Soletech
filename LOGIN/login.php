@@ -7,6 +7,7 @@ error_reporting(E_ALL);
 
 // Start the session to access session variables
 session_start();
+include '../API/log_activity.php';
 // Get the success message from the session if it exists
 $success = $_SESSION['success'] ?? null;
 // Unset the message so it doesn't show again on page refresh
@@ -27,6 +28,7 @@ unset($_SESSION['success']);
 </head>
 
 <body>
+    
     <div class="main-container">
         <div class="branding-container">
             <img src="images/logo.png" alt="Soletech Carcar Logo" class="logo">

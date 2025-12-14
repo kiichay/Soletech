@@ -358,6 +358,27 @@
         // ✅ Export buttons now show alert for Free users
         exportCsvBtn.addEventListener('click', () => exportReport('csv'));
         exportPdfBtn.addEventListener('click', () => exportReport('pdf'));
+
+        // ✅ AUTO-FETCH stats when page loads
+        autoFetchStats();
+    }
+
+    // ✅ NEW: Auto-fetch stats on page load
+    async function autoFetchStats() {
+        const { start, end } = getRange();
+        const resp = await fetchStats(start, end);
+
+        if (!resp) return; // Error or blocked
+
+        resp.stats.avg_order_value =
+            resp.stats.total_orders
+                ? resp.stats.total_income / resp.stats.total_orders
+                : 0;
+
+        renderOverview(resp.stats, resp.top_product);
+        renderRecentSalesTable(resp.recent_sales);
+        renderItemSummary(resp.items);
+        renderSalesChart(resp.recent_sales);
     }
 
     document.addEventListener('DOMContentLoaded', init);

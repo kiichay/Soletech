@@ -83,6 +83,10 @@ $unreadCount = $unreadStmt->fetch(PDO::FETCH_ASSOC)['unread_count'] ?? 0;
                 <i class="fas fa-shoe-prints"></i>
                 <span>Designs</span>
             </a>
+            <a href="./logs.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) == 'logs.php') ? 'active' : ''; ?>">
+                <i class="fas fa-history"></i>
+                <span>Activity Logs</span>
+            </a>
         </nav>
         <a href="/LOGIN/logout.php" class="logout-btn">
             <i class="fa fa-sign-out"></i>

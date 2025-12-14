@@ -4,6 +4,10 @@ header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST');
 header('Access-Control-Allow-Headers: Content-Type');
 
+// Add logging
+session_start();
+include 'log_activity.php';
+
 $servername = "localhost";
 $username = "root";
 $password = "1234";
@@ -146,7 +150,28 @@ try {
         }
     }
 
+    // Log successful item update
+    logActivity(
+        $_POST['seller_id'],
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Edit Item',
+        'Updated item ID: ' . $shoeId . ' - Name: ' . ($_POST['name'] ?? 'Unknown'),
+        'update_item.php',
+        'success'
+    );
+
     echo json_encode(['success' => true, 'message' => 'Item updated successfully', 'images' => $finalImages]);
 } catch (Exception $e) {
+    // Log failed item update
+    logActivity(
+        $_POST['seller_id'] ?? 0,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Edit Item Failed',
+        'Error: ' . $e->getMessage(),
+        'update_item.php',
+        'error'
+    );
     echo json_encode(['success' => false, 'message' => $e->getMessage()]);
 }

@@ -1,6 +1,6 @@
 <?php
 session_start();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
     echo json_encode(['error' => 'Unauthorized']);
@@ -87,6 +87,16 @@ try {
         $_SESSION['status'] = 'active';
         $_SESSION['next_billing'] = $next_billing;
     }
+
+    logActivity(
+        $user_id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Subscription Update',
+        ucfirst($action) . 'd subscription successfully',
+        'Subscription Management',
+        'success'
+    );
 
     echo json_encode(['success' => true, 'message' => 'Subscription updated successfully']);
 } catch (PDOException $e) {

@@ -3,6 +3,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 session_start();
+require_once '../../API/log_activity.php';
 
 // Check if seller is logged in
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'seller') {
@@ -11,6 +12,16 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'seller') {
 }
 
 $seller_id = $_SESSION['user_id'];
+
+logActivity(
+    $seller_id,
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'View My Shop',
+    'Accessed my shop page',
+    'My Shop',
+    'info'
+);
 
 // Database connection
 $servername = "localhost";

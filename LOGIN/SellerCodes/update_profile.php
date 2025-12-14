@@ -3,6 +3,7 @@
 ob_start();
 
 session_start();
+include '../../API/log_activity.php';
 
 // Clear any output that might have been generated
 ob_end_clean();
@@ -31,6 +32,15 @@ try {
     $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
+    logActivity(
+        $seller_Id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Update Profile Failed',
+        'Database connection error: ' . $e->getMessage(),
+        'update_profile.php',
+        'error'
+    );
     echo json_encode(['success' => false, 'error' => 'Database connection failed: ' . $e->getMessage()]);
     exit;
 }
@@ -40,6 +50,15 @@ $rawData = file_get_contents('php://input');
 $data = json_decode($rawData, true);
 
 if (json_last_error() !== JSON_ERROR_NONE) {
+    logActivity(
+        $seller_Id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Update Profile Failed',
+        'Invalid JSON data provided',
+        'update_profile.php',
+        'error'
+    );
     echo json_encode(['success' => false, 'error' => 'Invalid JSON data']);
     exit;
 }
@@ -47,6 +66,15 @@ if (json_last_error() !== JSON_ERROR_NONE) {
 // Validate required fields
 if (empty($data['username']) || empty($data['firstname']) || empty($data['lastname']) || 
     empty($data['email']) || empty($data['contactNumber']) || empty($data['address'])) {
+    logActivity(
+        $seller_Id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Update Profile Failed',
+        'Missing required fields in profile update',
+        'update_profile.php',
+        'error'
+    );
     echo json_encode(['success' => false, 'error' => 'All fields are required']);
     exit;
 }
@@ -56,6 +84,15 @@ try {
     $stmt = $pdo->prepare("SELECT seller_id FROM seller WHERE seller_username = ? AND seller_id != ?");
     $stmt->execute([$data['username'], $seller_Id]);
     if ($stmt->fetch()) {
+        logActivity(
+            $seller_Id,
+            'seller',
+            $_SESSION['username'] ?? 'Unknown',
+            'Update Profile Failed',
+            'Username already taken: ' . $data['username'],
+            'update_profile.php',
+            'error'
+        );
         echo json_encode(['success' => false, 'error' => 'Username is already taken']);
         exit;
     }
@@ -64,6 +101,15 @@ try {
     $stmt = $pdo->prepare("SELECT seller_id FROM seller WHERE seller_email = ? AND seller_id != ?");
     $stmt->execute([$data['email'], $seller_Id]);
     if ($stmt->fetch()) {
+        logActivity(
+            $seller_Id,
+            'seller',
+            $_SESSION['username'] ?? 'Unknown',
+            'Update Profile Failed',
+            'Email already in use: ' . $data['email'],
+            'update_profile.php',
+            'error'
+        );
         echo json_encode(['success' => false, 'error' => 'Email is already in use']);
         exit;
     }
@@ -79,6 +125,15 @@ try {
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
         
         if (!$user) {
+            logActivity(
+                $seller_Id,
+                'seller',
+                $_SESSION['username'] ?? 'Unknown',
+                'Update Profile Failed',
+                'User not found during password verification',
+                'update_profile.php',
+                'error'
+            );
             echo json_encode(['success' => false, 'error' => 'User not found']);
             exit;
         }
@@ -97,6 +152,15 @@ try {
         }
         
         if (!$passwordCorrect) {
+            logActivity(
+                $seller_Id,
+                'seller',
+                $_SESSION['username'] ?? 'Unknown',
+                'Update Profile Failed',
+                'Current password is incorrect',
+                'update_profile.php',
+                'error'
+            );
             echo json_encode(['success' => false, 'error' => 'Current password is incorrect']);
             exit;
         }
@@ -156,12 +220,46 @@ try {
         // Update session username if changed
         $_SESSION['username'] = $data['username'];
         
+        // Log successful profile update
+        $updateDescription = 'Profile updated - Username: ' . $data['username'] . ', Email: ' . $data['email'];
+        if ($updatePassword) {
+            $updateDescription .= ', Password changed';
+        }
+        
+        logActivity(
+            $seller_Id,
+            'seller',
+            $data['username'],
+            'Update Profile',
+            $updateDescription,
+            'Account',
+            'success'
+        );
+        
         $message = $updatePassword ? 'Profile and password updated successfully' : 'Profile updated successfully';
         echo json_encode(['success' => true, 'message' => $message]);
     } else {
+        logActivity(
+            $seller_Id,
+            'seller',
+            $_SESSION['username'] ?? 'Unknown',
+            'Update Profile Failed',
+            'Database update failed for seller ID: ' . $seller_Id,
+            'update_profile.php',
+            'error'
+        );
         echo json_encode(['success' => false, 'error' => 'Failed to update profile']);
     }
 } catch (Exception $e) {
+    logActivity(
+        $seller_Id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Update Profile Failed',
+        'Exception: ' . $e->getMessage(),
+        'update_profile.php',
+        'error'
+    );
     echo json_encode(['success' => false, 'error' => 'An error occurred: ' . $e->getMessage()]);
 }
 ?>

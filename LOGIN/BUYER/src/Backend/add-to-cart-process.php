@@ -8,7 +8,7 @@ ini_set('display_errors', 1);
 error_reporting(E_ALL);
 header('Content-Type: application/json; charset=utf-8');
 session_start();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 // ===================================
 // DATABASE CONNECTION
 // ===================================
@@ -232,6 +232,16 @@ function addItemToCart($conn, $buyer_id) {
             $stmt->execute();
             $stmt->close();
 
+
+            logActivity(
+                $buyer_id,
+                'buyer',
+                $_SESSION['buyer_username'] ?? ($_SESSION['username'] ?? 'Unknown'),
+                'Add to Cart',
+                "Added $quantity x $product_name (Size: $selected_size, Color: $final_color) to cart",
+                'Buyer Dashboard',
+                'success'
+            );
             $message = "Added new item to cart";
         }
 

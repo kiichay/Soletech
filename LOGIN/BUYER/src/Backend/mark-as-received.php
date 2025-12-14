@@ -4,6 +4,7 @@ ini_set('log_errors', 1);
 error_reporting(E_ALL);
 header('Content-Type: application/json');
 session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 
 if (!isset($_SESSION['user_id'])) {
     echo json_encode(['success' => false, 'message' => 'User not authenticated']);
@@ -11,6 +12,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $buyer_id = $_SESSION['user_id'];
+$buyer_username = $_SESSION['username'] ?? 'Unknown';
 
 $servername = "localhost";
 $username = "root";
@@ -22,6 +24,15 @@ $conn->set_charset("utf8mb4");
 
 $input = json_decode(file_get_contents('php://input'), true);
 if (!isset($input['checkout_id'])) {
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Mark as Received Failed',
+        'Checkout ID is required',
+        'Checkout Received Validation',
+        'error'
+    );
     echo json_encode(['success' => false, 'message' => 'Checkout ID is required']);
     exit;
 }
@@ -42,6 +53,15 @@ $verify->execute();
 $result = $verify->get_result();
 
 if ($result->num_rows === 0) {
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Mark as Received Failed',
+        'Order not found - Checkout ID: ' . $checkout_id,
+        'Checkout Status Validation',
+        'error'
+    );
     echo json_encode(['success' => false, 'message' => 'Order not found']);
     exit;
 }
@@ -80,6 +100,15 @@ elseif (
 
 // If neither rule applies
 if (!$valid_action) {
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Mark as Received Failed',
+        'Order cannot be marked as received - Status: ' . $checkout_status . ', Payment: ' . $payment_method,
+        'Checkout Status Validation',
+        'error'
+    );
     echo json_encode([
         'success' => false,
         'message' => 'Order cannot be marked as received based on its current status.',
@@ -110,6 +139,17 @@ try {
 
     $conn->commit();
 
+    // Log successful mark as received
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Received Order',
+        'Order marked as received - Checkout ID: ' . $checkout_id . ', Delivery Status: ' . $new_delivery_status,
+        'Checkout Received',
+        'success'
+    );
+
     echo json_encode([
         'success' => true,
         'message' => 'Order successfully marked as received.',
@@ -119,6 +159,17 @@ try {
     ]);
 } catch (Exception $e) {
     $conn->rollback();
+    
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Mark as Received Failed',
+        'Exception: ' . $e->getMessage() . ', Checkout ID: ' . $checkout_id,
+        'Checkout Status Validation',
+        'error'
+    );
+    
     echo json_encode(['success' => false, 'message' => $e->getMessage()]);
 }
 

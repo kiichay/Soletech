@@ -2,10 +2,22 @@
 
 include './db-connect.php';
 session_start();
+include '../../../API/log_activity.php';
 
 // Get buyer ID from session
 $current_buyer_id = isset($_SESSION['buyer_id']) ? $_SESSION['buyer_id'] : (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : (isset($_SESSION['id']) ? $_SESSION['id'] : ''));
 include './sidebar.php';
+
+
+logActivity(
+    $current_buyer_id,
+    'buyer',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed Buyer Checkout Page',
+    'Buyer Checkout',
+    'success'
+);
 ?>
 
 <!DOCTYPE html>

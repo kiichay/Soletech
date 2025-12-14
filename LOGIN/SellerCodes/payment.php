@@ -1,5 +1,7 @@
 <?php
 session_start();
+include '../../API/log_activity.php';
+
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
     exit;
@@ -23,6 +25,17 @@ $plan = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$plan) {
     die("Plan not found.");
 }
+
+// Log page access
+logActivity(
+    $user_id,
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed payment page for plan: ' . $plan['name'],
+    'payment.php',
+    'success'
+);
 
 $features_stmt = $pdo->prepare("SELECT feature FROM subscription_features WHERE plan_id = ? ORDER BY id");
 $features_stmt->execute([$plan_id]);

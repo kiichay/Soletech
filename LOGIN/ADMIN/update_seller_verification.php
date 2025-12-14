@@ -1,13 +1,13 @@
 <?php
 session_start();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
     exit;
 }
 
 $admin_id = $_SESSION['user_id'];
-
+    
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST');
@@ -120,6 +120,16 @@ if ($action === 'approve') {
             'success' => true,
             'message' => $emailSent ? 'Seller approved and email sent.' : 'Seller approved, but email failed.'
         ]);
+
+        logActivity(
+            $admin_id,
+            'admin',
+            $_SESSION['username'] ?? 'Unknown',
+            'Seller Verification Approved',
+            'Approved verification for seller ID: ' . $seller_id,
+            'Verification Management',
+            'success'
+        );
     } else {
         echo json_encode(['success' => false, 'message' => 'Database error: ' . $stmt->error]);
     }
@@ -158,6 +168,18 @@ if ($action === 'approve') {
             'success' => true,
             'message' => $emailSent ? 'Seller declined and email sent.' : 'Seller declined, but email failed.'
         ]);
+
+
+        logActivity(
+            $admin_id,
+            'admin',
+            $_SESSION['username'] ?? 'Unknown',
+            'Seller Verification Declined',
+            'Declined verification for seller ID: ' . $seller_id . ' Reason: ' . $decline_reason,
+            'Verification Management',
+            'success'
+        );
+
     } catch (Exception $e) {
         $conn->rollback();
         echo json_encode(['success' => false, 'message' => 'Transaction failed: ' . $e->getMessage()]);

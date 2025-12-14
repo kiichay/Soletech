@@ -149,11 +149,11 @@ function renderOrders(status) {
         for (let i = 0; i < maxImagesToShow; i++) {
             const img = document.createElement('img');
             const imageSrc = order.items[i].image;
-            img.src = imageSrc && imageSrc !== 'placeholder-image.jpg' ? imageSrc : 'assets/images/placeholder-image.jpg';
+            img.src = imageSrc && imageSrc !== 'placeholder-image.jpg' ? imageSrc : 'images/placeholder-image.jpg';
             img.alt = order.items[i].product_name;
             img.className = 'product-image';
             img.onerror = function () {
-                this.src = 'assets/images/placeholder-image.jpg';
+                this.src = 'images/placeholder-image.jpg';
             };
             imagesDiv.appendChild(img);
         }
@@ -483,12 +483,12 @@ function openCheckoutModal(orderId) {
     orderData.items.forEach(item => {
         const imageSrc = item.image && item.image !== 'placeholder-image.jpg'
             ? item.image
-            : 'assets/images/placeholder-image.jpg';
+            : 'images/placeholder-image.jpg';
 
         modalContent += `
             <div class="product-item">
                 <img src="${imageSrc}" alt="${item.product_name}" class="product-item-image" 
-                     onerror="this.src='assets/images/placeholder-image.jpg'" />
+                     onerror="this.src='images/placeholder-image.jpg'" />
                 <div class="product-item-info">
                     <div class="product-item-name">${item.product_name}</div>
                     ${item.product_brand ? `<div class="product-item-details">${item.product_brand}</div>` : ''}
@@ -1787,7 +1787,7 @@ function parseReorderImages(imageJson) {
 
     try {
         if (!imageJson || imageJson === 'null' || imageJson === 'undefined') {
-            return ['./assets/images/placeholder-image.jpg'];
+            return ['./images/placeholder-image.jpg'];
         }
 
         const parsed = JSON.parse(imageJson);
@@ -1796,7 +1796,7 @@ function parseReorderImages(imageJson) {
         }
     } catch (error) {
         console.warn('Image parse error:', error);
-        return ['./assets/images/placeholder-image.jpg'];
+        return ['./images/placeholder-image.jpg'];
     }
 
     const fixedImages = images.map(img => {
@@ -1811,18 +1811,18 @@ function parseReorderImages(imageJson) {
         }
     });
 
-    return fixedImages.length > 0 ? fixedImages : ['./assets/images/placeholder-image.jpg'];
+    return fixedImages.length > 0 ? fixedImages : ['./images/placeholder-image.jpg'];
 }
 
 // Process reorder images
 function processReorderImages() {
     if (!currentReorderProduct) {
-        currentReorderImageArray = ['./assets/images/placeholder-image.jpg'];
+        currentReorderImageArray = ['./images/placeholder-image.jpg'];
         currentReorderImageIndex = 0;
         return;
     }
 
-    currentReorderImageArray = currentReorderProduct.images || ['./assets/images/placeholder-image.jpg'];
+    currentReorderImageArray = currentReorderProduct.images || ['./images/placeholder-image.jpg'];
     currentReorderImageIndex = 0;
 
     console.log('🖼️ Processed images:', currentReorderImageArray);
@@ -2075,7 +2075,7 @@ function updateReorderImages() {
 
     const mainImg = document.getElementById('reorderMainProductImage');
     if (mainImg) {
-        const imageUrl = currentReorderImageArray[currentReorderImageIndex] || './assets/images/placeholder-image.jpg';
+        const imageUrl = currentReorderImageArray[currentReorderImageIndex] || './images/placeholder-image.jpg';
         mainImg.src = imageUrl;
         mainImg.alt = currentReorderProduct.name;
         
@@ -2087,7 +2087,7 @@ function updateReorderImages() {
         
         mainImg.onerror = function () {
             console.warn('❌ Image failed to load:', this.src);
-            this.src = './assets/images/placeholder-image.jpg';
+            this.src = './images/placeholder-image.jpg';
             this.onerror = null;
         };
     }
@@ -2104,7 +2104,7 @@ function updateReorderImages() {
             thumbImg.src = img;
             thumbImg.alt = `Thumbnail ${index + 1}`;
             thumbImg.onerror = function () {
-                this.src = './assets/images/placeholder-image.jpg';
+                this.src = './images/placeholder-image.jpg';
                 this.onerror = null;
             };
 
@@ -2152,7 +2152,7 @@ function openReorderImageViewer(images, startIndex = 0) {
     `;
 
     function renderReorderImage() {
-        const currentImage = images[currentViewerIndex] || './assets/images/placeholder-image.jpg';
+        const currentImage = images[currentViewerIndex] || './images/placeholder-image.jpg';
 
         // Navigation buttons (only if multiple images)
         const navButtons = images.length > 1 ? `
@@ -2210,7 +2210,7 @@ function openReorderImageViewer(images, startIndex = 0) {
                        border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
                        animation: zoomIn 0.3s ease;"
                  alt="${currentReorderProduct?.name || 'Product Image'}"
-                 onerror="this.src='./assets/images/placeholder-image.jpg';">
+                 onerror="this.src='./images/placeholder-image.jpg';">
             
             ${navButtons}
         `;
@@ -2721,7 +2721,7 @@ window.buyReorderNow = function () {
         original_price: originalPrice,
         price_after_sale: priceAfterSale,
         product_image: currentReorderProduct.images && currentReorderProduct.images.length > 0 ?
-            currentReorderProduct.images[0] : './assets/images/placeholder-image.jpg',
+            currentReorderProduct.images[0] : './images/placeholder-image.jpg',
         selected_size: selectedReorderSize,
         selected_color: isReorderCustomColor ? 'Custom Color' : selectedReorderColor,
         is_custom_color: isReorderCustomColor ? 1 : 0,
@@ -3060,7 +3060,7 @@ function renderReorderOrderedItems() {
         html += `
             <div class="reorder-ordered-product-item">
                 <img src="${escapeHtml(item.product_image)}" alt="${escapeHtml(item.product_name)}" 
-                     class="reorder-ordered-product-img" onerror="this.src='./assets/images/placeholder-image.jpg'">
+                     class="reorder-ordered-product-img" onerror="this.src='./images/placeholder-image.jpg'">
                 <div class="reorder-ordered-product-info">
                     <div class="reorder-ordered-product-name">${escapeHtml(item.product_name)}</div>
                     <div class="reorder-ordered-product-variant">
@@ -4464,7 +4464,7 @@ window.openReorderMediaViewer = function(reviewId, mediaIndex) {
                 <img src="${fullMediaPath}" 
                      style="max-width: 90vw; max-height: 90vh; object-fit: contain; 
                            border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);"
-                     onerror="this.src='./assets/images/placeholder-image.jpg'; console.error('Failed to load:', '${fullMediaPath}')">
+                     onerror="this.src='./images/placeholder-image.jpg'; console.error('Failed to load:', '${fullMediaPath}')">
             `;
         } else if (currentMedia.type === 'video') {
             mediaContent = `

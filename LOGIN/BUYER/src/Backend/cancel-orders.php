@@ -1,10 +1,11 @@
 <?php
 // cancel_order.php - connected to buyer_checkout 
+session_start();
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 error_reporting(E_ALL);
 header('Content-Type: application/json');
-session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 
 // Check if user is logged in
 if (!isset($_SESSION['user_id'])) {
@@ -13,6 +14,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $buyer_id = $_SESSION['user_id'];
+$buyer_username = $_SESSION['username'] ?? 'Unknown';
 
 // Database connection
 $servername = "localhost";
@@ -56,7 +58,7 @@ try {
         SELECT checkout_id FROM checkout 
         WHERE checkout_id = ? AND buyer_id = ?
     ");
-    $verify_stmt->bind_param("is", $checkout_id, $buyer_id);
+    $verify_stmt->bind_param("ii", $checkout_id, $buyer_id);
     $verify_stmt->execute();
     $verify_result = $verify_stmt->get_result();
     
@@ -92,6 +94,17 @@ try {
     
     $conn->commit();
     
+    // Log successful cancellation
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Cancel Order',
+        'Order cancelled - Checkout ID: ' . $checkout_id . ', Reason: ' . ($cancel_reason ?: 'Not provided'),
+        'Cancel Orders',
+        'success'
+    );
+    
     echo json_encode([
         'success' => true,
         'message' => 'Order cancelled successfully'
@@ -99,6 +112,17 @@ try {
     
 } catch (Exception $e) {
     $conn->rollback();
+    
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Cancel Order Failed',
+        'Error cancelling order: ' . $e->getMessage() . ', Checkout ID: ' . $checkout_id,
+        'Cancel Orders',
+        'error'
+    );
+    
     echo json_encode([
         'success' => false,
         'message' => 'Error cancelling order: ' . $e->getMessage()

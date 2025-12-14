@@ -1,10 +1,22 @@
 <?php
 session_start();
+include_once '../../API/log_activity.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
     exit;
 }
+
+// Log page access
+logActivity(
+    $_SESSION['user_id'],
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed orders page',
+    'Orders Page',
+    'success'
+);
 
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
@@ -265,6 +277,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $statusStmt = $conn->prepare("UPDATE checkout SET status = 'To Receive' WHERE checkout_id = ?");
                     $statusStmt->execute([$checkout_id]);
 
+                    // Log order status update
+                    logActivity(
+                        $seller_Id,
+                        'seller',
+                        $_SESSION['username'] ?? 'Unknown',
+                        'Accept Order',
+                        'Accepted order #' . $checkout_id,
+                        'Orders Page',
+                        'success'
+                    );
+
                     // Commit transaction
                     $conn->commit();
 
@@ -365,6 +388,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             ");
                             $insertBuyerNotif->execute([$buyerData['buyer_id'], $checkout_id, $buyerMessage]);
                         }
+
+                        logActivity(
+                            $seller_Id,
+                            'seller',
+                            $_SESSION['username'] ?? 'Unknown',
+                            'Decline Order',
+                            'Declined order #' . $checkout_id . ' Reason: ' . $decline_reason,
+                            'Orders Page',
+                            'success'
+                        );
                     }
                 } catch (Exception $e) {
                     error_log("Buyer notification creation error: " . $e->getMessage());
@@ -453,12 +486,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                     VALUES (?, ?, ?, 'Pickup Pending', ?)
                                 ");
                             $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
+                            logActivity(
+                                $seller_Id,
+                                'seller',
+                                $_SESSION['username'] ?? 'Unknown',
+                                'Process Completed',
+                                'Order #' . $checkout_id . ' Processing Completed for Pickup',
+                                'Orders Page',
+                                'success'
+                            );
                         } else {
                             $insertDelivery = $conn->prepare("
                                     INSERT INTO deliveries (checkout_id, seller_id, total_price, delivery_status, shipping_fee) 
                                     VALUES (?, ?, ?, 'Pending', ?)
                                 ");
                             $insertDelivery->execute([$checkout_id, $seller_id ?? null, null, null]);
+                            logActivity(
+                                $seller_Id,
+                                'seller',
+                                $_SESSION['username'] ?? 'Unknown',
+                                'Process Completed',
+                                'Order #' . $checkout_id . ' Processing Completed for Delivery',
+                                'Orders Page',
+                                'success'
+                            );
                         }
                     } else {
                         $updateDelivery = $conn->prepare("
@@ -467,6 +518,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 WHERE seller_id = ? AND delivery_id = ?
                             ");
                         $updateDelivery->execute([$seller_id, $delivery_id]);
+                        logActivity(
+                            $seller_Id,
+                            'seller',
+                            $_SESSION['username'] ?? 'Unknown',
+                            'Process Completed',
+                            'Order #' . $checkout_id . ' Processing Completed for Delivery',
+                            'Orders Page',
+                            'success'
+                        );
                     }
 
 

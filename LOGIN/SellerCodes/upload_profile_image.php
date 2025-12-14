@@ -1,6 +1,7 @@
 <?php
 ob_start();
 session_start();
+include_once '../../API/log_activity.php';
 ob_end_clean();
 
 header('Content-Type: application/json');
@@ -24,12 +25,30 @@ try {
     $pdo = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
+    logActivity(
+        $seller_Id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Profile Image Update',
+        'Database connection error: ' . $e->getMessage(),
+        'Account',
+        'error'
+    );
     echo json_encode(['success' => false, 'error' => 'Database connection failed']);
     exit;
 }
 
 // Validate file upload
 if (!isset($_FILES['profile_image']) || $_FILES['profile_image']['error'] !== UPLOAD_ERR_OK) {
+    logActivity(
+        $seller_Id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Profile Image Update',
+        'No file uploaded or upload error code: ' . ($_FILES['profile_image']['error'] ?? 'unknown'),
+        'Account',
+        'error'
+    );
     echo json_encode(['success' => false, 'error' => 'No file uploaded or upload error']);
     exit;
 }
@@ -38,11 +57,29 @@ $file = $_FILES['profile_image'];
 $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
 
 if (!in_array($file['type'], $allowedTypes)) {
+    logActivity(
+        $seller_Id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Profile Image Update',
+        'Invalid file type: ' . $file['type'],
+        'Account',
+        'error'
+    );
     echo json_encode(['success' => false, 'error' => 'Invalid file type. Only images are allowed']);
     exit;
 }
 
 if ($file['size'] > 5 * 1024 * 1024) {
+    logActivity(
+        $seller_Id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Profile Image Update',
+        'File size exceeds 5MB limit: ' . ($file['size'] / 1024 / 1024) . 'MB',
+        'Account',
+        'error'
+    );
     echo json_encode(['success' => false, 'error' => 'File size must be less than 5MB']);
     exit;
 }
@@ -85,17 +122,54 @@ try {
 
             $_SESSION['profile_image'] = $dbPath;
 
+            // Log successful upload
+            logActivity(
+                $seller_Id,
+                'seller',
+                $_SESSION['username'] ?? 'Unknown',
+                'Profile Image Update',
+                'Profile image uploaded successfully: ' . $filename,
+                'Account',
+                'success'
+            );
+
             echo json_encode([
                 'success' => true,
                 'message' => 'Profile image updated successfully',
                 'image_path' => $dbPath
             ]);
         } else {
+            logActivity(
+                $seller_Id,
+                'seller',
+                $_SESSION['username'] ?? 'Unknown',
+                'Profile Image Update',
+                'Database update failed for file: ' . $filename,
+                'Account',
+                'error'
+            );
             echo json_encode(['success' => false, 'error' => 'Failed to update database']);
         }
     } else {
+        logActivity(
+            $seller_Id,
+            'seller',
+            $_SESSION['username'] ?? 'Unknown',
+            '',
+            'Failed to move uploaded file: ' . $filename,
+            'Account',
+            'error'
+        );
         echo json_encode(['success' => false, 'error' => 'Failed to move uploaded file']);
     }
 } catch (Exception $e) {
-    echo json_encode(['success' => false, 'error' => 'Error: ' . $e->getMessage()]);
+    logActivity(
+        $seller_Id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Profile Image Update',
+        'Exception: ' . $e->getMessage(),
+        'Account',
+        'error'
+    );
 }

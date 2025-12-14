@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
     exit;
@@ -101,7 +102,15 @@ if (isset($data['data']['attributes']['checkout_url'])) {
         $session_id,
         $checkout_url
     ]);
-    
+    logActivity(
+        $_SESSION['user_id'],
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Subscription Payment',
+        'Initiated GCash payment for plan ID: ' . $plan_id . ' with session ID: ' . $session_id,
+        'Subscription Management',
+        'success'
+    );
     // Redirect to PayMongo checkout page
     header("Location: $checkout_url");
     exit;

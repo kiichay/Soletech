@@ -3,6 +3,7 @@
 <!-- ==================== -->
 <?php
 session_start();
+include_once '../../../API/log_activity.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -21,6 +22,8 @@ if ($conn->connect_error) {
     throw new Exception("Database connection failed: " . $conn->connect_error);
 }
 
+$buyer_username = $_SESSION['username'] ?? 'Unknown';
+
 if ($checkout_id && isset($_SESSION['user_id'])) {
     $buyer_id = $_SESSION['user_id'];
 
@@ -34,8 +37,29 @@ if ($checkout_id && isset($_SESSION['user_id'])) {
     $stmt->execute();
     $stmt->close();
 
-    // Optionally: redirect to a thank-you page or show a success message
-    echo "Payment successful. Your coupon has been updated.";
+    // Log successful payment
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Paylater Payment Successful',
+        'Paylater Payment successful for checkout ID: ' . $checkout_id,
+        'Payment Success Page',
+        'success'
+    );
+
+} else {
+    // Log failed payment
+logActivity(
+        isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 0,
+        'buyer',
+        $buyer_username,
+        'Paylater Payment Failed',
+        'Paylater Payment failed or missing checkout ID.',
+        'Payment Success Page',
+        'error'
+    );
+
 }
 ?>
 <!DOCTYPE html>

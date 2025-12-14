@@ -3,7 +3,7 @@
 ob_start();
 session_start();
 ob_end_clean();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 header('Content-Type: application/json');
 error_reporting(0);
 ini_set('display_errors', 0);
@@ -79,7 +79,16 @@ try {
             }
             
             $_SESSION['profile_image'] = $dbPath;
-            
+            logActivity(
+                $buyer_id,
+                'buyer',
+                $_SESSION['username'] ?? 'Unknown',
+                'Profile Image Update',
+                'Updated profile image for buyer ID: ' . $buyer_id,
+                'Profile Image Update',
+                'success'
+                );
+                
             echo json_encode([
                 'success' => true,
                 'message' => 'Profile image updated successfully',

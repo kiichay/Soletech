@@ -24,6 +24,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             VALUES ('$name', '$description', '$category', '$price', '0', '$color', '$size', '$shipping_fee', '$wholesale', '$seller_id', '$fileName')";
 
     if ($conn->query($sql) === TRUE) {
+        logActivity(
+            $_SESSION['user_id'],
+            'seller',
+            $_SESSION['username'] ?? 'Unknown',
+            'Add Item',
+            'Seller added new item: ' . $name,
+            'My Items Page',
+            'success'
+        );
         echo "New item added successfully!";
         header("Location: myitems.php");  // Redirect back to index.php after successful addition
     } else {

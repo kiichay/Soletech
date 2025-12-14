@@ -1,18 +1,28 @@
 <?php
 //home.php
 session_start();
-
+include '../../API/log_activity.php';
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
     exit;
 }
 
-$seller_Id = $_SESSION['user_id'];
-
 $mysqli = new mysqli('localhost', 'root', '1234', 'capstone');
 if ($mysqli->connect_error) {
     die("DB Connection failed: " . $mysqli->connect_error);
 }
+
+logActivity(
+    $_SESSION['user_id'],
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Seller accessed dashboard',
+    'Home Page',
+    'success'
+);
+
+$seller_Id = $_SESSION['user_id'];
 
 // Fetch current plan and next billing
 $stmt = $mysqli->prepare("SELECT plan_id, status, next_billing FROM users WHERE seller_id = ?");

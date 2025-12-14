@@ -1,11 +1,21 @@
 <?php 
 //connected to inventory.php report
 session_start();
-
+include '../../API/log_activity.php';
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
     exit;
 }
+
+logActivity(
+    $_SESSION['user_id'],
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Download Report',
+    'Inventory report downloaded',
+    'Generate Report',
+    'success'
+);
 
 $seller_Id = $_SESSION["user_id"];
 

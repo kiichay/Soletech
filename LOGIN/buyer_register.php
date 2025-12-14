@@ -1,6 +1,6 @@
 <?php
 session_start();
-
+include '../API/log_activity.php';
 // Get errors and old values if available
 $errors = $_SESSION['errors'] ?? [];
 $old    = $_SESSION['old'] ?? [];

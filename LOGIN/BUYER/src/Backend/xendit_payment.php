@@ -1,13 +1,13 @@
 <?php
 // xendit-payment.php
 // Handle Xendit payment invoice creation
-
+session_start();
 header('Content-Type: application/json');
 
 // Xendit API Configuration
 define('XENDIT_API_KEY', 'xnd_development_w8AU4OqqnXeTuL4x6BSAWpiiQHA2qe6N9VIzyaN60BloOZkXtpF4Z5DFQk0P2J');
 define('XENDIT_BASE_URL', 'https://api.xendit.co/v2/invoices');
-
+include '../../../../API/log_activity.php';
 // Database Configuration
 $servername = "localhost";
 $username = "root";
@@ -237,6 +237,7 @@ function handleCreateInvoice($pdo)
         'invoice_duration' => 86400, // 24 hours expiry
         'currency' => 'PHP',
         'reminder_time' => 1,
+        'payment_methods' => ['GCASH'],
         'success_redirect_url' => 'http://localhost:3000/LOGIN/BUYER/src/Backend/paymentSuccess.php?checkout_id=' . $checkoutId,
         'failure_redirect_url' => 'http://localhost:3000/LOGIN/BUYER/src/Backend/paymentFailed.php?checkout_id=' . $checkoutId,
         'customer' => [
@@ -448,6 +449,16 @@ function handleGetInvoiceStatus($pdo)
         } catch (PDOException $e) {
             error_log("❌ Failed to update payment status: " . $e->getMessage());
         }
+
+        logActivity(
+            $orderData['order_id'] ?? null,
+            'buyer',
+            $_SESSION['username'] ?? 'Unknown',
+            'Payment Status Check',
+            'Checked payment status for Invoice ID: ' . $invoiceId . ' - Status: ' . $status,
+            'Payment Status Check',
+            'success'
+            );
 
         echo json_encode([
             'success' => true,

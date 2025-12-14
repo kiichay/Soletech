@@ -1,6 +1,6 @@
 <?php
 session_start();
-
+include '../../../API/log_activity.php';
 $servername = "localhost";
 $username = "root";
 $password = "1234";
@@ -26,6 +26,16 @@ if (empty($message) || $chat_id <= 0 || empty($sender_type) || $sender_id <= 0) 
 $sql = "INSERT INTO messages (chat_id, sender_type, sender_id, message) VALUES (?, ?, ?, ?)";
 $stmt = $conn->prepare($sql);
 $stmt->bind_param("isis", $chat_id, $sender_type, $sender_id, $message);
+
+logActivity(
+    $sender_id,
+    'buyer',
+    $_SESSION['username'] ?? 'Unknown',
+    'Send Message',
+    'Buyer sent a message in Chat ID: ' . $chat_id,
+    'Buyer Inbox Page',
+    'success'
+);
 
 if ($stmt->execute()) {
     echo json_encode([

@@ -1,12 +1,22 @@
 <?php
 session_start();
-
+include '../../../API/log_activity.php';
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
     exit;
 }
 
 $buyer_id = (int) $_SESSION['user_id'];
+
+logActivity(
+    $buyer_id,
+    'buyer',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed Buyer Deliveries Page',
+    'Buyer Deliveries Page',
+    'success'
+);
 
 $servername = "localhost";
 $username   = "root";

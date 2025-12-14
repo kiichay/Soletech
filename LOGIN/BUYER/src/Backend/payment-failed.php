@@ -4,6 +4,7 @@
 <!-- ==================== -->
 <?php
 session_start();
+include_once '../../../API/log_activity.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -11,6 +12,18 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $checkout_id = $_GET['checkout_id'] ?? null;
+$buyer_username = $_SESSION['username'] ?? 'Unknown';
+
+// Log failed payment
+logActivity(
+    $_SESSION['user_id'],
+    'buyer',
+    $buyer_username,
+    'Payment Failed',
+    'Payment failed for checkout ID: ' . ($checkout_id ?? 'Unknown'),
+    'payment-failed.php',
+    'error'
+);
 ?>
 <!DOCTYPE html>
 <html lang="en">

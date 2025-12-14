@@ -1,6 +1,7 @@
 <?php
 // ASSIGN COUPON
 session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 $raw = file_get_contents("php://input");
 error_log("RAW INPUT: " . $raw);
 
@@ -66,6 +67,16 @@ if ($stmt->execute()) {
         "success" => true,
         "message" => "Coupon assigned successfully"
     ]);
+
+    logActivity(
+        $seller_id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Assign Coupon',
+        'Assigned coupon ID: ' . $coupon_id . ' to buyer ID: ' . $buyer_id,
+        'Coupon Management',
+        'success'
+    );
 } else {
     http_response_code(500);
     echo json_encode(["error" => "Failed to assign coupon"]);

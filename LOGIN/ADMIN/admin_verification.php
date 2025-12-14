@@ -1,10 +1,20 @@
 <?php
 session_start();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
+
+logActivity(
+    $_SESSION['user_id'],
+    'admin',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed admin verification page',
+    'Verification Management',
+    'success'
+);
 
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 $limit = 5; // 5 users per page
@@ -262,6 +272,10 @@ $offset = ($page - 1) * $limit;
                                 <img id="detail-image" src="./uploads/download.png" alt="Profile Image" class="profile-image">
                             </div>
                         </div>
+                        <div class="verification-file-section" id="verification-file-section" style="display:none; margin-top:20px; border-top:1px solid #ddd; padding-top:20px;">
+                            <h3 style="margin-bottom:10px;">Verification File Preview</h3>
+                            <div id="file-preview" style="border:1px solid #ddd; border-radius:8px; padding:10px; background:#f9f9f9; max-height:400px; overflow-y:auto;"></div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -346,8 +360,12 @@ $offset = ($page - 1) * $limit;
                 document.getElementById('detail-image').src = data.image;
 
                 const legitimacyElement = document.getElementById('detail-legitimacy');
+                const filePreviewSection = document.getElementById('verification-file-section');
+                const filePreviewDiv = document.getElementById('file-preview');
+
                 if (!data.legitimacy || data.legitimacy === "null") {
                     legitimacyElement.innerHTML = '<span class="no-file">NO FILE</span>';
+                    filePreviewSection.style.display = 'none';
                 } else {
                     const filename = data.legitimacy.split('/').pop();
                     const displayName = filename.length > 30 ? filename.substring(0, 27) + '...' : filename;
@@ -355,9 +373,70 @@ $offset = ($page - 1) * $limit;
                     <a href="../${data.legitimacy}" download target="_blank" class="file-link">
                         <i class="fas fa-download"></i> ${displayName}
                     </a>`;
+                    
+                    loadFilePreview(data.legitimacy, filePreviewDiv);
+                    filePreviewSection.style.display = 'block';
                 }
 
                 document.getElementById('userDetailModal').style.display = 'flex';
+            }
+
+            function loadFilePreview(filePath, previewDiv) {
+                previewDiv.innerHTML = '<p style="color:#999; text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> Loading preview...</p>';
+                
+                const filename = filePath.split('/').pop().toLowerCase();
+                const ext = filename.split('.').pop().toLowerCase();
+                
+                // Image files
+                if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+                    const img = document.createElement('img');
+                    img.src = '../' + filePath;
+                    img.style.maxWidth = '100%';
+                    img.style.height = 'auto';
+                    img.style.borderRadius = '4px';
+                    img.style.display = 'block';
+                    img.style.margin = '0 auto';
+                    img.onload = () => {
+                        previewDiv.innerHTML = '';
+                        previewDiv.appendChild(img);
+                    };
+                    img.onerror = () => {
+                        previewDiv.innerHTML = '<p style="color:#e74c3c; padding:20px; text-align:center;"><i class="fas fa-exclamation-circle"></i> Unable to load image</p>';
+                    };
+                }
+                // PDF files
+                else if (ext === 'pdf') {
+                    previewDiv.innerHTML = `<div style="text-align:center; padding:20px;"><div style="font-size:48px; color:#e74c3c; margin-bottom:10px;"><i class="fas fa-file-pdf"></i></div><p style="margin:10px 0; color:#333;"><strong>${escapeHtml(filename)}</strong></p><p style="color:#999; margin-bottom:15px;">PDF File</p><a href="../${filePath}" target="_blank" style="display:inline-block; background:#e74c3c; color:white; padding:8px 16px; border-radius:4px; text-decoration:none; cursor:pointer;"><i class="fas fa-external-link-alt"></i> View PDF</a></div>`;
+                }
+                // Text files
+                else if (['txt', 'csv', 'json', 'xml'].includes(ext)) {
+                    fetch('../' + filePath)
+                        .then(res => res.text())
+                        .then(content => {
+                            const truncated = content.length > 500;
+                            const displayContent = truncated ? content.substring(0, 500) : content;
+                            previewDiv.innerHTML = `<pre style="background:#fff; padding:10px; border-radius:4px; overflow-x:auto; font-size:12px; line-height:1.4; color:#333; margin:0; white-space:pre-wrap; word-break:break-word;">${escapeHtml(displayContent)}</pre>${truncated ? '<p style="color:#999; text-align:center; margin-top:10px; font-size:12px;">... (file truncated for display)</p>' : ''}`;
+                        })
+                        .catch(err => {
+                            previewDiv.innerHTML = '<p style="color:#e74c3c; padding:20px; text-align:center;"><i class="fas fa-exclamation-circle"></i> Unable to load file content</p>';
+                        });
+                }
+                // Office documents
+                else if (['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext)) {
+                    const icons = {'doc': 'file-word', 'docx': 'file-word', 'xls': 'file-excel', 'xlsx': 'file-excel', 'ppt': 'file-powerpoint', 'pptx': 'file-powerpoint'};
+                    const iconClass = icons[ext] || 'file';
+                    previewDiv.innerHTML = `<div style="text-align:center; padding:20px;"><div style="font-size:48px; color:#3498db; margin-bottom:10px;"><i class="fas fa-${iconClass}"></i></div><p style="margin:10px 0; color:#333;"><strong>${escapeHtml(filename)}</strong></p><p style="color:#999; margin-bottom:15px;">${ext.toUpperCase()} Document</p><a href="../${filePath}" download style="display:inline-block; background:#3498db; color:white; padding:8px 16px; border-radius:4px; text-decoration:none; cursor:pointer;"><i class="fas fa-download"></i> Download</a></div>`;
+                }
+                // Unknown file type
+                else {
+                    previewDiv.innerHTML = `<div style="text-align:center; padding:20px;"><div style="font-size:48px; color:#95a5a6; margin-bottom:10px;"><i class="fas fa-file"></i></div><p style="margin:10px 0; color:#333;"><strong>${escapeHtml(filename)}</strong></p><p style="color:#999; margin-bottom:15px;">.${ext.toUpperCase()} File</p><a href="../${filePath}" download style="display:inline-block; background:#95a5a6; color:white; padding:8px 16px; border-radius:4px; text-decoration:none; cursor:pointer;"><i class="fas fa-download"></i> Download</a></div>`;
+                }
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
             }
 
             function closeUserPanel() {

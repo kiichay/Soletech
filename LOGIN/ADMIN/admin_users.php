@@ -1,10 +1,20 @@
 <?php
 session_start();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
+
+logActivity(
+    $_SESSION['user_id'],
+    'admin',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed admin users management page',
+    'Users Management',
+    'success'
+);
 ?>
 
 <!DOCTYPE html>

@@ -5,7 +5,7 @@
 // sends verification email and sets a one-time flag to show the verification modal.
 
 session_start();
-
+include '../API/log_activity.php';
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 

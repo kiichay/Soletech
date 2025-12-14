@@ -4,7 +4,7 @@
 
 header('Content-Type: application/json');
 session_start();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 // Database Configuration
 $servername = "localhost";
 $username = "root";
@@ -71,6 +71,16 @@ try {
 
     // Commit transaction
     $pdo->commit();
+
+    logActivity(
+        $_SESSION['user_id'],
+        'buyer',
+        $_SESSION['username'] ?? 'Unknown',
+        'Cancelled Order',
+        'Cancelled order with Checkout ID: ' . $checkoutId,
+        'Cancel Order',
+        'success'
+    );
 
     error_log("✅ Order cancelled: $checkoutId");
 

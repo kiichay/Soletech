@@ -4,7 +4,7 @@
 
 header('Content-Type: application/json');
 session_start();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 // Xendit API Configuration
 define('XENDIT_API_KEY', 'xnd_development_w8AU4OqqnXeTuL4x6BSAWpiiQHA2qe6N9VIzyaN60BloOZkXtpF4Z5DFQk0P2J');
 define('XENDIT_BASE_URL', 'https://api.xendit.co/v2/invoices');
@@ -95,6 +95,7 @@ try {
         'invoice_duration' => 86400, // 24 hours
         'currency' => 'PHP',
         'reminder_time' => 1,
+        'payment_methods' => ['GCASH'],
         'success_redirect_url' => 'http://localhost:3000/LOGIN/BUYER/src/buyer-dashboard.php',
         'failure_redirect_url' => 'http://localhost:3000/LOGIN/BUYER/src/buyer-dashboard.php',
         'customer' => [
@@ -203,6 +204,17 @@ try {
             echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
             exit;
         }
+
+
+        logActivity(
+            $order['buyer_id'] ?? null,
+            'buyer',
+            $_SESSION['username'] ?? 'Unknown',
+            'Create Payment Invoice',
+            'Created new invoice for Order #' . $checkoutId . ' - Amount: ₱' . $xenditResponse['amount'],
+            'Payment Invoice Creation',
+            'success'
+        );
 
         echo json_encode([
             'success' => true,

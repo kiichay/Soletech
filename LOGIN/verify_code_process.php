@@ -4,6 +4,7 @@
 // Returns JSON { success: bool, message: string }
 
 session_start();
+include '../API/log_activity.php';
 header('Content-Type: application/json; charset=utf-8');
 
 function json_error($msg, $httpStatus = 400)
@@ -212,6 +213,16 @@ try {
     error_log("Welcome email failed: " . ($e->getMessage() ?? 'unknown'));
 }
 // -------------------------------------------------------------------------------------
+
+logActivity(
+    0,
+    'guest',
+    $temp['username'],
+    'Seller Registration',
+    'New seller registered with username: ' . $temp['username'],
+    'Seller Registration Page',
+    'success'
+);
 
 // 12) Finalize: cleanup session and set success message
 unset($_SESSION['temp_registration'], $_SESSION['show_verify_modal']);

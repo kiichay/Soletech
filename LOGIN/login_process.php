@@ -1,6 +1,6 @@
 <?php
 session_start();
-
+include '../API/log_activity.php';
 // DATABASE CONNECTION
 $db_server = "localhost";
 $db_user = "root";
@@ -13,7 +13,8 @@ if ($conn->connect_error) {
 }
 
 // FUNCTION TO REDIRECT WITH ERROR
-function login_error() {
+function login_error($username = '', $reason = 'Invalid credentials') {
+    logActivity(0, 'guest', $username, 'Login Failed', $reason, 'login.php', 'error');
     header("Location: /LOGIN/login.php?error=1");
     exit();
 }
@@ -37,8 +38,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $_SESSION['user_id'] = $user['admin_id'];
             $_SESSION['username'] = $user['admin_username'];
             $_SESSION['role'] = 'admin';
+            
+            logActivity($user['admin_id'], 'admin', $user['admin_username'], 'Login', 'Admin logged in successfully', 'Login Page', 'success');
+            
             header("Location: /LOGIN/ADMIN/admin_users.php"); 
             $user_found = true;
+        } else {
+            logActivity($user['admin_id'], 'admin', $username, 'Login Failed', 'Wrong password', 'login.php', 'error');
         }
     }
     $stmt->close();
@@ -87,10 +93,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             
                             $conn->commit();
                             $_SESSION['account_reactivated'] = true;
+                            logActivity($user['seller_id'], 'seller', $user['seller_username'], 'Account Reactivated', 'Seller account reactivated during login', 'Login Page', 'success');
                             
                         } catch (Exception $e) {
                             $conn->rollback();
                             error_log("Reactivation failed: " . $e->getMessage());
+                            logActivity($user['seller_id'], 'seller', $user['seller_username'], 'Account Reactivation Failed', 'Error: ' . $e->getMessage(), 'Login Page', 'error');
                         }
                     }
 
@@ -131,19 +139,23 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     }
                     $plan_stmt->close();
                     
+                    logActivity($user['seller_id'], 'seller', $user['seller_username'], 'Login', 'Seller logged in - Plan: ' . $_SESSION['plan'], 'Login Page', 'success');
+                    
                     $conn->close();
                     header("Location: /LOGIN/SellerCodes/home.php");
                     $user_found = true;
                 } else {
                     // Seller not verified
+                    logActivity($user['seller_id'], 'seller', $username, 'Login Failed', 'Seller account not verified', 'Login Page', 'error');
                     $conn->close();
                     header("Location: /LOGIN/login.php?error=2");
                     exit();
                 }
             } else {
                 // Wrong password
+                logActivity($user['seller_id'], 'seller', $username, 'Login Failed', 'Wrong password', 'Login Page', 'error');
                 $conn->close();
-                login_error();
+                login_error($username, 'Wrong password');
             }
         } else {
             $stmt->close();
@@ -187,6 +199,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     } catch (Exception $e) {
                         $conn->rollback();
                         error_log("Buyer reactivation failed: " . $e->getMessage());
+                        logActivity($user['buyer_id'], 'buyer', $user['buyer_username'], 'Account Reactivation Failed', 'Error: ' . $e->getMessage(), 'Login Page', 'error');
                     }
                 }
                 
@@ -195,14 +208,17 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $_SESSION['username'] = $user['buyer_username'];
                 $_SESSION['role'] = 'buyer';
                 
+                logActivity($user['buyer_id'], 'buyer', $user['buyer_username'], 'Login', 'Buyer logged in successfully', 'Login Page', 'success');
+                
                 $conn->close();
                 header("Location: /LOGIN/BUYER/src/buyer-dashboard.php");
                 $user_found = true;
             } else {
                 // Wrong password
+                logActivity($user['buyer_id'], 'buyer', $username, 'Login Failed', 'Wrong password', 'Login Page', 'error');
                 $stmt->close();
                 $conn->close();
-                login_error();
+                login_error($username, 'Wrong password');
             }
         }
         $stmt->close();

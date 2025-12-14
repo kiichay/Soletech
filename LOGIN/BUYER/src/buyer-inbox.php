@@ -1,13 +1,21 @@
 <?php
 session_start();
-
+include '../../../API/log_activity.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'buyer') {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
 
 $buyer_Id = $_SESSION["user_id"];
-
+logActivity(
+    $buyer_Id,
+    'buyer',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed Buyer Inbox Page',
+    'Buyer Inbox Page',
+    'success'
+);
 
 ?>
 

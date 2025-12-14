@@ -1,6 +1,6 @@
 <?php
 require_once '../config.php';
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -21,10 +21,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $sql = "DELETE FROM shoes WHERE id = $id";
 
     if ($conn->query($sql)) {
+
+        logActivity(
+            $_SESSION['user_id'],
+            'admin',
+            $_SESSION['username'] ?? 'Unknown',
+            'Delete Design Shoe',
+            'Deleted shoe ID: ' . $id,
+            'Shoe Design Management',
+            'success'
+        );
+        
         echo json_encode(['success' => true, 'message' => 'Shoe deleted successfully']);
     } else {
         echo json_encode(['success' => false, 'message' => 'Error: ' . $conn->error]);
     }
+
+
 } else {
     echo json_encode(['success' => false, 'message' => 'Invalid request method']);
 }

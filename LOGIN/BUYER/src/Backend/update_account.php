@@ -2,7 +2,7 @@
 // /src/Backend/update_account.php
 // Make sure uploads dir exists: /src/uploads/avatars (writable)
 require __DIR__ . '/../db-connect.php';
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
   http_response_code(405);
   exit('Method Not Allowed');
@@ -125,6 +125,16 @@ $stmt->bind_param(
 );
 $ok = $stmt->execute();
 $stmt->close();
+
+logActivity(
+    $buyer_id,
+    'buyer',
+    $username,
+    'Account Update',
+    'Updated account information for buyer ID: ' . $buyer_id,
+    'Account Update',
+    $ok ? 'success' : 'failure'
+    );
 
 // 5) Redirect back (with status)
 $back = $_SERVER['HTTP_REFERER'] ?? '../buyer-dashboard.php';

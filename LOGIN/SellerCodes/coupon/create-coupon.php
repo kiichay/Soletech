@@ -1,7 +1,7 @@
 <?php
 // CREATE COUPON
 session_start();
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
     echo json_encode(["error" => "Unauthorized"]);
@@ -57,6 +57,17 @@ if ($stmt->execute()) {
         "coupon_code" => $coupon_code,
         "message" => "Coupon created successfully"
     ]);
+
+    logActivity(
+        $seller_id,
+        'seller',
+        $_SESSION['username'] ?? 'Unknown',
+        'Create Coupon',
+        'Created coupon code: ' . $coupon_code . ' of type: ' . $coupon_type,
+        'Coupon Management',
+        'success'
+    );
+
 } else {
     http_response_code(500);
     echo json_encode(["error" => "Failed to create coupon"]);

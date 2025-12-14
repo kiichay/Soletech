@@ -5,6 +5,7 @@ ini_set('log_errors', 1);
 error_reporting(E_ALL);
 header('Content-Type: application/json');
 session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 
 // Database connection
 $servername = "localhost";
@@ -63,13 +64,15 @@ $full_name = $phone_number = $region = $province = $city = $barangay = $street_a
 $pickup_location = null;
 
 // Fetch buyer full name
+$buyer_username = 'Unknown';
 if ($buyer_id) {
-    $buyer_query = $conn->prepare("SELECT BUYER_FIRSTNAME, BUYER_LASTNAME FROM buyer WHERE BUYER_ID = ? LIMIT 1");
+    $buyer_query = $conn->prepare("SELECT BUYER_FIRSTNAME, BUYER_LASTNAME, buyer_username FROM buyer WHERE BUYER_ID = ? LIMIT 1");
     $buyer_query->bind_param("i", $buyer_id);
     $buyer_query->execute();
     $res = $buyer_query->get_result();
     if ($row = $res->fetch_assoc()) {
         $full_name = trim(($row['BUYER_FIRSTNAME'] ?? '') . ' ' . ($row['BUYER_LASTNAME'] ?? ''));
+        $buyer_username = $row['buyer_username'] ?? 'Unknown';
     }
     $buyer_query->close();
 }
@@ -96,6 +99,17 @@ foreach ($required_fields as $f => $v) if (empty($v)) $missing[] = $f;
 if (!empty($missing) || !is_array($order_items) || count($order_items) === 0) {
     $msg = 'Missing fields: ' . implode(', ', $missing);
     if (count($order_items) === 0) $msg .= '. No order items.';
+    
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Checkout Order Failed',
+        'Missing required fields: ' . $msg,
+        'Checkout Process',
+        'error'
+    );
+    
     echo json_encode(['success' => false, 'message' => $msg]);
     exit;
 }
@@ -174,7 +188,7 @@ try {
             $item_subtotal = $item_subtotal - round($coupon_amount * $proportion, 2);
         }
 
-        $stmt_items->bind_param("iisdsssissd", $checkout_id, $product_id, $product_name, $quantity, $product_price, $selected_size, $selected_color, $is_custom_color, $custom_color_details, $general_customization, $item_subtotal);
+        $stmt_items->bind_param("iisdssiissd", $checkout_id, $product_id, $product_name, $quantity, $product_price, $selected_size, $selected_color, $is_custom_color, $custom_color_details, $general_customization, $item_subtotal);
         if (!$stmt_items->execute()) throw new Exception("Failed checkout_items insert: " . $stmt_items->error);
     }
     $stmt_items->close();
@@ -247,9 +261,34 @@ if (!empty($cart_item_ids)) {
 }
 
     $conn->commit();
+    
+    // Log successful order creation
+    $itemCount = count($order_items);
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Checkout Order',
+        'Order placed successfully - Checkout ID: ' . $checkout_id . ', Items: ' . $itemCount . ', Total: ₱' . $total . ', Method: ' . $payment_method,
+        'Checkout Process',
+        'success'
+    );
+    
     echo json_encode(['success' => true, 'message' => 'Order placed successfully', 'checkout_id' => $checkout_id]);
 } catch (Exception $e) {
     $conn->rollback();
+    
+    // Log failed order creation
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $buyer_username,
+        'Checkout Order Failed',
+        'Order placement failed: ' . $e->getMessage() . ', Total: ₱' . $total . ', Method: ' . $payment_method,
+        'Checkout Process',
+        'error'
+    );
+    
     echo json_encode(['success' => false, 'message' => 'Order failed: ' . $e->getMessage()]);
 }
 $conn->close();

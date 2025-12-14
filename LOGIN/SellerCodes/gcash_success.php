@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
     exit;
@@ -63,6 +64,16 @@ $response = curl_exec($ch);
 curl_close($ch);
 
 $data = json_decode($response, true);
+
+logActivity(
+    $seller_id,
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Subscription Payment',
+    'Subscription payment verified for plan ID: ' . $plan_id . ' with session ID: ' . $session_id,
+    'Subscription Management',
+    'success'
+);
 
 // HTML & CSS for design
 ?>

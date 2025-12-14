@@ -1,6 +1,6 @@
 <?php
 session_start();
-
+include '../../API/log_activity.php';
 
 // If session expired and this is an AJAX request, return JSON instead of redirect
 if (!isset($_SESSION['user_id'])) {
@@ -14,6 +14,16 @@ if (!isset($_SESSION['user_id'])) {
         exit;
     }
 }
+
+logActivity(
+    $_SESSION['user_id'],
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed Delivery page',
+    'Delivery Page',
+    'success'
+);
 
 $seller_id = $_SESSION["user_id"];
 
@@ -479,6 +489,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $mark->execute();
             $mark->close();
 
+            logActivity(
+                $seller_id,
+                'seller',
+                $_SESSION['username'] ?? 'Unknown',
+                'Delivery Retrieved',
+                'Delivery #' . $delivery_id . ' marked as retrieved and stock restored.',
+                'Delivery Page',
+                'success'
+            );
+
             echo json_encode([
                 'success' => true,
                 'message' => 'Items retrieved successfully.'
@@ -574,6 +594,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $checkout_stmt->execute();
                 $checkout_stmt->close();
 
+                logActivity(
+                    $seller_id,
+                    'seller',
+                    $_SESSION['username'] ?? 'Unknown',
+                    'Delivery Status Updated',
+                    'Delivery #' . $delivery_id . ' Delivery Completed.',
+                    'Delivery Page',
+                    'success'
+                );
 
                 // ✅ Fetch ordered items (ensure correct seller)
                 $itemsQuery = $conn->prepare("
@@ -755,10 +784,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $checkout_stmt->bind_param("i", $checkout_id);
                 $checkout_stmt->execute();
                 $checkout_stmt->close();
+
+                logActivity(
+                    $seller_id,
+                    'seller',
+                    $_SESSION['username'] ?? 'Unknown',
+                    'Delivery Cancelled',
+                    'Delivery #' . $delivery_id . ' Order Cancelled.',
+                    'Delivery Page',
+                    'warning'
+                );
             } else {
                 error_log('Prepare failed (checkout cancel): ' . $conn->error);
             }
-            // HANDLE RETRIEVE ACTION SEPARATELY
         }
 
         $update_stmt->close();

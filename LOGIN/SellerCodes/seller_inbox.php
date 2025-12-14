@@ -1,10 +1,20 @@
 <?php
 session_start();
-
+include '../../API/log_activity.php';
 if (!isset($_SESSION['user_id'])) {
   header("Location: /LOGIN/login.php"); // redirect if not logged in
   exit;
 }
+
+logActivity(
+    $_SESSION['user_id'],
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Seller accessed inbox page',
+    'Seller Inbox Page',
+    'success'
+);
 
 $seller_Id = $_SESSION["user_id"];
 

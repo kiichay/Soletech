@@ -1,10 +1,22 @@
 <?php
 session_start();
+include_once '../../API/log_activity.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
+
+// Log page access
+logActivity(
+    $_SESSION['user_id'],
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed inventory page',
+    'inventory.php',
+    'success'
+);
 
 $seller_Id = $_SESSION["user_id"];
 
@@ -122,6 +134,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $_POST['new_stock'],
                 $_POST['shoe_id']
             ]);
+            
+            logActivity(
+                $seller_Id,
+                'seller',
+                $_SESSION['username'] ?? 'Unknown',
+                'Update Stock',
+                'Updated stock of item ID: #' . $_POST['shoe_id'] . ' to ' . $_POST['new_stock'],
+                'Inventory Page',
+                'success'
+            );
 
             $success = "Stock updated successfully!";
         } catch (Exception $e) {
@@ -140,6 +162,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                    VALUES (?, ?, 'IN', ?, NOW())");
             $stmt->execute([$_POST['shoe_id'], $seller_Id, $_POST['restock_amount']]);
 
+            logActivity(
+                $seller_Id,
+                'seller',
+                $_SESSION['username'] ?? 'Unknown',
+                'Restock Item',
+                'Restocked item ID: #' . $_POST['shoe_id'] . ' with quantity ' . $_POST['restock_amount'],
+                'Inventory Page',
+                'success'
+            );
             $success = "Item restocked successfully!";
 
             try {

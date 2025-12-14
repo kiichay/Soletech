@@ -1,6 +1,6 @@
 <?php
 session_start();
-
+include '../API/log_activity.php';
 $errors = $_SESSION['errors'] ?? [];
 $old = $_SESSION['old'] ?? [];
 $tempRegistration = $_SESSION['temp_registration'] ?? null;

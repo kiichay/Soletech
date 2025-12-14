@@ -1,5 +1,6 @@
 <?php
 session_start();
+include '../../API/log_activity.php';
 
 if (!isset($_SESSION['user_id'])) {
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
@@ -12,6 +13,16 @@ if (!isset($_SESSION['user_id'])) {
         exit;
     }
 }
+
+logActivity(
+    $_SESSION['user_id'],
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed Designs page',
+    'Designs Page',
+    'success'
+);
 
 $seller_id = $_SESSION["user_id"];
 

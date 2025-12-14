@@ -2,7 +2,7 @@
 // seller-shop-.php - AREA
 // ===== SESSION MANAGEMENT =====
 session_start();
-
+include '../../../API/log_activity.php';
 // Check if buyer is logged in
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
@@ -54,6 +54,17 @@ if (!empty($products)) {
         $allProductSales[] = (int)$product['total_sales_quantity'];
     }
 }
+
+
+logActivity(
+    $current_buyer_id,
+    'buyer',
+    $buyer_info['buyer_username'] ?? 'Unknown',
+    'View Seller Shop',
+    "Viewed seller shop: " . ($seller_info['SELLER_USERNAME'] ?? 'Unknown'),
+    'Seller Shop Page',
+    'success'
+);
 
 ?>
 

@@ -1,5 +1,7 @@
 <!-- payment-success.php -->
 <?php
+session_start();
+
 $servername = "localhost";
 $username = "root";
 $password = "1234";

@@ -1,4 +1,7 @@
 <!-- XENDIT PAYMENT MODAL -->
+<?php 
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
+?>
 <style>
   .payment-modal-overlay {
     position: fixed;
@@ -247,7 +250,7 @@
     <div id="paymentStatusMessage"></div>
 
     <div class="payment-info">
-      <strong>📱 Instructions:</strong> You will be redirected to GCash to complete your payment securely.
+      <strong>📱 Instructions:</strong> Click "Proceed to Payment" to pay securely via GCash. Payment will be processed without leaving this page.
     </div>
 
     <div class="payment-buttons">
@@ -262,7 +265,7 @@
 
 <script>
   // ============================================
-  // XENDIT PAYMENT HANDLER
+  // XENDIT PAYMENT HANDLER - GCASH ONLY
   // ============================================
 
   let currentPaymentData = null
@@ -288,7 +291,7 @@
     document.getElementById("paymentModal").style.display = "flex"
   }
 
-  // Close Payment Modal - REFACTORED
+  // Close Payment Modal
   function closePaymentModal() {
     // Hide the modal
     document.getElementById("paymentModal").style.display = "none"
@@ -320,7 +323,7 @@
     }
   })
 
-  // Proceed to Xendit Payment
+  // Proceed to Xendit Payment - GCASH ONLY
   async function proceedToXenditPayment() {
     if (!currentPaymentData) {
       showToast("Payment data missing", "error")
@@ -329,10 +332,10 @@
 
     const button = document.getElementById("btnProceedPayment")
     button.disabled = true
-    button.innerHTML = '<span class="spinner"></span>Processing...'
+    button.innerHTML = '<span class="spinner"></span>Processing Payment...'
 
     try {
-      // Prepare payment data
+      // Prepare payment data for GCASH ONLY
       const paymentData = {
         order_id: currentPaymentData.order_id,
         amount: currentPaymentData.amount || currentPaymentData.total,
@@ -346,9 +349,9 @@
         paymentData.items = currentPaymentData.items
       }
 
-      console.log("[Xendit] Creating invoice with data:", paymentData)
+      console.log("[GCash Payment] Creating invoice with data:", paymentData)
 
-      // Step 1: Create Xendit Invoice
+      // Create Xendit Invoice (will automatically use GCASH only)
       const createInvoiceResponse = await fetch("./Backend/xendit_payment.php?action=create_invoice", {
         method: "POST",
         headers: {
@@ -363,53 +366,51 @@
         throw new Error(invoiceData.message || "Failed to create invoice")
       }
 
-      console.log("[Xendit] Invoice Created:", invoiceData)
+      console.log("[GCash Payment] Invoice Created Successfully:", invoiceData)
 
       // Show success message
       const statusDiv = document.getElementById("paymentStatusMessage")
       statusDiv.innerHTML = `
-      <div class="payment-status success">
-        ✓ Invoice created successfully! Redirecting to payment page...
-      </div>
-    `
+        <div class="payment-status success">
+          ✓ Payment invoice created! You will now be redirected to GCash...
+        </div>
+      `
 
-      // Store invoice ID and checkout ID for later verification
+      // Store invoice ID for later verification
       sessionStorage.setItem("xendit_invoice_id", invoiceData.invoice_id)
-      sessionStorage.setItem("xendit_external_id", invoiceData.external_id)
       sessionStorage.setItem("xendit_checkout_id", invoiceData.checkout_id)
 
-      // Step 2: Redirect to Xendit Payment URL
+      // Redirect to Xendit GCash payment (NO GATEWAY SELECTION POPUP)
       setTimeout(() => {
         window.location.href = invoiceData.invoice_url
       }, 1500)
+
     } catch (error) {
-      console.error("[Xendit] Payment Error:", error)
+      console.error("[GCash Payment] Error:", error)
 
       const statusDiv = document.getElementById("paymentStatusMessage")
       statusDiv.innerHTML = `
-      <div class="payment-status error">
-        ✗ Payment Error: ${error.message}
-      </div>
-    `
+        <div class="payment-status error">
+          ✗ Payment Error: ${error.message}
+        </div>
+      `
 
       button.disabled = false
       button.textContent = "Proceed to Payment"
-
       showToast(error.message, "error")
     }
   }
 
-  // Check Payment Status (for verification after redirect)
+  // Verify Payment Status
   async function checkPaymentStatus(invoiceId) {
     try {
       const response = await fetch(`./Backend/xendit_payment.php?action=get_invoice_status&invoice_id=${invoiceId}`)
       const data = await response.json()
 
-      console.log("[Xendit] Payment Status:", data)
+      console.log("[GCash Payment] Status Check:", data)
 
       if (data.success && data.status === "PAID") {
         showToast("Payment successful! Processing order...", "success")
-        // Reload or redirect after successful payment
         setTimeout(() => window.location.reload(), 2000)
       } else if (data.success && data.status === "EXPIRED") {
         showToast("Payment expired. Please try again.", "warning")
@@ -419,25 +420,22 @@
 
       return data
     } catch (error) {
-      console.error("[Xendit] Error checking payment status:", error)
+      console.error("[GCash Payment] Error checking status:", error)
       return null
     }
   }
 
-  // Verify Payment on Page Load (if returning from Xendit)
+  // Verify Payment on Page Load
   function verifyXenditPayment() {
     const invoiceId = sessionStorage.getItem("xendit_invoice_id")
 
     if (invoiceId) {
-      console.log("[Xendit] Verifying payment with invoice ID:", invoiceId)
-
-      // Show loading indicator
+      console.log("[GCash Payment] Verifying with invoice ID:", invoiceId)
       showToast("Verifying payment status...", "info")
 
       checkPaymentStatus(invoiceId).then((result) => {
-        // Clear session after verification
+        // Clear session storage
         sessionStorage.removeItem("xendit_invoice_id")
-        sessionStorage.removeItem("xendit_external_id")
         sessionStorage.removeItem("xendit_checkout_id")
       })
     }
@@ -445,4 +443,5 @@
 
   // Run verification when page loads
   document.addEventListener("DOMContentLoaded", verifyXenditPayment)
+</script>
 </script>

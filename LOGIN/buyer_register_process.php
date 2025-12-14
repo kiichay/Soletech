@@ -1,5 +1,6 @@
 <?php
 // Enable error reporting for debugging
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
@@ -75,6 +76,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $address,
             $photo_path,
             $email
+        );
+
+        logActivity(
+            0,
+            'guest',
+            $username,
+            'Buyer Registration',
+            'New buyer registered with username: ' . $username,
+            'Buyer Registration Page',
+            'success'
         );
 
         // Execute the statement

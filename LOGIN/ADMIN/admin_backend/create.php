@@ -1,6 +1,6 @@
 <?php
 require_once '../config.php';
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -43,6 +43,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         }
+
+        logActivity(
+            $_SESSION['user_id'],
+            'admin',
+            $_SESSION['username'] ?? 'Unknown',
+            'Create Design Shoe',
+            'Created new shoe: ' . $item_name . ' (ID: ' . $shoe_id . ')',
+            'Shoe Design Management',
+            'success'
+        );
 
         echo json_encode(['success' => true, 'message' => 'Shoe created successfully', 'id' => $shoe_id]);
     } else {

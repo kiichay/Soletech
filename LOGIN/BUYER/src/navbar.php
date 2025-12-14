@@ -374,6 +374,9 @@ $pendingPaymentsCount = count($pendingPayments);
           <button class="btn btn-primary" id="editAccountBtn">
             <i class="fas fa-edit"></i> Edit Account
           </button>
+          <button class="btn btn-info" onclick="window.location.href='./buyer_logs.php'" style="background-color: #2196F3; border: none; cursor: pointer;">
+            <i class="fas fa-history"></i> View Activity Logs
+          </button>
           <button class="btn btn-danger deactivate-account-btn" id="deactivateAccountBtn">
             <i class="fas fa-user-slash"></i> Deactivate Account
           </button>

@@ -15,7 +15,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
 require __DIR__ . '/../vendor/autoload.php';
-
+include '../../API/log_activity.php';
 // === Main logic ===
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $userEmail = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);

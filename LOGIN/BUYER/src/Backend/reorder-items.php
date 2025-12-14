@@ -6,6 +6,7 @@ ini_set('log_errors', 1);
 error_reporting(E_ALL);
 header('Content-Type: application/json');
 session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 
 // Check if user is logged in
 if (!isset($_SESSION['user_id'])) {
@@ -209,6 +210,16 @@ try {
     if (!empty($unavailable_items)) {
         $message .= ". Note: Some items were unavailable: " . implode(', ', $unavailable_items);
     }
+
+    logActivity(
+        $buyer_id,
+        'buyer',
+        $_SESSION['username'] ?? 'Unknown',
+        'Reorder Items',
+        'Reordered items to cart. Items added: ' . $items_added . '. Unavailable: ' . implode(', ', $unavailable_items),
+        'Reorder Items',
+        'success'
+    );
     
     echo json_encode([
         'success' => true,

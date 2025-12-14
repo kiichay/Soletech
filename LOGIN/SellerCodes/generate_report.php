@@ -1,9 +1,21 @@
 <?php
 session_start();
+include '../../API/log_activity.php';
+
 if (!isset($_SESSION['user_id'])) {
     http_response_code(403);
     exit('Not logged in');
 }
+
+logActivity(
+    $_SESSION['user_id'],
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Download Report',
+    'Statistics report downloaded',
+    'Generate Report',
+    'success'
+);
 
 $seller_id = (int)($_SESSION['user_id'] ?? 0);
 

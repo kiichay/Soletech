@@ -1,5 +1,6 @@
 <?php
 session_start();
+include '../../API/log_activity.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php");
@@ -36,6 +37,17 @@ $stmt = $pdo->prepare("
     VALUES (?, ?, ?, ?, ?, ?)
 ");
 $stmt->execute([$user_id, $plan_id, $plan['price'], $payment_method, $payment_status, $transaction_id]);
+
+// Log payment
+logActivity(
+    $user_id,
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Payment',
+    'Paid ₱' . $plan['price'] . ' for subscription plan: ' . $plan['name'] . ' - Method: ' . $payment_method,
+    'process_payment.php',
+    'success'
+);
 
 // === 4. Get Plan Name for Notifications ===
 $subscription_plan = $plan['name'] ?? 'Unknown';

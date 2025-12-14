@@ -1,10 +1,21 @@
 <?php
 session_start();
+include '../../API/log_activity.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: /LOGIN/login.php"); // redirect if not logged in
     exit;
 }
+
+logActivity(
+    $_SESSION['user_id'],
+    'seller',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Seller accessed my items',
+    'My Items Page',
+    'success'
+);
 
 
 $profile_image = $_SESSION['profile_image'] ?? 'images/profile.jpg';
@@ -234,7 +245,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
         }
-
+        logActivity(
+            $_SESSION['user_id'],
+            'seller',
+            $_SESSION['username'] ?? 'Unknown',
+            'Add Item',
+            'Seller added new item: ' . $_POST['name'],
+            'My Items Page',
+            'success'
+        );
         $success = "Item added successfully!";
     } catch (Exception $e) {
         $error = "Error adding item: " . $e->getMessage();
@@ -472,6 +491,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
         }
 
+        logActivity(
+            $_SESSION['user_id'],
+            'seller',
+            $_SESSION['username'] ?? 'Unknown',
+            'Edit Item',
+            'Seller edited item ID: #' . $_POST['shoe_id'],
+            'My Items Page',
+            'success'
+        );
+
         $success = "Item updated successfully!";
     } catch (Exception $e) {
         $error = "Error updating item: " . $e->getMessage();
@@ -492,6 +521,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
             $stmt = $pdo->prepare("UPDATE items SET shoe_status = ? WHERE shoe_id = ? AND seller_id = ?");
             $stmt->execute([$newStatus, $_POST['shoe_id'], $seller_Id]);
+
+            logActivity(
+                $_SESSION['user_id'],
+                'seller',
+                $_SESSION['username'] ?? 'Unknown',
+                'Change Item Status',
+                'Seller changed status of item ID: #' . $_POST['shoe_id'] . ' to ' . $newStatus,
+                'My Items Page',
+                'success'
+            );
 
             $success = "Item status changed to " . $newStatus;
         } else {

@@ -1,6 +1,6 @@
 <?php
 require_once '../config.php';
-
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
 header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -32,6 +32,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $update_sql = "UPDATE shoes_images SET is_primary = 1 WHERE id = {$new_primary['id']}";
                 $conn->query($update_sql);
             }
+
+            logActivity(
+                $_SESSION['user_id'],
+                'admin',
+                $_SESSION['username'] ?? 'Unknown',
+                'Delete Design Image',
+                'Deleted image ID: ' . $image_id . ' for shoe ID: ' . $image['shoe_id'],
+                'Shoe Design Management',
+                'success'
+            );
 
             echo json_encode(['success' => true, 'message' => 'Image deleted successfully']);
         } else {

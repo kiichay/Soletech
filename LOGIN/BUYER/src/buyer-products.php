@@ -1,9 +1,10 @@
 <?php
 //buyer-products.php
-include './Backend/badge-helpers.php';
-
 // ===== SESSION MANAGEMENT =====
 session_start();
+include './Backend/badge-helpers.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/API/log_activity.php';
+
 
 // Check if buyer is logged in
 if (!isset($_SESSION['user_id'])) {
@@ -16,6 +17,16 @@ $current_buyer_id = null;
 if (isset($_SESSION['user_id'])) {
     $current_buyer_id = $_SESSION['user_id'];
 }
+
+logActivity(
+    $current_buyer_id,
+    'buyer',
+    $_SESSION['username'] ?? 'Unknown',
+    'Page Access',
+    'Accessed Buyer Products Page',
+    'Buyer Products Page',
+    'success'
+);
 
 // Validate buyer exists in database
 $servername = "localhost";
