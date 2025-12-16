@@ -1409,6 +1409,9 @@ $msgStmt->close();
             const shippingFeeInput = document.getElementById('shippingFee');
             const driverNameInput = document.getElementById('driverName');
 
+            // Check if this is a pickup order
+            const isPickup = (currentDelivery.payment || '').toLowerCase().includes('pickup');
+
             // Get values safely
             let shippingFee = shippingFeeInput?.value ?? currentDelivery.shipping_fee ?? '';
             let driverName = driverNameInput?.value ?? currentDelivery.driver_name ?? '';
@@ -1418,16 +1421,20 @@ $msgStmt->close();
             // VALIDATION
             // -------------------------
 
-            // shipping fee must not be null, empty, or NaN
-            if (shippingFee === '' || isNaN(shippingFee)) {
-                showNotification('Please enter a valid shipping fee.');
-                return;
-            }
+            // For DELIVERY orders: shipping fee and driver name are REQUIRED
+            // For PICKUP orders: neither shipping fee nor driver name are required
+            if (!isPickup) {
+                // shipping fee must not be null, empty, or NaN
+                if (shippingFee === '' || isNaN(shippingFee)) {
+                    showNotification('Please enter a valid shipping fee.');
+                    return;
+                }
 
-            // driver name must not be empty
-            if (!driverName || driverName.trim() === '') {
-                showNotification('Please enter the driver name.');
-                return;
+                // driver name must not be empty
+                if (!driverName || driverName.trim() === '') {
+                    showNotification('Please enter the driver name.');
+                    return;
+                }
             }
 
             // Delivery ID must exist
@@ -1474,7 +1481,7 @@ $msgStmt->close();
                             closeDeliveryModal();
                             location.reload();
                         } else {
-                            showNotification('Update failed: ' + data.message);
+                            showNotification('Update failed: ' . data.message);
                         }
                     } catch (err) {
                         console.error('Invalid JSON:', raw);
